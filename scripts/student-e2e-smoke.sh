@@ -208,8 +208,9 @@ SUBMIT="$(api_post "$API_BASE/competition/attempts/$ATTEMPT_ID/submit" "$EXAM_PA
 [[ "$(json_get "$SUBMIT" '.data.correctCount')" == "5" ]] || fail "Exam server scoring failed"
 [[ "$(json_get "$SUBMIT" '.data.score')" == "10" ]] || fail "Exam score should be 10/10"
 json_get "$SUBMIT" '.data.rank_overall' >/dev/null || fail "Exam overall rank missing"
-EXAM_BOARD="$(curl -fsS "$API_BASE/competition/b0000000-0000-0000-0000-000000000001/leaderboard")"
-[[ "$(jq -r '[.data[] | select(.name == "CI Student")] | length' <<< "$EXAM_BOARD")" -eq 1 ]] || fail "Student missing from exam leaderboard"
+# Public rankings are withheld until official results are released.
+BOARD_CODE="$(curl -sS -o /tmp/vidya-ci-leaderboard.json -w '%{http_code}' "$API_BASE/competition/b0000000-0000-0000-0000-000000000001/leaderboard")"
+[[ "$BOARD_CODE" == 409 ]] || fail "Live exam leaderboard must remain private until results release"
 
 log "Report Card and academic dashboard contract"
 REPORT="$(bearer_get "$NEW_TOKEN" "$API_BASE/student/report-card")"

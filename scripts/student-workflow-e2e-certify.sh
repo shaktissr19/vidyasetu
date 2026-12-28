@@ -29,6 +29,12 @@ for migration in \
   psql -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAME" -v ON_ERROR_STOP=1 -f "database/migrations/$migration"
 done
 
+# Provision only after the disposable schema and seed exist.
+if [[ "${GITHUB_ACTIONS:-}" == true ]]; then
+  node scripts/provision-ci-e2e-fixtures.cjs
+  export VIDYASETU_E2E_PASSWORD="$(grep '^VIDYASETU_E2E_PASSWORD=' "$GITHUB_ENV" | tail -n 1 | cut -d= -f2-)"
+fi
+
 log "Add early-years class to exercise non-numeric Student setup"
 psql -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAME" -v ON_ERROR_STOP=1 <<'SQL'
 INSERT INTO school_classes(school_id,class_name,section,academic_year,is_active)

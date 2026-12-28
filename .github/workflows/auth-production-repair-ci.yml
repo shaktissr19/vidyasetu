@@ -222,11 +222,13 @@ jobs:
             sleep 1
           done
 
+          trap 'echo "Production OTP smoke failed"; tail -30 /tmp/vidyasetu-auth-prod-mock-api.log' ERR
           for attempt in 1 2 3 4; do
             code="$(curl -sS -o /tmp/otp-failure.json -w '%{http_code}' \
               -X POST http://127.0.0.1:5001/api/v1/auth/send-otp \
               -H 'Content-Type: application/json' \
               -d '{"mobile":"9300000001","role":"STUDENT"}')"
+            echo "OTP attempt $attempt returned HTTP $code"
             test "$code" = '503'
             jq -e '.success == false and .error.code == "OTP_SMS_UNAVAILABLE" and (.error.message | contains("OTP SMS service is temporarily unavailable"))' /tmp/otp-failure.json >/dev/null
           done

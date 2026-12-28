@@ -94,11 +94,6 @@ jobs:
           pg_isready -h 127.0.0.1 -U postgres
           redis-cli ping | grep -q PONG
 
-      - name: Provision disposable password fixtures for E2E
-        env:
-          PGPASSWORD: postgres
-        run: node scripts/provision-ci-e2e-fixtures.cjs
-
       - name: Run complete Student behavioral certification
         env:
           PGPASSWORD: postgres
