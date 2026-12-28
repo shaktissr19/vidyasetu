@@ -6,7 +6,7 @@ import * as R from '../utils/response';
 /** Prevent ID-guessing from exposing class or school restricted legacy content. */
 export async function enforceStudentContentScope(req:Request,res:Response,next:NextFunction){
  try{
-  if(req.user?.role!=='STUDENT')return next();
+  if(req.user?.role!=='STUDENT')return R.forbidden(res,'Student access required');
   const id=req.params.itemId;
   const {rows:[item]}=await query(`SELECT ci.id,ci.visibility,ci.board_id,ci.grade_code,ci.subject_id,ci.school_id
     FROM content_items ci WHERE ci.id=$1::uuid AND ci.status='PUBLISHED'`,[id]);
@@ -30,7 +30,7 @@ export async function enforceStudentContentScope(req:Request,res:Response,next:N
 /** The chapter listing endpoint must not be usable to enumerate restricted items. */
 export async function enforceStudentChapterScope(req:Request,res:Response,next:NextFunction){
  try{
-  if(req.user?.role!=='STUDENT')return next();
+  if(req.user?.role!=='STUDENT')return R.forbidden(res,'Student access required');
   const ctx=await getStudentContext(req.user.userId);
   const grade=canonicalGradeCode(ctx);
   const {rows:[chapter]}=await query(`SELECT ch.class_name FROM chapters ch WHERE ch.id=$1::uuid AND ch.is_active=TRUE`,[req.params.chapterId]);
@@ -38,8 +38,9 @@ export async function enforceStudentChapterScope(req:Request,res:Response,next:N
   const {rows:[blocked]}=await query(`SELECT EXISTS(
     SELECT 1 FROM content_items ci LEFT JOIN education_boards b ON b.id=ci.board_id
     WHERE ci.chapter_id=$1::uuid AND ci.status='PUBLISHED' AND (
-      (ci.visibility='CLASS_RESTRICTED' AND (ci.grade_code<>$2 OR b.code IS DISTINCT FROM $3))
-      OR (ci.visibility='SCHOOL_PRIVATE' AND ci.school_id IS DISTINCT FROM $4::uuid)
+      (ci.visibility='CLASS_RESTRICTED' AND (ci.grade_code IS DISTINCT FROM $2 OR b.code IS DISTINCT FROM $3 OR ci.subject_id IS DISTINCT FROM (SELECT subject_id FROM chapters WHERE id=$1::uuid)))
+      OR (ci.visibility='SCHOOL_PRIVATE' AND ($4::uuid IS NULL OR ci.school_id IS DISTINCT FROM $4::uuid))
+      OR ci.visibility IS NULL OR ci.visibility NOT IN ('PUBLIC','CLASS_RESTRICTED','SCHOOL_PRIVATE')
     )
   ) AS blocked`,[req.params.chapterId,grade,ctx.board_code,ctx.school_id]);
   if(blocked?.blocked)return R.notFound(res,'Content not found');

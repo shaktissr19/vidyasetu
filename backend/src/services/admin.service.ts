@@ -114,9 +114,16 @@ export async function updateSchoolStatus(schoolId: UUID, status: string, adminId
       [status, schoolId],
     );
 
+    // Keep the linked School Admin's login state aligned with school approval.
+    await client.query(
+      `UPDATE users SET status=$2, updated_at=NOW()
+       WHERE id=$1 AND role='SCHOOL_ADMIN'`,
+      [current.admin_user_id, status],
+    );
+
     await client.query(
       `INSERT INTO audit_log (actor_id, actor_role, school_id, action, entity_type, entity_id, old_value, new_value)
-       VALUES ($1, $2::user_role, $3, $4, 'school', $4, $5, $6)`,
+       VALUES ($1, $2::user_role, $3, $4, 'school', $3, $5, $6)`,
       [adminId, actorRole, schoolId, `SCHOOL_${status}`, JSON.stringify({ status: current.status }), JSON.stringify({ status })],
     );
     return school;

@@ -10,10 +10,10 @@ router.get('/subjects/:subjectId/chapters', ctrl.getChapters);
 
 router.use(authenticate);
 
-router.get('/chapters/:chapterId/items', enforceStudentChapterScope, ctrl.getContentItems);
-router.get('/items/:itemId/url', enforceStudentContentScope, ctrl.getContentUrl);
+router.get('/chapters/:chapterId/items', authorize('STUDENT'), enforceStudentChapterScope, ctrl.getContentItems);
+router.get('/items/:itemId/url', authorize('STUDENT'), enforceStudentContentScope, ctrl.getContentUrl);
 router.post('/items/:itemId/complete', authorize('STUDENT'), enforceStudentContentScope, ctrl.markComplete);
-router.get('/items/:itemId/quiz', enforceStudentContentScope, ctrl.getQuizQuestions);
+router.get('/items/:itemId/quiz', authorize('STUDENT'), enforceStudentContentScope, ctrl.getQuizQuestions);
 router.post('/items/:itemId/quiz/submit', authorize('STUDENT'), enforceStudentContentScope, ctrl.submitQuiz);
 router.post('/items/:itemId/download', authorize('STUDENT'), enforceStudentContentScope, ctrl.downloadOffline);
 

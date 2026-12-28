@@ -115,7 +115,7 @@ export async function listPublicLearningCatalogue(filters: PublicLearningCatalog
       lr.title ILIKE $${p} OR COALESCE(lr.title_hi,'') ILIKE $${p}
       OR COALESCE(lr.summary,'') ILIKE $${p} OR COALESCE(lr.summary_hi,'') ILIKE $${p}
       OR COALESCE(sub.name,'') ILIKE $${p} OR COALESCE(lr.subject_label,'') ILIKE $${p}
-      OR COALESCE(lr.topic_label,'') ILIKE $${p}
+      OR COALESCE(to_jsonb(lr)->>'topic_label' AS topic_label,'') ILIKE $${p}
       OR EXISTS (
         SELECT 1 FROM learning_resource_concepts lrcs
         JOIN learning_concepts lcsrch ON lcsrch.id=lrcs.concept_id
@@ -133,7 +133,7 @@ export async function listPublicLearningCatalogue(filters: PublicLearningCatalog
   const { rows } = await query(
     `SELECT lr.id,lr.public_slug,lr.title,lr.title_hi,lr.summary,lr.summary_hi,
             lr.resource_type,lr.category,lr.language,lr.class_min,lr.class_max,
-            lr.subject_label,lr.topic_label,lr.thumbnail_url,lr.duration_secs,
+            lr.subject_label,to_jsonb(lr)->>'topic_label' AS topic_label,lr.thumbnail_url,lr.duration_secs,
             lr.is_featured_public,lr.published_at,lr.external_url,lr.source_url,
             lr.licence,lr.attribution_text,lr.is_offline_ready,
             COALESCE(sub.name,lr.subject_label,MIN(lc.subject_code)) AS subject_name,
