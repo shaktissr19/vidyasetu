@@ -430,3 +430,11 @@ test('older Library schemas reject incomplete publication with a validation erro
  await db.query("UPDATE learning_resources SET review_status='DRAFT',title_hi=NULL WHERE id=$1",[row.id]);
  await assert.rejects(admin.updateLearningResourceStatus(row.id,'PUBLISHED',adminId),(error)=>error.statusCode===400 && /not publish-ready/.test(error.message));
 });
+
+test('public learning catalogue and filters execute against migrated PostgreSQL', async () => {
+ const catalogue = require('../dist/services/publicLearningCatalogueV2.service');
+ const filters = require('../dist/services/publicLearningFilterOptions.service');
+ for (const [name, fn] of [['overview',()=>publicLearning.getPublicLearningOverview()],['resources',()=>publicLearning.listPublicLearningResources({ className:8 })],['catalogue',()=>catalogue.listPublicLearningCatalogue({className:8})],['filters',()=>filters.getPublicLearningFilterOptions()]]) {
+  try { await fn(); } catch (error) { throw new Error(name + ': ' + error.message); }
+ }
+});

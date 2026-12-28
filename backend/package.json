@@ -1,7 +1,7 @@
 {
   "name": "vidyasetu-backend",
   "version": "1.0.0",
-  "description": "VidyaSetu Backend API \u2014 Node.js / Express",
+  "description": "VidyaSetu Backend API — Node.js / Express",
   "main": "dist/index.js",
   "scripts": {
     "start": "node dist/index.js",
@@ -16,7 +16,8 @@
     "test:content-pipeline": "npm run build && node --test tests/content-pipeline-integration.cjs",
     "test:syllabus-auto-fetch": "npm run build && node --test tests/syllabus-auto-fetch.test.cjs",
     "test:aws-credentials": "npm run build && node --test tests/aws-credentials.test.cjs",
-    "test:homepage-video": "npm run build && node --test tests/aws-credentials.test.cjs tests/homepage-video-local-storage.test.cjs"
+    "test:homepage-video": "npm run build && node --test tests/aws-credentials.test.cjs tests/homepage-video-local-storage.test.cjs",
+    "test:admin-authorization": "npm run build && node --test tests/admin-authorization.test.cjs"
   },
   "dependencies": {
     "express": "^4.18.2",
