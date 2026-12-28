@@ -274,6 +274,29 @@ export async function getCanonicalSubjectResources(userId: UUID, subjectId: UUID
   };
 }
 
+// Shared by discovery and direct access. Parameters $2/$3/$5/$6 are
+// the learner board, grade, language and school respectively.
+function assetScopeSql(): string {
+  return `       (
+         NOT EXISTS (SELECT 1 FROM learning_asset_nodes scoped_node JOIN learning_content_assets scoped_asset ON scoped_asset.id=scoped_node.asset_id WHERE scoped_asset.resource_id=lr.id)
+         OR EXISTS (
+           SELECT 1 FROM learning_asset_nodes scoped_node
+           JOIN learning_content_assets scoped_asset ON scoped_asset.id=scoped_node.asset_id
+           WHERE scoped_asset.resource_id=lr.id AND (
+             scoped_node.visibility='PUBLIC'
+             OR (scoped_node.board_id=(SELECT id FROM education_boards WHERE code=$2)
+                 AND scoped_node.grade_code=$3
+                 AND scoped_node.medium=CASE WHEN $5='hi' THEN 'hi' ELSE 'en' END
+                 AND scoped_node.visibility='CLASS_RESTRICTED')
+             OR (scoped_node.board_id=(SELECT id FROM education_boards WHERE code=$2)
+                 AND scoped_node.grade_code=$3
+                 AND scoped_node.medium=CASE WHEN $5='hi' THEN 'hi' ELSE 'en' END
+                 AND scoped_node.visibility='SCHOOL_PRIVATE' AND scoped_node.school_id=$6::uuid)
+           )
+         )
+       )`;
+}
+
 async function assertResourceForLearner(userId: UUID, resourceId: UUID) {
   const [student, access] = await Promise.all([
     getStudentContext(userId),
@@ -300,24 +323,7 @@ async function assertResourceForLearner(userId: UUID, resourceId: UUID) {
        AND lr.visibility IN ('PUBLIC','REGISTERED','CLASS_ONLY')
        AND ${PLAYABLE_RESOURCE_SQL}
        AND ${resourceScopeSql(2, 3, 4)}
-       AND (
-         NOT EXISTS (SELECT 1 FROM learning_asset_nodes scoped_node JOIN learning_content_assets scoped_asset ON scoped_asset.id=scoped_node.asset_id WHERE scoped_asset.resource_id=lr.id)
-         OR EXISTS (
-           SELECT 1 FROM learning_asset_nodes scoped_node
-           JOIN learning_content_assets scoped_asset ON scoped_asset.id=scoped_node.asset_id
-           WHERE scoped_asset.resource_id=lr.id AND (
-             scoped_node.visibility='PUBLIC'
-             OR (scoped_node.board_id=(SELECT id FROM education_boards WHERE code=$2)
-                 AND scoped_node.grade_code=$3
-                 AND scoped_node.medium=CASE WHEN $5='hi' THEN 'hi' ELSE 'en' END
-                 AND scoped_node.visibility='CLASS_RESTRICTED')
-             OR (scoped_node.board_id=(SELECT id FROM education_boards WHERE code=$2)
-                 AND scoped_node.grade_code=$3
-                 AND scoped_node.medium=CASE WHEN $5='hi' THEN 'hi' ELSE 'en' END
-                 AND scoped_node.visibility='SCHOOL_PRIVATE' AND scoped_node.school_id=$6::uuid)
-           )
-         )
-       )`,
+       AND ${assetScopeSql()}`,
     [resourceId, board, gradeCode, grade, student.language, student.school_id],
   );
   if (!resource) throw appError('Learning resource not found for this learner', 404);
@@ -403,10 +409,60 @@ export async function addCanonicalBookmark(userId: UUID, resourceId: UUID) {
 }
 
 export async function removeCanonicalBookmark(userId: UUID, resourceId: UUID) {
-  const { student } = await assertResourceForLearner(userId, resourceId);
+  const student = await getStudentContext(userId);
   await query(
     `DELETE FROM student_learning_bookmarks WHERE student_id=$1::uuid AND resource_id=$2::uuid`,
     [student.student_id, resourceId],
   );
   return { bookmarked: false };
+}
+
+export interface StudentCatalogueSearch {
+  q?: string;
+  subjects?: string[];
+  type?: string;
+  saved?: boolean;
+  offset?: number;
+}
+
+// Return metadata only. Playback and saving always recheck access at the
+// resource endpoint, including after a subscription or school change.
+export async function searchStudentLearning(userId: UUID, filters: StudentCatalogueSearch) {
+  const [student, access] = await Promise.all([getStudentContext(userId), getLearningAccessContext(userId)]);
+  const gradeCode = canonicalGradeCode(student);
+  const grade = gradeNumber(gradeCode);
+  const board = student.board_code || 'COMMON';
+  const subjects = filters.subjects?.length ? filters.subjects : null;
+  const offset = Math.max(0, Math.min(100000, filters.offset || 0));
+  const { rows } = await query(
+    `SELECT lr.id,lr.title,lr.title_hi,lr.summary,lr.resource_type,lr.category,
+            COALESCE(to_jsonb(lr)->>'access_requirement','REGISTERED') AS access_requirement,sub.name AS subject_name,lr.duration_secs,
+            COALESCE(p.progress_pct,0)::float AS progress_pct,COALESCE(p.is_completed,FALSE) AS is_completed,
+            EXISTS(SELECT 1 FROM student_learning_bookmarks b WHERE b.student_id=$1::uuid AND b.resource_id=lr.id) AS bookmarked,
+            (COALESCE(to_jsonb(lr)->>'access_requirement','REGISTERED') IN ('PUBLIC','REGISTERED') OR
+              (to_jsonb(lr)->>'access_requirement'='SUBSCRIBER' AND $7::boolean)) AS is_accessible,
+            count(*) OVER()::int AS total_count
+     FROM learning_resources lr
+     LEFT JOIN subjects sub ON sub.id=lr.subject_id
+     LEFT JOIN student_learning_resource_progress p ON p.resource_id=lr.id AND p.student_id=$1::uuid
+     WHERE lr.review_status='PUBLISHED'
+       AND lr.visibility IN ('PUBLIC','REGISTERED','CLASS_ONLY')
+       AND NOT EXISTS (SELECT 1 FROM learning_asset_moderation m WHERE m.asset_id=lr.asset_id AND m.state='TAKEN_DOWN')
+       AND ${PLAYABLE_RESOURCE_SQL}
+       AND ${resourceScopeSql(2,3,4)}
+       AND ${assetScopeSql()}
+       AND ($8::text='' OR strpos(lower(concat_ws(' ',lr.title,lr.title_hi,lr.summary,lr.subject_label,lr.chapter_label,lr.topic_label,sub.name)),lower($8))>0)
+       AND ($9::uuid[] IS NULL OR lr.subject_id=ANY($9))
+       AND ($10::text IS NULL OR lr.resource_type::text=$10)
+       AND (NOT $11::boolean OR EXISTS(SELECT 1 FROM student_learning_bookmarks b WHERE b.student_id=$1::uuid AND b.resource_id=lr.id))
+     ORDER BY lr.published_at DESC NULLS LAST,lr.id
+     LIMIT 30 OFFSET $12::int`,
+    [student.student_id,board,gradeCode,grade,student.language,student.school_id,
+      access.subscriberAccess,filters.q || '',subjects,filters.type || null,Boolean(filters.saved),offset],
+  );
+  // Locked items may be discoverable within the learner's scope. No media URL
+  // or body is returned until the entitlement check succeeds.
+  return { items: rows.map(({ total_count, ...row }) => ({
+    ...row, lock_reason: row.is_accessible ? null : learningAccessLockReason(row.access_requirement, access),
+  })), total: Number(rows[0]?.total_count || 0), offset, limit: 30 };
 }

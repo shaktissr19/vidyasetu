@@ -23,6 +23,7 @@ import { updateLearningProgressResilient } from '@/lib/offlineLearning';
 import useAuthStore from '@/store/authStore';
 import type { StudentSectionProps } from '@/types/studentPortal';
 import SubjectsSection from './SubjectsSection';
+import LearningCatalogueSearch from './LearningCatalogueSearch';
 import AdaptiveLearningPanel from './AdaptiveLearningPanel';
 import DiagnosticKnowledgeMap from './DiagnosticKnowledgeMap';
 import PersonalizedJourneyPanel from './PersonalizedJourneyPanel';
@@ -325,6 +326,7 @@ export default function LearningSection(props: StudentSectionProps) {
         </>
       ) : null}
 
+      <LearningCatalogueSearch notify={props.notify} />
       <SubjectsSection {...props} />
     </>
   );

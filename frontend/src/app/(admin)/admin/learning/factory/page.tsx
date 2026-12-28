@@ -13,6 +13,7 @@ import {
   getContentCreatorOptions,
   stageContentCreatorDiscoveryCandidate,
   type CreatorDiscoveryCandidate,
+  type CreatorDiscoveryInput,
   type CreatorDiscoveryMediaKind,
   type CreatorDiscoveryProvider,
   type CreatorSourceInput,
@@ -67,6 +68,7 @@ export default function ContentFactoryPage() {
   const [classNumber,setClassNumber] = useState(5);
   const [boardCode,setBoardCode] = useState('COMMON');
   const [subjectId,setSubjectId] = useState('');
+  const [extraSubjects,setExtraSubjects] = useState<string[]>([]);
   const [chapterText,setChapterText] = useState('');
   const [topicText,setTopicText] = useState('');
   const [language,setLanguage] = useState<'English' | 'Hindi' | 'Bilingual'>('English');
@@ -75,7 +77,7 @@ export default function ContentFactoryPage() {
   const [publisher,setPublisher] = useState('');
   const [candidates,setCandidates] = useState<CreatorDiscoveryCandidate[]>([]);
   const [previewCandidateId,setPreviewCandidateId] = useState('');
-  const [resultFilter,setResultFilter] = useState<'ALL'|'PLAYABLE'|'UNPLAYABLE'>('ALL');
+  const [resultFilter,setResultFilter] = useState<'ALL'|'PLAYABLE'|'UNPLAYABLE'>('PLAYABLE');
   const [runs,setRuns] = useState<Array<{ provider: CreatorDiscoveryProvider; count: number; status: 'COMPLETED' | 'FAILED'; error?: string }>>([]);
   const [staged,setStaged] = useState<Record<string,StageState>>({});
   const [selectedSources,setSelectedSources] = useState<CreatorSourceInput[]>([]);
@@ -181,7 +183,8 @@ export default function ContentFactoryPage() {
   const showUnplayableCandidates = resultFilter !== 'PLAYABLE' && sourceOnlyCandidates.length > 0;
 
   const discoverMutation = useMutation({
-    mutationFn: () => discoverContentCreatorSources({
+    mutationFn: async () => {
+      const payload: CreatorDiscoveryInput = {
       providers: activeProviders.length ? activeProviders : providers.filter((code) => code === 'LOCAL' || code === 'DIKSHA'),
       query: searchText,
       gradeCode,boardCode,conceptIds:useSyllabusTopics&&selectedCurriculumTopic?.concept_id?[selectedCurriculumTopic.concept_id]:(syllabusConcept && factoryQuery.data?.concepts.some(c=>c.id===syllabusConcept && c.grade_code===gradeCode && c.subject_id===subjectId && normalizedText(c.name)===normalizedText(topicText))?[syllabusConcept]:[]),academicYear:useSyllabusTopics?syllabusYear||null:null,curriculumMedium:useSyllabusTopics?curriculumMedium:null,curriculumTopicId:useSyllabusTopics?selectedCurriculumTopic?.id||null:null,subjectId:subjectId || null,chapterLabel:useSyllabusTopics?selectedCurriculumTopic?.chapter_title||null:chapterText||null,topicLabel:useSyllabusTopics?selectedCurriculumTopic?.title||null:topicText||null,
@@ -191,11 +194,34 @@ export default function ContentFactoryPage() {
       publisher: publisher || null,
       mediaKinds,
       limit: 24,
-    }),
+      };
+      const ids = syllabusMode === 'EXPLORE' ? [...new Set([subjectId,...extraSubjects].filter(Boolean))] : [];
+      if (ids.length === 1 && !subjectId) {
+        const name = subjects.find(item => item.id === ids[0])?.name || '';
+        return discoverContentCreatorSources({...payload,subjectId:ids[0],subject:name,query:searchText || name});
+      }
+      if (ids.length < 2) return discoverContentCreatorSources(payload);
+      const results = await Promise.allSettled(ids.map(id => {
+        const name = subjects.find(item => item.id === id)?.name || '';
+        return discoverContentCreatorSources({...payload,subjectId:id,subject:name,
+          query:topicText.trim() || chapterText.trim() || name,
+          conceptIds:[],curriculumTopicId:null,academicYear:null,curriculumMedium:null});
+      }));
+      const successful = results.flatMap(result => result.status === 'fulfilled' ? [result.value.data.data] : []);
+      if (!successful.length) throw new Error('All subject searches failed. Please retry.');
+      if (successful.length < ids.length) toast('Some subject searches failed. Retry to include them.');
+      const seen = new Set<string>();
+      const candidates = successful.flatMap(result => result.candidates).filter(item => {
+        const key = item.resource_id || item.provider + ':' + item.source_item_id;
+        if (seen.has(key)) return false;
+        seen.add(key); return true;
+      });
+      return {data:{data:{candidates,count:candidates.length,runs:successful.flatMap(result=>result.runs)}}};
+    },
     onSuccess: (response) => {
       const result = response.data.data;
       setCandidates(result.candidates || []);
-      setResultFilter('ALL');
+      setResultFilter('PLAYABLE');
       setRuns(result.runs || []);
       const alreadyStaged: Record<string,StageState> = {};
       for (const item of result.candidates || []) {
@@ -226,7 +252,7 @@ export default function ContentFactoryPage() {
         queryClient.invalidateQueries({ queryKey: ['content-factory-source-review'] }),
         queryClient.invalidateQueries({ queryKey: ['content-factory-queue-counts'] }),
       ]);
-      router.push(result.intakeId ? `/admin/learning?intake=${result.intakeId}` : result.resourceId ? `/admin/learning?resource=${result.resourceId}` : '/admin/learning');
+      if (result.kind === 'OER_INTAKE' && result.intakeId) router.push(`/admin/learning?intake=${result.intakeId}`);
     },
     onError: (error: unknown) => toast.error(apiErrorText(error,'Could not select source')),
   });
@@ -296,7 +322,7 @@ export default function ContentFactoryPage() {
     }]);
   }
 
-  const canSearch = searchText.length >= 2 && providers.length > 0 && mediaKinds.length > 0 && (!useSyllabusTopics||Boolean(selectedCurriculumTopic));
+  const canSearch = (searchText.length >= 2 || (syllabusMode==='EXPLORE' && extraSubjects.length > 0)) && providers.length > 0 && mediaKinds.length > 0 && (!useSyllabusTopics||Boolean(selectedCurriculumTopic));
   const canCreate = gradeCode.startsWith('CLASS_') && Boolean((matchedConcept || selectedSources.length) && searchText.length >= 2);
 
   return (
@@ -319,7 +345,7 @@ export default function ContentFactoryPage() {
       <section className="admin-panel" style={{ ...panel,marginBottom: 16 }}>
         <h2 style={{ marginTop: 0 }}><span className="admin-step">1</span>What do you want to teach?</h2>
         <div style={{ display: 'flex',gap: 8,flexWrap: 'wrap',marginBottom: 14 }}>
-          <button type="button" style={{ ...secondary,borderColor:syllabusMode==='SYLLABUS'?'#B54708':'#CBD5E1',background:syllabusMode==='SYLLABUS'?'#FFF4EC':'#fff' }} onClick={()=>{setSyllabusMode('SYLLABUS');setChapterText('');setTopicText('');setCurriculumTopicId('');setSyllabusConcept('');}}>Use a published syllabus</button>
+          <button type="button" style={{ ...secondary,borderColor:syllabusMode==='SYLLABUS'?'#B54708':'#CBD5E1',background:syllabusMode==='SYLLABUS'?'#FFF4EC':'#fff' }} onClick={()=>{setSyllabusMode('SYLLABUS');setExtraSubjects([]);setChapterText('');setTopicText('');setCurriculumTopicId('');setSyllabusConcept('');}}>Use a published syllabus</button>
           <button type="button" style={{ ...secondary,borderColor:syllabusMode==='EXPLORE'?'#B54708':'#CBD5E1',background:syllabusMode==='EXPLORE'?'#FFF4EC':'#fff' }} onClick={()=>{setSyllabusMode('EXPLORE');setCurriculumTopicId('');setSyllabusConcept('');}}>Explore another topic</button>
           {useSyllabusTopics&&<span className="admin-chip">Content found here will be linked to the selected syllabus topic.</span>}
           {syllabusMode==='EXPLORE'&&<span className="admin-note" style={{ padding: '7px 10px' }}>Off-syllabus search · mapping can be added later by an academic reviewer.</span>}
@@ -365,6 +391,13 @@ export default function ContentFactoryPage() {
           <label className="admin-label">Topic / learning need <span className="admin-muted">— free topic search</span><input className="admin-input" value={topicText} onChange={(e) => setTopicText(e.target.value)} placeholder="e.g. Multiplication of 2-digit numbers, solar system, nouns" /></label>
         </div>}
 
+        {syllabusMode==='EXPLORE' && <details style={{marginTop:12}}>
+          <summary style={{cursor:'pointer',fontWeight:800}}>Search additional subjects</summary>
+          <p className="admin-muted">Select other subjects to search the same topic across subjects.</p>
+          <div style={{display:'flex',flexWrap:'wrap',gap:10}}>{subjects.filter(item=>item.id!==subjectId).map(item=>
+            <label key={item.id} style={secondary}><input type="checkbox" checked={extraSubjects.includes(item.id)} onChange={e=>setExtraSubjects(old=>e.target.checked?[...old,item.id]:old.filter(id=>id!==item.id))}/>{item.name}</label>
+          )}</div>
+        </details>}
         {!availableCurriculumSubjects.length&&syllabusMode==='SYLLABUS'&&<div className="admin-note" style={{ marginTop: 12,padding: 12 }}>No published syllabus is available for this board and class yet. Choose a subject and search normally; a syllabus year is only needed when selecting a published syllabus topic. <Link className="underline font-semibold" href="/admin/learning/framework">Open Framework Manager</Link> to import and review a syllabus.</div>}
         {availableCurriculumSubjects.length>0&&subjectId&&!curriculumSubject&&syllabusMode==='SYLLABUS'&&<div className="admin-note" style={{ marginTop: 12,padding: 12 }}>This subject has no published syllabus for the selected year and medium. Search it as an off-syllabus topic; an academic reviewer can map it later.</div>}
         {useSyllabusTopics&&selectedCurriculumTopic&&<div className="admin-success-note" style={{ marginTop: 14,padding: 12 }}><strong>Syllabus link selected:</strong> {selectedBoard?.short_name||boardCode} · {gradeCode} · {subject} · {syllabusYear} · {selectedCurriculumTopic.chapter_title||'Chapter'} → {selectedCurriculumTopic.title}. This stable topic ID will be retained through source review and Library draft creation.</div>}

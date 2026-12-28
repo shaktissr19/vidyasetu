@@ -274,3 +274,11 @@ export async function removeOfflineDownload(req: Request, res: Response, next: N
     return R.ok(res, await studentPortalService.removeOfflineDownload(user.userId, req.params.contentItemId));
   } catch (err: unknown) { next(err); }
 }
+
+export async function searchStudentLearning(req: Request, res: Response, next: NextFunction): Promise<Response | void> {
+  try {
+    if (!req.user) return R.unauthorized(res);
+    const filters = req.query as unknown as import('../services/studentCanonicalLearning.service').StudentCatalogueSearch;
+    return R.ok(res, await studentCanonicalLearningService.searchStudentLearning(req.user.userId, filters));
+  } catch (err: unknown) { next(err); }
+}
