@@ -202,7 +202,7 @@ jobs:
           DB_NAME: vidyasetu_db
           DB_USER: postgres
           DB_PASSWORD: postgres
-          REDIS_URL: redis://127.0.0.1:6379
+          REDIS_URL: redis://127.0.0.1:6379/1
           JWT_ACCESS_SECRET: auth_repair_prod_access_secret_2026
           JWT_REFRESH_SECRET: auth_repair_prod_refresh_secret_2026
           JWT_ACCESS_EXPIRY: 15m
