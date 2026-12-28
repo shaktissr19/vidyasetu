@@ -20,9 +20,10 @@ export function approvedEmbedUrl(raw?: string | null): string | null {
   }
 }
 
-export default function LearningAsset({ title, kind, contentUrl, embedUrl, altText, transcript, onEvent }: {
+export default function LearningAsset({ title, kind, contentUrl, embedUrl, altText, transcript, onEvent, onProgress }: {
   title: string; kind: string; contentUrl?: string | null; embedUrl?: string | null;
   mimeType?: string | null; altText?: string | null; transcript?: string | null;
+  onProgress?: (percent: number) => void;
   onEvent?: (event: 'PLAY_START'|'WATCH_PROGRESS'|'COMPLETED'|'AUDIO_PLAY', durationSecs?: number) => void;
 }) {
   const lastProgress=useRef(0);
@@ -36,8 +37,8 @@ export default function LearningAsset({ title, kind, contentUrl, embedUrl, altTe
       sandbox="allow-scripts allow-same-origin allow-presentation" referrerPolicy="strict-origin-when-cross-origin"
       allow="fullscreen; picture-in-picture; encrypted-media" allowFullScreen
       style={{ width: '100%', minHeight: 200, aspectRatio: '16 / 9', border: 0, borderRadius: 14, background: '#0F172A' }} />}
-    {contentUrl && kind === 'VIDEO' && <video aria-label={title} controls preload="metadata" src={contentUrl} onPlay={()=>onEvent?.('PLAY_START')} onEnded={()=>onEvent?.('COMPLETED')} onTimeUpdate={event=>{const time=Math.floor(event.currentTarget.currentTime);if(time-lastProgress.current>=30){lastProgress.current=time;onEvent?.('WATCH_PROGRESS',30);}}} style={{ width: '100%', borderRadius: 14 }} />}
-    {contentUrl && kind === 'AUDIO' && <audio aria-label={title} controls preload="metadata" src={contentUrl} onPlay={()=>onEvent?.('AUDIO_PLAY')} onEnded={()=>onEvent?.('COMPLETED')} onTimeUpdate={event=>{const time=Math.floor(event.currentTarget.currentTime);if(time-lastProgress.current>=30){lastProgress.current=time;onEvent?.('WATCH_PROGRESS',30);}}} style={{ width: '100%' }} />}
+    {contentUrl && kind === 'VIDEO' && <video aria-label={title} controls preload="metadata" src={contentUrl} onPlay={()=>onEvent?.('PLAY_START')} onEnded={()=>{onEvent?.('COMPLETED');onProgress?.(100);}} onTimeUpdate={event=>{const media=event.currentTarget;const time=Math.floor(media.currentTime);if(Number.isFinite(media.duration)&&media.duration>0&&time-lastProgress.current>=30)onProgress?.(Math.min(99,Math.floor(100*time/media.duration)));if(time-lastProgress.current>=30){lastProgress.current=time;onEvent?.('WATCH_PROGRESS',30);}}} style={{ width: '100%', borderRadius: 14 }} />}
+    {contentUrl && kind === 'AUDIO' && <audio aria-label={title} controls preload="metadata" src={contentUrl} onPlay={()=>onEvent?.('AUDIO_PLAY')} onEnded={()=>{onEvent?.('COMPLETED');onProgress?.(100);}} onTimeUpdate={event=>{const media=event.currentTarget;const time=Math.floor(media.currentTime);if(Number.isFinite(media.duration)&&media.duration>0&&time-lastProgress.current>=30)onProgress?.(Math.min(99,Math.floor(100*time/media.duration)));if(time-lastProgress.current>=30){lastProgress.current=time;onEvent?.('WATCH_PROGRESS',30);}}} style={{ width: '100%' }} />}
     {contentUrl && kind === 'IMAGE' && <img src={contentUrl} alt={altText || title} style={{ width: '100%', maxHeight: 620, objectFit: 'contain' }} />}
     {contentUrl && ['PDF','WORKSHEET','QUESTION_PAPER'].includes(kind) && <object aria-label={title} data={contentUrl} type="application/pdf" width="100%" height="680">
       <p>Your browser cannot preview this PDF inside VidyaSetu. Please use a browser with built-in PDF viewing.</p>

@@ -63,6 +63,14 @@ router.get('/report-card', ctrl.getReportCard);
 router.post('/content/:contentItemId/complete', ctrl.markContentComplete);
 
 router.get('/learning/home', learningRuntimeCtrl.getLearningHome);
+const catalogueSearchSchema = z.object({
+  q: z.string().trim().max(160).default(''),
+  subjects: z.preprocess(value => typeof value === 'string' ? value.split(',') : value, z.array(z.string().uuid()).max(20)).optional(),
+  type: z.enum(['ARTICLE','VIDEO','AUDIO','IMAGE','PDF','WORKSHEET','QUESTION_PAPER','QUIZ','INTERACTIVE','DOCUMENT']).optional(),
+  saved: z.enum(['true','false']).transform(value => value === 'true').optional(),
+  offset: z.coerce.number().int().min(0).max(100000).optional(),
+});
+router.get('/learning/search', validate(catalogueSearchSchema, 'query'), ctrl.searchStudentLearning);
 router.get('/learning/catalogue', ctrl.getCanonicalLearningCatalogue);
 router.get('/learning/catalogue/subjects/:subjectId', ctrl.getCanonicalSubjectResources);
 router.get('/learning/resources/:resourceId', ctrl.getCanonicalLearningResource);
