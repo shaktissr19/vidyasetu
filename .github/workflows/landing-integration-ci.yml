@@ -35,7 +35,7 @@ jobs:
           grep -q "\['Parents', '/for-parents'\]" frontend/src/components/layout/GlobalTopbar.tsx
           grep -q "\['Competitions', '/competition'\]" frontend/src/components/layout/GlobalTopbar.tsx
           grep -q "\['Communities', '/communities'\]" frontend/src/components/layout/GlobalTopbar.tsx
-          grep -q "\['Platform Admin', '/platform-admin'\]" frontend/src/components/layout/GlobalTopbar.tsx
+          test -s 'frontend/src/app/(auth)/platform-admin/login/page.tsx'
           grep -q "const SLIDES" frontend/src/components/public/PublicHomeExperience.tsx
           grep -q "Education Communities" frontend/src/components/public/PublicHomeExperience.tsx
           grep -q "href: '/communities'" frontend/src/components/public/PublicHomeExperience.tsx

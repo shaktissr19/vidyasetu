@@ -67,7 +67,8 @@ jobs:
           ! grep -q "router.post('/items'" backend/src/routes/content.routes.ts
           ! grep -q "'/upload-url'" backend/src/routes/content.routes.ts
           grep -q "Global Learning Bulk Importer" 'frontend/src/app/(admin)/admin/learning/imports/page.tsx'
-          grep -q "Pre-Nursery to Class 12" frontend/src/components/public/PublicLearningLibrary.tsx
+          grep -q "PRE_NURSERY" frontend/src/components/public/PublicLearningLibrary.tsx
+          grep -q "length: 12" frontend/src/components/public/PublicLearningLibrary.tsx
           grep -q "Digital Learning Library" frontend/src/components/public/PublicLearningCatalogue.tsx
           grep -q "Content Coverage & Quality" 'frontend/src/app/(admin)/admin/learning/coverage/page.tsx'
           test -s 'frontend/src/app/(admin)/admin/learning/imports/page.tsx'
@@ -240,6 +241,11 @@ jobs:
           done
           cat /tmp/vidyasetu-learning-api.log
           exit 1
+
+      - name: Provision disposable password fixtures for E2E
+        env:
+          PGPASSWORD: postgres
+        run: node scripts/provision-ci-e2e-fixtures.cjs
 
       - name: Run Learning Platform Phase 1 regression E2E
         env:

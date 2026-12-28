@@ -102,29 +102,21 @@ jobs:
           set -euxo pipefail
           psql -h 127.0.0.1 -U postgres -d vidyasetu_db -v ON_ERROR_STOP=1 -f database/run_all_migrations.sql
           psql -h 127.0.0.1 -U postgres -d vidyasetu_db -v ON_ERROR_STOP=1 -f database/seeds/dev_seed.sql
-          for migration in \
-            014_student_identity_enrollment.sql \
-            020_learning_platform_foundation.sql \
-            021_learning_original_academic_starter.sql \
-            022_learning_practice_personalization.sql \
-            023_global_learning_bulk_importer.sql \
-            024_student_global_grade_sync.sql \
-            026_learning_concepts_mastery.sql \
-            027_student_concept_mastery_runtime.sql \
-            028_grounded_ai_doubt_resolution.sql \
-            036_learning_content_quality_governance.sql \
-            044_learning_entitlements_canonical_runtime.sql \
-            045_learning_ai_content_creator.sql \
-            046_learning_creator_source_discovery.sql \
-            047_learning_source_registry_video_discovery.sql; do
-              echo "Applying $migration"
-              psql -h 127.0.0.1 -U postgres -d vidyasetu_db -v ON_ERROR_STOP=1 -f "database/migrations/$migration"
+          for migration in 014_student_identity_enrollment.sql 015_realistic_demo_identities.sql 016_demo_academic_year_alignment.sql 017_school_management_core.sql; do
+            psql -h 127.0.0.1 -U postgres -d vidyasetu_db -v ON_ERROR_STOP=1 -f "database/migrations/$migration"
+          done
+          # Match the full forward schema used by the integrated content pipeline.
+          for file in database/migrations/[0-9][0-9][0-9]_*.sql; do
+            name="$(basename "$file")"
+            number="${name%%_*}"
+            (( 10#$number >= 18 )) || continue
+            case "$name" in *rollback*|*.down.sql) continue ;; esac
+            psql -h 127.0.0.1 -U postgres -d vidyasetu_db -v ON_ERROR_STOP=1 -f "$file"
           done
           echo "Re-applying creator/source migrations to prove idempotence"
           psql -h 127.0.0.1 -U postgres -d vidyasetu_db -v ON_ERROR_STOP=1 -f database/migrations/045_learning_ai_content_creator.sql
           psql -h 127.0.0.1 -U postgres -d vidyasetu_db -v ON_ERROR_STOP=1 -f database/migrations/046_learning_creator_source_discovery.sql
           psql -h 127.0.0.1 -U postgres -d vidyasetu_db -v ON_ERROR_STOP=1 -f database/migrations/047_learning_source_registry_video_discovery.sql
-          psql -h 127.0.0.1 -U postgres -d vidyasetu_db -v ON_ERROR_STOP=1 -f database/migrations/059_syllabus_content_handoff.sql
 
       - name: Validate creator database invariants
         env:
@@ -178,6 +170,11 @@ jobs:
           done
           cat /tmp/vidyasetu-content-creator-api.log
           exit 1
+
+      - name: Provision disposable password fixtures for E2E
+        env:
+          PGPASSWORD: postgres
+        run: node scripts/provision-ci-e2e-fixtures.cjs
 
       - name: Run hybrid AI Content Creator E2E
         env:

@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+source "$(dirname "${BASH_SOURCE[0]}")/lib/e2e-password-session.sh"
 set -Eeuo pipefail
 
 API_BASE="${API_BASE:-http://127.0.0.1:5000/api/v1}"
@@ -10,11 +11,7 @@ fail(){ printf 'FAILED: %s\n' "$*" >&2; exit 1; }
 log(){ printf '\n==> %s\n' "$*"; }
 
 login(){
-  local mobile="$1" role="$2" send otp response
-  send="$(curl -fsS -X POST "$API_BASE/auth/send-otp" -H 'Content-Type: application/json' -d "{\"mobile\":\"$mobile\",\"role\":\"$role\"}")"
-  otp="$(jq -er '.data.otp' <<<"$send")"
-  response="$(curl -fsS -X POST "$API_BASE/auth/verify-otp" -H 'Content-Type: application/json' -d "{\"mobile\":\"$mobile\",\"otp\":\"$otp\",\"role\":\"$role\"}")"
-  jq -er '.data.accessToken' <<<"$response"
+  vidya_e2e_session "$1" "$2" | jq -er '.data.accessToken'
 }
 
 advance_status(){

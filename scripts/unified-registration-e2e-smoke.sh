@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+source "$(dirname "${BASH_SOURCE[0]}")/lib/e2e-password-session.sh"
 # Disposable database only: creates test accounts and verifies real approval boundaries.
 set -Eeuo pipefail
 API_BASE="${API_BASE:-http://127.0.0.1:5000/api/v1}"
@@ -17,11 +18,8 @@ call() {
     exit 1
   fi
 }
-otp_login() {
-  call 200 POST /auth/send-otp "{\"mobile\":\"$1\",\"role\":\"$2\"}"
-  local otp; otp="$(jq -er '.data.otp' <<< "$BODY")"
-  call 200 POST /auth/verify-otp "{\"mobile\":\"$1\",\"otp\":\"$otp\",\"role\":\"$2\"}"
-  jq -er '.data.accessToken' <<< "$BODY"
+otp_login(){
+  vidya_e2e_session "$1" "$2" | jq -er '.data.accessToken'
 }
 password_login() {
   call 200 POST /auth/login "{\"identifier\":\"$1\",\"password\":\"$PASSWORD\"}"
@@ -110,10 +108,10 @@ call 200 PATCH "/admin/schools/$SCHOOL_ID/status" '{"status":"ACTIVE"}' "$ADMIN_
 
 echo 'Existing Platform Admin can create another audited admin'
 call 401 POST /admin/platform-admins '{"name":"Invalid Admin"}'
-call 201 POST /admin/platform-admins '{"name":"Registration Admin","username":"registration.admin","mobile":"9097770001","password":"Registration12345"}' "$ADMIN_TOKEN"
-test "$(jq -r '.data.role' <<< "$BODY")" = SUPER_ADMIN
+call 201 POST /admin/platform-admins '{"name":"Registration Admin","username":"registration.admin","mobile":"9097770001","password":"Registration12345","permissions":["USERS"]}' "$ADMIN_TOKEN"
+test "$(jq -r '.data.role' <<< "$BODY")" = PLATFORM_ADMIN
 test "$(jq -r '.data.password_hash == null and .data.password == null' <<< "$BODY")" = true
-call 409 POST /admin/platform-admins '{"name":"Duplicate Admin","username":"registration.admin","mobile":"9097770002","password":"Registration12345"}' "$ADMIN_TOKEN"
-NEW_ADMIN_TOKEN="$(password_login registration.admin)"
+call 409 POST /admin/platform-admins '{"name":"Duplicate Admin","username":"registration.admin","mobile":"9097770002","password":"Registration12345","permissions":["USERS"]}' "$ADMIN_TOKEN"
+NEW_ADMIN_TOKEN="$(VIDYASETU_E2E_PASSWORD="$PASSWORD" vidya_e2e_session registration.admin PLATFORM_ADMIN | jq -er '.data.accessToken')"
 call 200 GET /admin/users '' "$NEW_ADMIN_TOKEN"
 echo 'Unified registration E2E passed: Student, Parent, School, Teacher and Platform Admin.'

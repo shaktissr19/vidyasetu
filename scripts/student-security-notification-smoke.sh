@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+source "$(dirname "${BASH_SOURCE[0]}")/lib/e2e-password-session.sh"
 set -Eeuo pipefail
 
 API_BASE="${API_BASE:-http://127.0.0.1:5000/api/v1}"
@@ -29,12 +30,8 @@ expect_status() {
   [[ "$code" == "$expected" ]] || fail "$method $url expected HTTP $expected, got $code: $LAST_BODY"
 }
 
-otp_session() {
-  local device="$1" send otp
-  send="$(request POST "$API_BASE/auth/send-otp" "$(jq -nc --arg m "$STUDENT_MOBILE" '{mobile:$m,role:"STUDENT"}')")"
-  otp="$(json_get "$send" '.data.otp')"
-  [[ "$otp" =~ ^[0-9]{6}$ ]] || fail "Development OTP missing for $STUDENT_MOBILE"
-  request POST "$API_BASE/auth/verify-otp" "$(jq -nc --arg m "$STUDENT_MOBILE" --arg o "$otp" --arg d "$device" '{mobile:$m,otp:$o,role:"STUDENT",deviceInfo:$d}')"
+otp_session(){
+  vidya_e2e_session "$STUDENT_MOBILE" STUDENT "$1"
 }
 
 log "Create two independent Student sessions"

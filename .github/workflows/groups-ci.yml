@@ -195,6 +195,11 @@ jobs:
           cat /tmp/vidyasetu-groups-frontend.log
           exit 1
 
+      - name: Provision disposable password fixtures for E2E
+        env:
+          PGPASSWORD: postgres
+        run: node scripts/provision-ci-e2e-fixtures.cjs
+
       - name: Run full Groups role and moderation E2E
         env:
           API_BASE: http://127.0.0.1:5000/api/v1

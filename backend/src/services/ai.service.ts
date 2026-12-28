@@ -399,11 +399,9 @@ async function resolveConcept(
     [student.student_id, gradeCode],
   );
 
-  const recentConversation = history
-    .slice(-4)
-    .map((item) => item.content)
-    .join(' ');
-  const searchText = `${recentConversation} ${message}`;
+  // Ground the current question independently. Earlier turns may refer to an
+  // unrelated concept and must not make an unmatched question look grounded.
+  const searchText = message;
   let best: ConceptCandidateRow | null = null;
   let bestScore = 0;
   for (const row of rows) {

@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+source "$(dirname "${BASH_SOURCE[0]}")/lib/e2e-password-session.sh"
 set -Eeuo pipefail
 
 API_BASE="${API_BASE:-http://127.0.0.1:5000/api/v1}"
@@ -52,12 +53,8 @@ api_post() { api_request POST "$1" "$3" "$2"; }
 api_patch() { api_request PATCH "$1" "$3" "$2"; }
 api_delete() { api_request DELETE "$1" "$2"; }
 
-otp_session() {
-  local mobile="$1" role="$2" send otp
-  send="$(api_request POST "$API_BASE/auth/send-otp" '' "{\"mobile\":\"$mobile\"}")"
-  otp="$(json_get "$send" '.data.otp')"
-  [[ "$otp" =~ ^[0-9]{6}$ ]] || fail "Development OTP missing for $mobile"
-  api_request POST "$API_BASE/auth/verify-otp" '' "$(jq -nc --arg mobile "$mobile" --arg otp "$otp" --arg role "$role" '{mobile:$mobile,otp:$otp,role:$role,deviceInfo:"groups-e2e"}')"
+otp_session(){
+  vidya_e2e_session "$1" "${2:-STUDENT}"
 }
 
 token_for() {

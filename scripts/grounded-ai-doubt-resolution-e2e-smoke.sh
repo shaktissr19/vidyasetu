@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+source "$(dirname "${BASH_SOURCE[0]}")/lib/e2e-password-session.sh"
 set -Eeuo pipefail
 
 API_BASE="${API_BASE:-http://127.0.0.1:5000/api/v1}"
@@ -14,12 +15,7 @@ log(){ printf '\n==> %s\n' "$*"; }
 psqlq(){ psql -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAME" -v ON_ERROR_STOP=1 -Atc "$1"; }
 
 login(){
-  local mobile="$1" role="$2"
-  local send otp response
-  send="$(curl -fsS -X POST "$API_BASE/auth/send-otp" -H 'Content-Type: application/json' -d "{\"mobile\":\"$mobile\",\"role\":\"$role\"}")"
-  otp="$(jq -er '.data.otp' <<<"$send")"
-  response="$(curl -fsS -X POST "$API_BASE/auth/verify-otp" -H 'Content-Type: application/json' -d "{\"mobile\":\"$mobile\",\"otp\":\"$otp\",\"role\":\"$role\"}")"
-  jq -er '.data.accessToken' <<<"$response"
+  vidya_e2e_session "$1" "$2" | jq -er '.data.accessToken'
 }
 
 CONCEPT_CODE='C8-MATH-13-C04'

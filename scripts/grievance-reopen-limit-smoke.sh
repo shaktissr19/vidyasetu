@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+source "$(dirname "${BASH_SOURCE[0]}")/lib/e2e-password-session.sh"
 set -Eeuo pipefail
 
 API_BASE="${API_BASE:-http://127.0.0.1:5000/api/v1}"
@@ -34,10 +35,7 @@ expect_status(){
 }
 
 otp_session(){
-  local mobile="$1" role="$2" send otp
-  send="$(request POST "$API_BASE/auth/send-otp" "$(jq -nc --arg m "$mobile" '{mobile:$m}')")"
-  otp="$(json_get "$send" '.data.otp')"
-  request POST "$API_BASE/auth/verify-otp" "$(jq -nc --arg m "$mobile" --arg o "$otp" --arg r "$role" '{mobile:$m,otp:$o,role:$r,deviceInfo:"grievance-reopen-limit"}')"
+  vidya_e2e_session "$1" "${2:-STUDENT}"
 }
 
 PARENT_TOKEN="$(json_get "$(otp_session "$PARENT_MOBILE" PARENT)" '.data.accessToken')"

@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+source "$(dirname "${BASH_SOURCE[0]}")/lib/e2e-password-session.sh"
 set -Eeuo pipefail
 
 API_BASE="${API_BASE:-http://127.0.0.1:5000/api/v1}"
@@ -17,11 +18,7 @@ TMP_DIR="$(mktemp -d)"
 trap 'rm -rf "$TMP_DIR"' EXIT
 
 login(){
-  local mobile="$1" role="$2" send otp response
-  send="$(curl -fsS -X POST "$API_BASE/auth/send-otp" -H 'Content-Type: application/json' -d "{\"mobile\":\"$mobile\",\"role\":\"$role\"}")"
-  otp="$(jq -er '.data.otp' <<<"$send")"
-  response="$(curl -fsS -X POST "$API_BASE/auth/verify-otp" -H 'Content-Type: application/json' -d "{\"mobile\":\"$mobile\",\"otp\":\"$otp\",\"role\":\"$role\"}")"
-  jq -er '.data.accessToken' <<<"$response"
+  vidya_e2e_session "$1" "$2" | jq -er '.data.accessToken'
 }
 
 expect_status(){
@@ -97,9 +94,15 @@ log "Database governance blocks DIKSHA approval without verified licence/attribu
 expect_status 400 "$TMP_DIR/diksha-approval-blocked.json" -X PATCH "$API_BASE/admin/learning/intake/$INTAKE_ID/status" "${AUTH[@]}" -H 'Content-Type: application/json' -d '{"status":"APPROVED"}'
 [[ "$(psqlq "SELECT status::text FROM learning_source_intake WHERE id='$INTAKE_ID';")" != "APPROVED" ]] || fail "Unverified DIKSHA intake was approved"
 
+# Configure the staged candidate before the rights-review gate.
+SUBJECT_ID="$(psqlq "SELECT id FROM subjects WHERE code='SCI' OR LOWER(name)='science' ORDER BY code LIMIT 1;")"
+[[ -n "$SUBJECT_ID" ]] || fail "Science subject fixture missing"
+curl -fsS -X POST "$API_BASE/admin/learning/pipeline/stage" "${AUTH[@]}" -H 'Content-Type: application/json' \
+  -d "$(jq -nc --arg id "$INTAKE_ID" --arg sid "$SUBJECT_ID" '{intakeId:$id,sourceCode:"DIKSHA",sourceUrl:"https://diksha.gov.in/resources/play/content/do_ci_creator_discovery",title:"CI DIKSHA governed candidate",mediaKind:"VIDEO",deliveryMode:"EXTERNAL_LINK",category:"ACADEMIC",gradeCodes:["CLASS_8"],boardCodes:["COMMON"],subjectId:$sid,subjectLabel:"Science",chapterLabel:"Force and Pressure",topicLabel:"Pressure",language:"en",difficulty:"EASY",visibility:"CLASS_ONLY",accessRequirement:"REGISTERED",licenceCandidate:"OTHER"}')" >/dev/null
+
 log "Admin records verified item-level licence and attribution"
-EVIDENCE="$(curl -fsS -X PATCH "$API_BASE/admin/learning/creator/discovery/intake/$INTAKE_ID/evidence" "${AUTH[@]}" -H 'Content-Type: application/json' -d '{"licenceCandidate":"CC_BY","attributionText":"CI verified author · CI learning item · DIKSHA · CC BY","reviewerNote":"CI item-level licence evidence verified."}')"
-jq -e '.data.licence_candidate=="CC_BY" and (.data.attribution_text|length)>0' <<<"$EVIDENCE" >/dev/null || fail "DIKSHA evidence update failed"
+EVIDENCE="$(curl -fsS -X PATCH "$API_BASE/admin/learning/creator/discovery/intake/$INTAKE_ID/evidence" "${AUTH[@]}" -H 'Content-Type: application/json' -d '{"licenceCandidate":"CC_BY","attributionText":"CI verified author · CI learning item · DIKSHA · CC BY","rightsEvidenceUrl":"https://diksha.gov.in/resources/play/content/do_ci_creator_discovery","reviewerNote":"CI item-level licence evidence verified."}')"
+jq -e '.data.licence_candidate=="CC_BY" and .data.rights_status=="VERIFIED" and .data.licence_verified_at!=null' <<<"$EVIDENCE" >/dev/null || fail "DIKSHA evidence update failed"
 APPROVED_INTAKE="$(curl -fsS -X PATCH "$API_BASE/admin/learning/intake/$INTAKE_ID/status" "${AUTH[@]}" -H 'Content-Type: application/json' -d '{"status":"APPROVED","note":"CI governed approval"}')"
 jq -e '.data.status=="APPROVED"' <<<"$APPROVED_INTAKE" >/dev/null || fail "Verified DIKSHA intake approval failed"
 
