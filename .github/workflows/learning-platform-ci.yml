@@ -241,6 +241,11 @@ jobs:
           cat /tmp/vidyasetu-learning-api.log
           exit 1
 
+      - name: Provision disposable password fixtures for E2E
+        env:
+          PGPASSWORD: postgres
+        run: node scripts/provision-ci-e2e-fixtures.cjs
+
       - name: Run Learning Platform Phase 1 regression E2E
         env:
           API_BASE: http://127.0.0.1:5000/api/v1

@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+source "$(dirname "${BASH_SOURCE[0]}")/lib/e2e-password-session.sh"
 set -Eeuo pipefail
 
 API_BASE="${API_BASE:-http://127.0.0.1:5000/api/v1}"
@@ -35,17 +36,8 @@ bearer_get() {
   curl -fsS "$url" -H "Authorization: Bearer $token"
 }
 
-otp_session() {
-  local mobile="$1" role="${2:-}" send otp payload
-  send="$(api_post "$API_BASE/auth/send-otp" "{\"mobile\":\"$mobile\"}")"
-  otp="$(json_get "$send" '.data.otp')"
-  [[ "$otp" =~ ^[0-9]{6}$ ]] || fail "Development OTP was not returned for $mobile"
-  if [[ -n "$role" ]]; then
-    payload="{\"mobile\":\"$mobile\",\"otp\":\"$otp\",\"deviceInfo\":\"student-e2e-smoke\",\"role\":\"$role\"}"
-  else
-    payload="{\"mobile\":\"$mobile\",\"otp\":\"$otp\",\"deviceInfo\":\"student-e2e-smoke\"}"
-  fi
-  api_post "$API_BASE/auth/verify-otp" "$payload"
+otp_session(){
+  vidya_e2e_session "$1" "${2:-STUDENT}"
 }
 
 password_session() {
@@ -95,7 +87,9 @@ CODE_LOGIN="$(password_session "$STUDENT_CODE" "$CI_PASSWORD")"
 [[ "$(json_get "$CODE_LOGIN" '.data.user.username')" == "$USERNAME" ]] || fail "Student ID login returned wrong account"
 
 log "OTP remains an alternate Student login"
-OTP_LOGIN="$(otp_session "$CI_MOBILE" STUDENT)"
+OTP_SEND="$(api_post "$API_BASE/auth/send-otp" "$(jq -nc --arg m "$CI_MOBILE" '{mobile:$m,role:"STUDENT"}')")"
+OTP_CODE="$(json_get "$OTP_SEND" '.data.otp')"
+OTP_LOGIN="$(api_post "$API_BASE/auth/verify-otp" "$(jq -nc --arg m "$CI_MOBILE" --arg o "$OTP_CODE" '{mobile:$m,otp:$o,role:"STUDENT"}')")"
 [[ "$(json_get "$OTP_LOGIN" '.data.user.studentCode')" == "$STUDENT_CODE" ]] || fail "OTP login returned wrong Student"
 
 log "Password recovery by username and OTP"

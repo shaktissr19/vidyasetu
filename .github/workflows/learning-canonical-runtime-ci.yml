@@ -169,6 +169,11 @@ jobs:
           cat /tmp/vidyasetu-learning-entitlement-api.log
           exit 1
 
+      - name: Provision disposable password fixtures for E2E
+        env:
+          PGPASSWORD: postgres
+        run: node scripts/provision-ci-e2e-fixtures.cjs
+
       - name: Run canonical Learning runtime entitlement E2E
         env:
           API_BASE: http://127.0.0.1:5000/api/v1

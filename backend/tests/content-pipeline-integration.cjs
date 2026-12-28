@@ -434,7 +434,7 @@ test('older Library schemas reject incomplete publication with a validation erro
 test('public learning catalogue and filters execute against migrated PostgreSQL', async () => {
  const catalogue = require('../dist/services/publicLearningCatalogueV2.service');
  const filters = require('../dist/services/publicLearningFilterOptions.service');
- for (const [name, fn] of [['overview',()=>publicLearning.getPublicLearningOverview()],['resources',()=>publicLearning.listPublicLearningResources({ className:8 })],['catalogue',()=>catalogue.listPublicLearningCatalogue({className:8})],['filters',()=>filters.getPublicLearningFilterOptions()]]) {
+ for (const [name, fn] of [['overview',()=>publicLearning.getPublicLearningOverview()],['resources',()=>publicLearning.listPublicLearningResources({ className:8 })],['catalogue',()=>catalogue.listPublicLearningCatalogue({className:8,search:'science'})],['filters',()=>filters.getPublicLearningFilterOptions()]]) {
   try { await fn(); } catch (error) { throw new Error(name + ': ' + error.message); }
  }
 });

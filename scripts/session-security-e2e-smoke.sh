@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+source "$(dirname "${BASH_SOURCE[0]}")/lib/e2e-password-session.sh"
 set -Eeuo pipefail
 
 API_BASE="${API_BASE:-http://127.0.0.1:5000/api/v1}"
@@ -20,9 +21,7 @@ ACTUAL="$(jq -c '.data.gradeLevels' <<< "$OPTIONS")"
 [[ "$ACTUAL" == "$EXPECTED" ]] || fail "Registration grade range mismatch: $ACTUAL"
 
 log "Issue a Student session"
-OTP_RESPONSE="$(post_json "$API_BASE/auth/send-otp" "$(jq -nc --arg mobile "$STUDENT_MOBILE" '{mobile:$mobile,role:"STUDENT"}')")"
-OTP="$(json_get "$OTP_RESPONSE" '.data.otp')"
-SESSION="$(post_json "$API_BASE/auth/verify-otp" "$(jq -nc --arg mobile "$STUDENT_MOBILE" --arg otp "$OTP" '{mobile:$mobile,otp:$otp,role:"STUDENT",deviceInfo:"session-security-e2e"}')")"
+SESSION="$(vidya_e2e_session "$STUDENT_MOBILE" STUDENT session-security-e2e)"
 ACCESS_TOKEN="$(json_get "$SESSION" '.data.accessToken')"
 REFRESH_TOKEN="$(json_get "$SESSION" '.data.refreshToken')"
 

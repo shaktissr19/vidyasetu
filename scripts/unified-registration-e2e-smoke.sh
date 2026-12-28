@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+source "$(dirname "${BASH_SOURCE[0]}")/lib/e2e-password-session.sh"
 # Disposable database only: creates test accounts and verifies real approval boundaries.
 set -Eeuo pipefail
 API_BASE="${API_BASE:-http://127.0.0.1:5000/api/v1}"
@@ -17,11 +18,8 @@ call() {
     exit 1
   fi
 }
-otp_login() {
-  call 200 POST /auth/send-otp "{\"mobile\":\"$1\",\"role\":\"$2\"}"
-  local otp; otp="$(jq -er '.data.otp' <<< "$BODY")"
-  call 200 POST /auth/verify-otp "{\"mobile\":\"$1\",\"otp\":\"$otp\",\"role\":\"$2\"}"
-  jq -er '.data.accessToken' <<< "$BODY"
+otp_login(){
+  vidya_e2e_session "$1" "$2" | jq -er '.data.accessToken'
 }
 password_login() {
   call 200 POST /auth/login "{\"identifier\":\"$1\",\"password\":\"$PASSWORD\"}"

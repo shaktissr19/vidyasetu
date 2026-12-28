@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+source "$(dirname "${BASH_SOURCE[0]}")/lib/e2e-password-session.sh"
 set -Eeuo pipefail
 
 API_BASE="${API_BASE:-http://127.0.0.1:5000/api/v1}"
@@ -46,11 +47,7 @@ expect_status(){
 }
 
 otp_session(){
-  local mobile="$1" role="$2" send otp
-  send="$(request POST "$API_BASE/auth/send-otp" "$(jq -nc --arg m "$mobile" '{mobile:$m}')")"
-  otp="$(json_get "$send" '.data.otp')"
-  [[ "$otp" =~ ^[0-9]{6}$ ]] || fail "Development OTP missing for $mobile"
-  request POST "$API_BASE/auth/verify-otp" "$(jq -nc --arg m "$mobile" --arg o "$otp" --arg r "$role" '{mobile:$m,otp:$o,role:$r,deviceInfo:"grievance-e2e"}')"
+  vidya_e2e_session "$1" "${2:-STUDENT}"
 }
 
 log "Create isolation identities in disposable database"
@@ -61,6 +58,11 @@ VALUES
  ('$TEACHER_USER_ID','$TEACHER_MOBILE','Grievance Test Teacher','grievance.teacher','TEACHER','ACTIVE','en'),
  ('$OTHER_PARENT_ID','$OTHER_PARENT_MOBILE','Other Parent','other.parent.grievance','PARENT','ACTIVE','en')
 ON CONFLICT (id) DO NOTHING;
+
+-- These disposable identities are created after the CI fixture provisioning step.
+UPDATE users SET password_hash=(SELECT password_hash FROM users WHERE mobile='$ADMIN_MOBILE'),
+  password_changed_at=NOW(),must_change_password=FALSE
+WHERE id IN ('$OTHER_SCHOOL_ADMIN_ID','$TEACHER_USER_ID','$OTHER_PARENT_ID');
 
 INSERT INTO schools (id,name,admin_user_id,status,state,academic_year)
 VALUES ('$OTHER_SCHOOL_ID','Other Isolation School','$OTHER_SCHOOL_ADMIN_ID','ACTIVE','Uttar Pradesh','2026-27')

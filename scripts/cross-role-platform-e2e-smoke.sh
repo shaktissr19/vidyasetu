@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+source "$(dirname "${BASH_SOURCE[0]}")/lib/e2e-password-session.sh"
 set -Eeuo pipefail
 
 API_BASE="${API_BASE:-http://127.0.0.1:5000/api/v1}"
@@ -35,14 +36,8 @@ expect_status() {
   [[ "$code" == "$expected" ]] || fail "$method $url expected HTTP $expected, got $code: $LAST_BODY"
 }
 
-otp_session() {
-  local mobile="$1" role="$2" send otp login
-  send="$(request POST "$API_BASE/auth/send-otp" "$(jq -nc --arg m "$mobile" '{mobile:$m}')")"
-  otp="$(json_get "$send" '.data.otp')"
-  [[ "$otp" =~ ^[0-9]{6}$ ]] || fail "Development OTP missing for $mobile"
-  login="$(request POST "$API_BASE/auth/verify-otp" "$(jq -nc --arg m "$mobile" --arg o "$otp" --arg r "$role" '{mobile:$m,otp:$o,role:$r,deviceInfo:"module6-cross-role-e2e"}')")"
-  [[ "$(json_get "$login" '.data.user.role')" == "$role" ]] || fail "$mobile did not authenticate as $role"
-  printf '%s' "$login"
+otp_session(){
+  vidya_e2e_session "$1" "${2:-STUDENT}"
 }
 
 log "Authenticate Student, Parent, Teacher, School Admin and Super Admin"
@@ -98,7 +93,7 @@ FEEDBACK='Clear solution and correct equality reasoning.'
 request PATCH "$API_BASE/school/homework/$HOMEWORK_ID/submissions/$SUBMISSION_ID/review" "$(jq -nc --arg feedback "$FEEDBACK" '{marksAwarded:9,feedback:$feedback,returnForRevision:false}')" "$TEACHER_TOKEN" >/dev/null
 STUDENT_DETAIL="$(request GET "$API_BASE/student/homework/$HOMEWORK_ID" '' "$STUDENT_TOKEN")"
 [[ "$(json_get "$STUDENT_DETAIL" '.data.submission_status')" == "REVIEWED" ]] || fail "Teacher review did not return to Student"
-[[ "$(json_get "$STUDENT_DETAIL" '.data.marks_awarded | tonumber')" == "9" ]] || fail "Student reviewed marks mismatch"
+jq -e '.data.marks_awarded | tonumber == 9' <<< "$STUDENT_DETAIL" >/dev/null || fail "Student reviewed marks mismatch"
 
 PARENT_REVIEWED="$(request GET "$API_BASE/parent/children/$STUDENT_ID/homework?status=REVIEWED" '' "$PARENT_TOKEN")"
 [[ "$(jq -r --arg id "$HOMEWORK_ID" '[.data[] | select(.id==$id and .learner_status=="REVIEWED" and (.marks_awarded|tonumber)==9)] | length' <<< "$PARENT_REVIEWED")" == "1" ]] || fail "Parent did not receive reviewed Homework state"

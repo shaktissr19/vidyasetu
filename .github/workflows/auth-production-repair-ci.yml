@@ -228,7 +228,7 @@ jobs:
               -H 'Content-Type: application/json' \
               -d '{"mobile":"9300000001","role":"STUDENT"}')"
             test "$code" = '503'
-            jq -e '.success == false and .error.code == "SERVICE_UNAVAILABLE" and (.error.message | contains("OTP SMS service is temporarily unavailable"))' /tmp/otp-failure.json >/dev/null
+            jq -e '.success == false and .error.code == "OTP_SMS_UNAVAILABLE" and (.error.message | contains("OTP SMS service is temporarily unavailable"))' /tmp/otp-failure.json >/dev/null
           done
 
       - name: Typecheck and build frontend with corrected login UI

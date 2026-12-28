@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+source "$(dirname "${BASH_SOURCE[0]}")/lib/e2e-password-session.sh"
 set -Eeuo pipefail
 
 API_BASE="${API_BASE:-http://127.0.0.1:5000/api/v1}"
@@ -73,11 +74,8 @@ SOURCES="$(curl -fsS "$API_BASE/public/learning/sources")"
 [[ "$(jq -r '.data[] | select(.code=="NROER") | .requires_item_license_check' <<< "$SOURCES")" == "true" ]] || fail "NROER item-level licence verification must be required"
 [[ "$(jq -r '.data[] | select(.code=="NROER") | .allow_rehosting_default' <<< "$SOURCES")" == "false" ]] || fail "NROER rehosting must default to false"
 
-log "Authenticate disposable Platform Admin through mock OTP"
-SEND="$(curl -fsS -X POST "$API_BASE/auth/send-otp" -H 'Content-Type: application/json' -d "{\"mobile\":\"$ADMIN_MOBILE\",\"role\":\"SUPER_ADMIN\"}")"
-OTP="$(jq -r '.data.otp // empty' <<< "$SEND")"
-[[ -n "$OTP" ]] || fail "Mock OTP was not exposed in test environment"
-LOGIN="$(curl -fsS -X POST "$API_BASE/auth/verify-otp" -H 'Content-Type: application/json' -d "{\"mobile\":\"$ADMIN_MOBILE\",\"otp\":\"$OTP\",\"role\":\"SUPER_ADMIN\"}")"
+log "Authenticate disposable Super Admin with password"
+LOGIN="$(vidya_e2e_session "$ADMIN_MOBILE" SUPER_ADMIN)"
 TOKEN="$(jq -er '.data.accessToken' <<< "$LOGIN")"
 
 log "Learning Studio options"

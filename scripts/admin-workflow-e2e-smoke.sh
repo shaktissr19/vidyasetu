@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+source "$(dirname "${BASH_SOURCE[0]}")/lib/e2e-password-session.sh"
 set -Eeuo pipefail
 
 API_BASE="${API_BASE:-http://127.0.0.1:5000/api/v1}"
@@ -30,12 +31,8 @@ bearer_get() {
   curl -fsS "$url" -H "Authorization: Bearer $token"
 }
 
-otp_session() {
-  local mobile="$1" role="$2" send otp
-  send="$(api_post "$API_BASE/auth/send-otp" "{\"mobile\":\"$mobile\"}")"
-  otp="$(json_get "$send" '.data.otp')"
-  [[ "$otp" =~ ^[0-9]{6}$ ]] || fail "Development OTP missing for $mobile"
-  api_post "$API_BASE/auth/verify-otp" "$(jq -nc --arg mobile "$mobile" --arg otp "$otp" --arg role "$role" '{mobile:$mobile,otp:$otp,role:$role,deviceInfo:"admin-workflow-e2e"}')"
+otp_session(){
+  vidya_e2e_session "$1" "${2:-STUDENT}"
 }
 
 http_status_get() {

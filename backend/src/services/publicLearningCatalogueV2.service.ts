@@ -115,7 +115,7 @@ export async function listPublicLearningCatalogue(filters: PublicLearningCatalog
       lr.title ILIKE $${p} OR COALESCE(lr.title_hi,'') ILIKE $${p}
       OR COALESCE(lr.summary,'') ILIKE $${p} OR COALESCE(lr.summary_hi,'') ILIKE $${p}
       OR COALESCE(sub.name,'') ILIKE $${p} OR COALESCE(lr.subject_label,'') ILIKE $${p}
-      OR COALESCE(to_jsonb(lr)->>'topic_label' AS topic_label,'') ILIKE $${p}
+      OR COALESCE(to_jsonb(lr)->>'topic_label','') ILIKE $${p}
       OR EXISTS (
         SELECT 1 FROM learning_resource_concepts lrcs
         JOIN learning_concepts lcsrch ON lcsrch.id=lrcs.concept_id

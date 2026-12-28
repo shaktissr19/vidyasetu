@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+source "$(dirname "${BASH_SOURCE[0]}")/lib/e2e-password-session.sh"
 set -Eeuo pipefail
 
 API_BASE="${API_BASE:-http://127.0.0.1:5000/api/v1}"
@@ -9,19 +10,11 @@ fail(){ printf 'FAILED: %s\n' "$*" >&2; exit 1; }
 log(){ printf '\n==> %s\n' "$*"; }
 
 login_admin(){
-  local send otp response
-  send="$(curl -fsS -X POST "$API_BASE/auth/send-otp" -H 'Content-Type: application/json' -d "{\"mobile\":\"$ADMIN_MOBILE\",\"role\":\"SUPER_ADMIN\"}")"
-  otp="$(jq -er '.data.otp' <<<"$send")"
-  response="$(curl -fsS -X POST "$API_BASE/auth/verify-otp" -H 'Content-Type: application/json' -d "{\"mobile\":\"$ADMIN_MOBILE\",\"otp\":\"$otp\",\"role\":\"SUPER_ADMIN\"}")"
-  jq -er '.data.accessToken' <<<"$response"
+  vidya_e2e_session "$ADMIN_MOBILE" SUPER_ADMIN | jq -er '.data.accessToken'
 }
 
 login_new_student(){
-  local mobile="$1" send otp response
-  send="$(curl -fsS -X POST "$API_BASE/auth/send-otp" -H 'Content-Type: application/json' -d "{\"mobile\":\"$mobile\",\"role\":\"STUDENT\"}")"
-  otp="$(jq -er '.data.otp' <<<"$send")"
-  response="$(curl -fsS -X POST "$API_BASE/auth/verify-otp" -H 'Content-Type: application/json' -d "{\"mobile\":\"$mobile\",\"otp\":\"$otp\",\"role\":\"STUDENT\"}")"
-  jq -er '.data.accessToken' <<<"$response"
+  vidya_e2e_session "$1" STUDENT | jq -er '.data.accessToken'
 }
 
 ADMIN_TOKEN="$(login_admin)"

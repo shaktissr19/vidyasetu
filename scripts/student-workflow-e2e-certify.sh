@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+source "$(dirname "${BASH_SOURCE[0]}")/lib/e2e-password-session.sh"
 set -Eeuo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -72,9 +73,7 @@ OPTIONS="$(curl -fsS "$API_BASE/auth/student-registration-options")"
 test "$(jq -c '.data.gradeLevels' <<< "$OPTIONS")" = '["PN","NURSERY","LKG","UKG","1","2","3","4","5","6","7","8","9","10","11","12"]'
 test "$(jq -r '[.data.schools[].classes[] | select(.className=="PN")] | length' <<< "$OPTIONS")" -ge 1
 
-SEND="$(curl -fsS -X POST "$API_BASE/auth/send-otp" -H 'Content-Type: application/json' -d '{"mobile":"9300000001","role":"STUDENT"}')"
-OTP="$(jq -er '.data.otp' <<< "$SEND")"
-LOGIN="$(curl -fsS -X POST "$API_BASE/auth/verify-otp" -H 'Content-Type: application/json' -d "{\"mobile\":\"9300000001\",\"otp\":\"$OTP\",\"role\":\"STUDENT\"}")"
+LOGIN="$(vidya_e2e_session "9300000001" STUDENT)"
 TOKEN="$(jq -er '.data.accessToken' <<< "$LOGIN")"
 SETUP="$(curl -fsS "$API_BASE/student/profile/setup-options" -H "Authorization: Bearer $TOKEN")"
 test "$(jq -c '.data.gradeLevels' <<< "$SETUP")" = '["PN","NURSERY","LKG","UKG","1","2","3","4","5","6","7","8","9","10","11","12"]'
