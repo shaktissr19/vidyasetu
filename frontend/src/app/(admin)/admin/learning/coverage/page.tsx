@@ -73,15 +73,14 @@ export default function LearningCoveragePage() {
     <div className="admin-page" style={{ padding: 8 }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', gap: 16, alignItems: 'flex-start', flexWrap: 'wrap', marginBottom: 18 }}>
         <div>
-          <div style={{ color: '#FF6B00', fontSize: 12, fontWeight: 900, letterSpacing: '.12em' }}>LEARNING QUALITY</div>
           <h1 style={{ fontSize: 34, margin: '5px 0' }}>Content Coverage & Quality</h1>
-          <p className="admin-muted" style={{ maxWidth: 850, lineHeight: 1.65 }}>See what each class and subject is missing, then create the missing lesson, bilingual outcome, video, practice or assessment.</p>
+          <p className="admin-muted" style={{ maxWidth: 850, lineHeight: 1.65 }}>Find gaps in mapped concepts and published learning materials.</p>
         </div>
         <Link href="/admin/learning/factory" className="btn-primary">Find content</Link>
       </div>
 
       <section className="admin-panel" style={{ padding: 18, marginBottom: 16 }}>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(180px,1fr))', gap: 12, alignItems: 'end' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,180px),1fr))', gap: 12, alignItems: 'end' }}>
           <label className="admin-label">Class<select className="admin-select" value={classNumber} onChange={(event) => { setClassNumber(Number(event.target.value)); setSubjectCode(''); setSelectedId(null); }}>{Array.from({ length: 12 }, (_, i) => i + 1).map((value) => <option key={value} value={value}>Class {value}</option>)}</select></label>
           <label className="admin-label">Subject<select className="admin-select" value={subjectCode} onChange={(event) => { setSubjectCode(event.target.value); setSelectedId(null); }}><option value="">All subjects</option>{subjects.map((item) => <option key={item.code} value={item.code}>{item.name}</option>)}</select></label>
           <div style={{ color: '#667085', fontSize: 13, paddingBottom: 10 }}>Coverage uses active canonical concepts for the selected class. Published resources and assessments count toward readiness.</div>
@@ -89,13 +88,13 @@ export default function LearningCoveragePage() {
       </section>
 
       {data && data.totalConcepts >= 1000 && <p role="status">Showing up to 1,000 concepts. Select a subject to narrow the results.</p>}
-      {data && <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(130px,1fr))', gap: 10, marginBottom: 16 }}>
+      {data && <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,130px),1fr))', gap: 10, marginBottom: 16 }}>
         {[
           ['Concepts', data.totalConcepts],
           ['Learner ready', data.learnerReadyConcepts],
           ['Review ready', data.reviewReadyConcepts],
           ['Bilingual outcomes', data.bilingualOutcomeConcepts],
-          ['Average completeness', `${data.averageCompletenessScore}%`],
+          ['Average completeness', data.totalConcepts ? `${data.averageCompletenessScore}%` : '—'],
         ].map(([label,value]) => <div key={String(label)} className="admin-panel" style={{ padding: 15 }}><div style={{ fontSize: 25, fontWeight: 900, color: '#14213D' }}>{value}</div><div style={{ fontSize: 11, color: '#667085', marginTop: 3 }}>{label}</div></div>)}
       </div>}
 
@@ -113,7 +112,7 @@ export default function LearningCoveragePage() {
                 {concept.readiness.blockers.length > 0 && <div style={{ marginTop: 6, fontSize: 11, color: '#B42318' }}>{concept.readiness.blockers[0]}</div>}
               </button>;
             })}
-            {!coverageQuery.isLoading && !coverageQuery.isError && !(data?.concepts || []).length && <div style={{ padding: 18, color: '#667085' }}>No active canonical concepts exist for this selection. Check the syllabus mapping or choose another class. <Link href="/admin/learning/syllabus">Open Syllabus</Link></div>}
+            {!coverageQuery.isLoading && !coverageQuery.isError && !(data?.concepts || []).length && <div style={{ padding: 18, color: '#667085' }}>No active curriculum concepts exist for this selection, so coverage cannot be calculated yet. Check syllabus topic mapping or choose another class. <Link className="btn-secondary" href="/admin/learning/syllabus">Open Syllabus</Link></div>}
           </div>
         </section>
 
@@ -133,4 +132,5 @@ export default function LearningCoveragePage() {
     </div>
   );
 }
+
 

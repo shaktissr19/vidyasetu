@@ -31,7 +31,7 @@ import {
 } from '@/services/learningContentPipelineService';
 
 const panel = { padding: 20, borderRadius: 16 } as const;
-const primary = { padding: '10px 16px', borderRadius: 10, border: 0, background: '#B54708', color: '#fff', fontWeight: 900, cursor: 'pointer' } as const;
+const primary = { padding: '10px 16px', borderRadius: 10, border: 0, background: '#FF8A3D', color: '#14213D', fontWeight: 900, cursor: 'pointer' } as const;
 const secondary = { padding: '9px 14px', borderRadius: 10, border: '1px solid #CBD5E1', background: '#fff', color: '#14213D', fontWeight: 800, textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: 6, cursor: 'pointer' } as const;
 const LICENCES: PipelineLicence[] = ['VIDYASETU_ORIGINAL','CC_BY','CC_BY_SA','CC_BY_NC','CC_BY_NC_SA','CC_BY_ND','CC_BY_NC_ND','PUBLIC_DOMAIN','EXTERNAL_LINK_ONLY','PERMISSION_GRANTED','OTHER'];
 const MEDIA_LABELS: Record<PipelineMediaKind, string> = {
@@ -57,6 +57,7 @@ function fieldValue(value: string | null | undefined): string { return value || 
 export default function LearningContentPipelinePage() {
   const queryClient = useQueryClient();
   const [form, setForm] = useState<FormState>(INITIAL_FORM);
+  const [view, setView] = useState<'author' | 'review'>('author');
   const [editingResourceId, setEditingResourceId] = useState('');
   const [resourceLoaded, setResourceLoaded] = useState(false);
   const [editingId, setEditingId] = useState('');
@@ -158,7 +159,7 @@ export default function LearningContentPipelinePage() {
       }
       return editingResourceId ? updateLearningPipelineDraft(editingResourceId,payload) : stageLearningPipelineContent(payload);
     },
-    onSuccess: async () => { if (editingResourceId) { toast.success('Draft corrected; repeat Library quality review.'); await resourceQuery.refetch(); return; } toast.success('Staged. Verify rights before approval.'); setEditingId(''); setAssetUrl(''); setPermissionConfirmed(false); setForm((current) => ({ ...INITIAL_FORM, gradeCodes: current.gradeCodes, boardCodes: current.boardCodes })); await refresh(); },
+    onSuccess: async () => { if (editingResourceId) { toast.success('Draft corrected; repeat Library quality review.'); await resourceQuery.refetch(); return; } toast.success('Staged. Verify rights before approval.'); setView('review'); setEditingId(''); setAssetUrl(''); setPermissionConfirmed(false); setForm((current) => ({ ...INITIAL_FORM, gradeCodes: current.gradeCodes, boardCodes: current.boardCodes })); await refresh(); },
     onError: (error: unknown) => toast.error(apiErrorText(error, 'Could not stage content')),
   });
 
@@ -207,7 +208,7 @@ export default function LearningContentPipelinePage() {
     // URLs. Discovery providers often call a file/portal URL a "preview"; it
     // must not be configured as an official embed player.
     const discoveredEmbed = !discoveredBinary && Boolean(item.discovered_embed_url);
-    setEditingId(item.id); setAssetUrl(item.discovered_asset_url || ''); setPermissionConfirmed(false);
+    setView('author'); setEditingId(item.id); setAssetUrl(item.discovered_asset_url || ''); setPermissionConfirmed(false);
     setForm({ ...INITIAL_FORM, ...metadata, file: null, title: item.title, sourceCode: item.source_code,
       sourceUrl: item.source_url, sourceItemId: item.source_item_id, mediaKind,
       deliveryMode: discoveredBinary ? 'LICENSED_REHOST' : discoveredEmbed ? 'OFFICIAL_EMBED' : item.delivery_mode, embedUrl: discoveredEmbed ? (item.embed_url || item.discovered_embed_url || '') : '', storageKey: item.storage_key || '', mimeType: item.mime_type || '', byteSize: item.byte_size,
@@ -217,7 +218,7 @@ export default function LearningContentPipelinePage() {
       curriculumTopicId:item.curriculum_topic_id||item.discovery_context?.curriculumTopicId||null,curriculumAcademicYear:item.curriculum_academic_year||item.discovery_context?.curriculumAcademicYear||null,curriculumMedium:item.curriculum_medium||item.discovery_context?.curriculumMedium||null,
       subjectLabel: metadata.subjectLabel || item.subject_hint || '', thumbnailUrl: metadata.thumbnailUrl || item.discovered_thumbnail_url || '',
     });
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    document.querySelector('.admin-main')?.scrollTo({ top: 0, behavior: 'smooth' });
   }
   useEffect(() => {
     if (openedFromSearch || !queue.length) return;
@@ -240,22 +241,25 @@ export default function LearningContentPipelinePage() {
     <div className="admin-page" style={{ padding: 8 }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 16, flexWrap: 'wrap', marginBottom: 18 }}>
         <div>
-          <div style={{ color: '#9A3B00', fontSize: 12, fontWeight: 900, letterSpacing: '.12em' }}>CONTENT PIPELINE</div>
-          <h1 style={{ margin: '5px 0', fontSize: 34 }}>Prepare content for your Library</h1>
-          <p className="admin-muted" style={{ maxWidth: 900, lineHeight: 1.65 }}>Use one workflow for VidyaSetu originals, licensed files and official provider links/embeds. UKG, LKG, nursery and Classes 1–12 are first-class grade choices.</p>
+          <h1 style={{ margin: '5px 0', fontSize: 34 }}>Prepare & verify content</h1>
+          <p className="admin-muted" style={{ maxWidth: 900, lineHeight: 1.65 }}>Create or upload content, or verify source rights before adding a Library draft.</p>
         </div>
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}><Link href="/admin/learning/factory" style={secondary}>Source search</Link><Link href="/admin/learning/practice" style={secondary}>Q&amp;A / practice tests</Link><Link href="/admin/learning/creator" style={secondary}>AI lesson &amp; question drafts</Link><Link href="/admin/learning" style={secondary}>Content Library</Link></div>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}><Link href="/admin/learning/creator" style={secondary}>AI lesson &amp; question drafts</Link></div>
       </div>
 
+      {!editingResourceId && <div className="admin-section-tabs" role="group" aria-label="Content preparation sections"><button type="button" className="admin-chip" aria-pressed={view === 'author'} onClick={() => setView('author')}>Write or upload</button><button type="button" className="admin-chip" aria-pressed={view === 'review'} onClick={() => setView('review')}>Rights review queue{queueQuery.isSuccess ? ` (${queue.filter(item => item.status !== 'IMPORTED').length})` : ''}</button></div>}
+      {optionsQuery.isError && <p role="alert" className="admin-error-note">Could not load content options. <button className="btn-secondary" onClick={() => optionsQuery.refetch()}>Retry</button></p>}
+      <div hidden={view !== 'author'}>
       <div className="admin-panel-muted" style={{padding:12,marginBottom:12}}><strong>Publication checklist:</strong> {publicationBlockers.length ? `Complete ${publicationBlockers.join(', ')}. You can save a draft first.` : 'Metadata complete. Library academic, language, safety, accessibility and rights reviews still apply.'}</div>
-      <div className="admin-warning-note" style={{ padding: 13, marginBottom: 16 }}><strong>Rights boundary:</strong> this module never downloads or bypasses a source login. External items remain link/embed-first until an administrator verifies item-level licence, attribution and evidence. Only explicitly uploaded/owned or licensed assets may be rehosted.</div>
+      <details className="admin-note" style={{ padding: 12, marginBottom: 12 }}><summary>Rights and reuse requirements</summary><p>External items remain link/embed-first until an administrator verifies item-level licence, attribution and evidence. Only original or explicitly licensed assets may be rehosted. Provider login restrictions must not be bypassed.</p>{options?.policy && <p>{options.policy}</p>}</details>
       {editingResourceId && <p className="admin-warning-note">Draft corrections create a revision and reset quality reviews. Archive published content, then restore it to Draft in Library before editing. Source and media delivery cannot be changed here.</p>}
       {resourceQuery.isError && <p role="alert">Could not load the draft.</p>}
-      {options?.policy && <div className="admin-success-note" style={{ padding: 13, marginBottom: 16 }}>{options.policy}</div>}
 
-      <section className="admin-panel" style={{ ...panel, marginBottom: 18 }}>
+
+      </div>
+      <section hidden={view !== 'author'} className="admin-panel" style={{ ...panel, marginBottom: 18 }}>
         <h2 style={{ marginTop: 0 }}>{editingResourceId ? '1. Correct Library draft' : editingId ? '1. Complete selected content' : '1. Write or upload content'}</h2><p className="admin-muted">Choose the audience, format and delivery. Academic publication also requires a subject, topic, difficulty and curriculum concept. Saving changes resets intake approval so the final delivery can be reviewed.</p>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(240px,1fr))', gap: 12 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,240px),1fr))', gap: 12 }}>
           <label className="admin-label">English title *<input className="admin-input" value={form.title} onChange={(event) => update('title', event.target.value)} placeholder="e.g. Counting objects up to 20" /></label>
           <label className="admin-label">Hindi title<input className="admin-input" value={fieldValue(form.titleHi)} onChange={(event) => update('titleHi', event.target.value)} /></label>
           <label className="admin-label">Difficulty<select className="admin-select" value={form.difficulty || ''} onChange={(event) => update('difficulty', (event.target.value || null) as FormState['difficulty'])}><option value="">Select / not applicable</option><option value="EASY">Easy</option><option value="MODERATE">Moderate</option><option value="ADVANCED">Advanced / difficult</option></select></label>
@@ -267,24 +271,24 @@ export default function LearningContentPipelinePage() {
           <label className="admin-label">Content category *<select className="admin-select" value={form.category} onChange={(event) => update('category', event.target.value as PipelineCategory)}>{(options?.categories || []).map((item) => <option key={item.code} value={item.code}>{item.label}</option>)}</select></label>
         </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(260px,1fr))', gap: 12, marginTop: 12 }}>
-          <label className="admin-label">Grades <span className="admin-muted">(Ctrl/Cmd-click for multiple)</span><select className="admin-select" multiple size={6} value={form.gradeCodes} onChange={(event) => update('gradeCodes', Array.from(event.target.selectedOptions).map((option) => option.value))}>{(options?.grades || []).map((grade) => <option key={grade.code} value={grade.code}>{grade.name} ({grade.code})</option>)}</select></label>
-          <label className="admin-label">Boards <span className="admin-muted">(COMMON works across boards)</span><select className="admin-select" multiple size={6} value={form.boardCodes} onChange={(event) => update('boardCodes', Array.from(event.target.selectedOptions).map((option) => option.value))}>{(options?.boards || []).map((board) => <option key={board.code} value={board.code}>{board.short_name || board.name} ({board.code})</option>)}</select></label>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,260px),1fr))', gap: 12, marginTop: 12 }}>
+          <fieldset className="admin-choice-field"><legend>Classes ({form.gradeCodes.length} selected)</legend><div className="admin-choice-list">{(options?.grades || []).map(grade => <label key={grade.code}><input type="checkbox" checked={form.gradeCodes.includes(grade.code)} onChange={event => update('gradeCodes', event.target.checked ? [...form.gradeCodes, grade.code] : form.gradeCodes.filter(code => code !== grade.code))} />{grade.name}</label>)}</div></fieldset>
+          <fieldset className="admin-choice-field"><legend>Boards ({form.boardCodes.length} selected)</legend><div className="admin-choice-list">{(options?.boards || []).map(board => <label key={board.code}><input type="checkbox" checked={form.boardCodes.includes(board.code)} onChange={event => update('boardCodes', event.target.checked ? [...form.boardCodes, board.code] : form.boardCodes.filter(code => code !== board.code))} />{board.short_name || board.name}</label>)}</div><small>Common works across boards.</small></fieldset>
         </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(240px,1fr))', gap: 12, marginTop: 12 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,240px),1fr))', gap: 12, marginTop: 12 }}>
           <label className="admin-label">Chapter / unit<input className="admin-input" value={fieldValue(form.chapterLabel)} onChange={(event) => update('chapterLabel', event.target.value)} /></label>
           <label className="admin-label">Topic / learning outcome<input className="admin-input" value={fieldValue(form.topicLabel)} onChange={(event) => update('topicLabel', event.target.value)} /></label>
           <label className="admin-label">Duration (seconds)<input className="admin-input" type="number" min={1} value={form.durationSecs || ''} onChange={(event) => update('durationSecs', event.target.value ? Number(event.target.value) : null)} /></label>
         </div>
 
         {form.category === 'ACADEMIC' && <div style={{ marginTop: 12 }}>
-          <label className="admin-label">Curriculum concepts (required before publication)<select className="admin-select" multiple size={4} value={form.conceptIds || []} onChange={(event) => update('conceptIds', Array.from(event.target.selectedOptions).map((item) => item.value))}>{options?.concepts.filter((item) => form.gradeCodes.includes(item.grade_code) && (!form.subjectId || item.subject_id === form.subjectId)).map((item) => <option key={item.id} value={item.id}>{item.grade_code} · {item.chapter_title} · {item.name}</option>)}</select></label>
+          <fieldset className="admin-choice-field"><legend>Curriculum concepts (required before publication)</legend><div className="admin-choice-list">{options?.concepts.filter(item => form.gradeCodes.includes(item.grade_code) && (!form.subjectId || item.subject_id === form.subjectId)).map(item => <label key={item.id}><input type="checkbox" checked={(form.conceptIds || []).includes(item.id)} onChange={event => update('conceptIds', event.target.checked ? [...(form.conceptIds || []), item.id] : (form.conceptIds || []).filter(id => id !== item.id))} />{item.grade_code} · {item.chapter_title} · {item.name}</label>)}</div></fieldset>
           <label className="admin-label">Learning journey stage<select className="admin-select" value={form.journeyStage || 'UNDERSTAND'} onChange={(event) => update('journeyStage', event.target.value as FormState['journeyStage'])}>{['SEE','UNDERSTAND','DO','PRACTISE','APPLY','REVISE'].map((stage) => <option key={stage}>{stage}</option>)}</select></label>
           {!options?.concepts.some((item) => form.gradeCodes.includes(item.grade_code) && (!form.subjectId || item.subject_id === form.subjectId)) && <p className="admin-warning-note">No matching curriculum topics exist. Select a grade and subject, enter the topic above, then add it with syllabus evidence below.</p>}
         </div>}
         {form.category === 'ACADEMIC' && <details style={{marginTop:12}}><summary>Add curriculum topic from a reviewed syllabus</summary><p className="admin-muted">Uses the first selected grade, selected subject, chapter and topic. This creates a curriculum draft, not a certified syllabus or published lesson.</p><label className="admin-label">Academic year<input className="admin-input" value={academicYear} onChange={e=>setAcademicYear(e.target.value)} /></label><label className="admin-label">Exact syllabus / curriculum evidence URL<input className="admin-input" type="url" value={syllabusUrl} onChange={e=>setSyllabusUrl(e.target.value)} /></label><button type="button" style={secondary} disabled={topicMutation.isPending || !form.subjectId || !form.gradeCodes.length || !form.topicLabel || !syllabusUrl} onClick={()=>topicMutation.mutate()}>Add and map curriculum topic</button></details>}
-        {!editingResourceId && form.deliveryMode !== 'VIDYASETU_ORIGINAL' && <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(260px,1fr))', gap: 12, marginTop: 12 }}>
+        {!editingResourceId && form.deliveryMode !== 'VIDYASETU_ORIGINAL' && <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,260px),1fr))', gap: 12, marginTop: 12 }}>
           <label className="admin-label">Original source URL<input className="admin-input" value={fieldValue(form.sourceUrl)} onChange={(event) => update('sourceUrl', event.target.value)} placeholder="https://diksha.gov.in/..." /></label>
           <label className="admin-label">Official embed URL {form.deliveryMode === 'OFFICIAL_EMBED' && <span className="admin-muted">(provider-approved)</span>}<input className="admin-input" value={fieldValue(form.embedUrl)} onChange={(event) => update('embedUrl', event.target.value)} placeholder="https://.../embed/..." /></label>
         </div>}
@@ -292,11 +296,11 @@ export default function LearningContentPipelinePage() {
         {binaryNeedsFile && form.deliveryMode === 'LICENSED_REHOST' && <div className="admin-panel-muted" style={{padding:14,marginTop:12}}><strong>Import a permitted media file into VidyaSetu</strong><p>Enter the actual MP4/audio/image/PDF URL on an approved provider host, or upload a licensed file below. A provider lesson page or protected stream cannot be imported. Imports are bounded in size and time; large files use the upload path.</p><label className="admin-label">Direct media file URL<input className="admin-input" type="url" value={assetUrl} onChange={e=>{setAssetUrl(e.target.value);setPermissionConfirmed(false);}} /></label><label><input type="checkbox" checked={permissionConfirmed} onChange={e=>setPermissionConfirmed(e.target.checked)} /> I reviewed the specific asset's licence and permission to copy/distribute it, and recorded attribution and evidence below.</label></div>}
         {binaryNeedsFile && <label className="admin-label" style={{ marginTop: 12 }}>Upload an original or explicitly licensed file<input className="admin-input" type="file" accept=".mp4,.webm,.mp3,.m4a,.wav,.ogg,.png,.jpg,.jpeg,.webp,.pdf,.docx,.txt" onChange={(event) => update('file', event.target.files?.[0] || null)} />{form.file && <span className="admin-muted">{form.file.name} · {(form.file.size / (1024 * 1024)).toFixed(1)} MB</span>}</label>}
         {form.mediaKind === 'ARTICLE' && <>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(270px,1fr))', gap: 12, marginTop: 12 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,270px),1fr))', gap: 12, marginTop: 12 }}>
             <label className="admin-label">English text / Markdown<textarea className="admin-textarea" style={{ minHeight: 160 }} value={fieldValue(form.bodyMarkdown)} onChange={(event) => update('bodyMarkdown', event.target.value)} placeholder={'# Lesson heading\n\nWrite a paragraph, then use - for a list item.'} /></label>
             <label className="admin-label">Hindi text / Markdown<textarea className="admin-textarea" style={{ minHeight: 160 }} value={fieldValue(form.bodyMarkdownHi)} onChange={(event) => update('bodyMarkdownHi', event.target.value)} placeholder={'# पाठ का शीर्षक\n\nअनुच्छेद लिखें और सूची के लिए - का उपयोग करें।'} /></label>
           </div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(270px,1fr))', gap: 12, marginTop: 12 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,270px),1fr))', gap: 12, marginTop: 12 }}>
             <section className="admin-panel-muted" style={{ padding: 14, borderRadius: 12 }}>
               <h3 style={{ margin: '0 0 10px', fontSize: 14 }}>English learner preview</h3>
               {form.bodyMarkdown?.trim() ? <LearningMarkdown body={form.bodyMarkdown} /> : <p className="admin-muted" style={{ margin: 0 }}>Your formatted lesson will appear here as you write.</p>}
@@ -313,18 +317,18 @@ export default function LearningContentPipelinePage() {
           {previewUrl && <LearningAsset title={form.title || 'Preview'} kind={form.mediaKind} contentUrl={previewUrl} mimeType={form.file?.type} altText={form.altText} />}
           {form.deliveryMode === 'OFFICIAL_EMBED' && form.embedUrl && <p className="admin-muted">The approved official player will be previewed in Library after rights verification. Provider login and embedding restrictions still apply.</p>}
         </div>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(260px,1fr))', gap: 12, marginTop: 12 }}><label className="admin-label">English summary<textarea className="admin-textarea" style={{ minHeight: 70 }} value={fieldValue(form.summary)} onChange={(event) => update('summary', event.target.value)} /></label><label className="admin-label">Hindi summary<textarea className="admin-textarea" style={{ minHeight: 70 }} value={fieldValue(form.summaryHi)} onChange={(event) => update('summaryHi', event.target.value)} /></label></div>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,260px),1fr))', gap: 12, marginTop: 12 }}><label className="admin-label">English summary<textarea className="admin-textarea" style={{ minHeight: 70 }} value={fieldValue(form.summary)} onChange={(event) => update('summary', event.target.value)} /></label><label className="admin-label">Hindi summary<textarea className="admin-textarea" style={{ minHeight: 70 }} value={fieldValue(form.summaryHi)} onChange={(event) => update('summaryHi', event.target.value)} /></label></div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(240px,1fr))', gap: 12, marginTop: 12 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,240px),1fr))', gap: 12, marginTop: 12 }}>
           <label className="admin-label">Licence candidate<select className="admin-select" value={form.licenceCandidate || 'OTHER'} disabled={Boolean(editingResourceId)} onChange={(event) => update('licenceCandidate', event.target.value as PipelineLicence)}>{LICENCES.map((licence) => <option key={licence} value={licence}>{label(licence)}</option>)}</select></label>
           <label className="admin-label">Visibility<select className="admin-select" value={form.visibility} onChange={(event) => updateVisibility(event.target.value as PipelineVisibility)}><option value="PUBLIC">Public</option><option value="REGISTERED">Registered learners</option><option value="CLASS_ONLY">Class only</option></select></label>
           <label className="admin-label">Access requirement<select className="admin-select" value={form.accessRequirement} onChange={(event) => updateAccess(event.target.value as PipelineAccess)}><option value="PUBLIC">Public/free</option><option value="REGISTERED">Login required</option><option value="SUBSCRIBER">Subscriber</option></select></label>
         </div>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(240px,1fr))', gap: 12, marginTop: 12 }}><label className="admin-label">Licence URL<input className="admin-input" value={fieldValue(form.licenceUrl)} onChange={(event) => update('licenceUrl', event.target.value)} placeholder="https://creativecommons.org/..." /></label><label className="admin-label">Attribution text<input className="admin-input" value={fieldValue(form.attributionText)} onChange={(event) => update('attributionText', event.target.value)} placeholder="Creator, publisher and licence credit" /></label><label className="admin-label">Rights evidence URL<input className="admin-input" value={fieldValue(form.rightsEvidenceUrl)} onChange={(event) => update('rightsEvidenceUrl', event.target.value)} placeholder="Exact item/licence evidence" /></label></div>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,240px),1fr))', gap: 12, marginTop: 12 }}><label className="admin-label">Licence URL<input className="admin-input" value={fieldValue(form.licenceUrl)} onChange={(event) => update('licenceUrl', event.target.value)} placeholder="https://creativecommons.org/..." /></label><label className="admin-label">Attribution text<input className="admin-input" value={fieldValue(form.attributionText)} onChange={(event) => update('attributionText', event.target.value)} placeholder="Creator, publisher and licence credit" /></label><label className="admin-label">Rights evidence URL<input className="admin-input" value={fieldValue(form.rightsEvidenceUrl)} onChange={(event) => update('rightsEvidenceUrl', event.target.value)} placeholder="Exact item/licence evidence" /></label></div>
         <div style={{ marginTop: 14, display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}><button type="button" style={primary} disabled={stageMutation.isPending || !form.title.trim()} onClick={() => stageMutation.mutate()}>{stageMutation.isPending ? 'Acquiring & staging…' : editingResourceId ? 'Save draft correction' : assetUrl && form.deliveryMode === 'LICENSED_REHOST' && !form.file ? 'Import licensed file & stage' : editingId ? 'Save details for review' : 'Stage content for review'}</button><span className="admin-muted">Staging does not publish. The next section records rights verification and approval.</span></div>
       </section>
 
-      <section className="admin-panel" style={{ ...panel }}>
+      <section hidden={view !== 'review'} className="admin-panel" style={{ ...panel }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}><div><h2 style={{ margin: 0 }}>2. Rights review queue</h2><p className="admin-muted" style={{ margin: '5px 0 0' }}>Verify exact item-level evidence, approve the intake, then materialise a normal DRAFT in Content Library.</p></div><button type="button" style={secondary} onClick={() => queueQuery.refetch()}>Refresh</button></div>
         <div style={{ display: 'grid', gap: 12, marginTop: 14 }}>
           <label className="admin-label">Search review queue<input className="admin-input" value={queueSearch} onChange={(event) => setQueueSearch(event.target.value)} placeholder="Title, provider or status" /></label>
@@ -337,15 +341,16 @@ export default function LearningContentPipelinePage() {
               {item.status !== 'IMPORTED' && <>
                 <button type="button" style={secondary} onClick={() => configure(item)}>{item.asset_id ? 'Edit details / delivery' : 'Complete details / choose delivery'}</button>
                 {!item.asset_id && <p className="admin-warning-note">This search result needs grade, board and delivery details before rights review.</p>}
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(220px,1fr))', gap: 9, marginTop: 12 }}><label className="admin-label">Licence<select className="admin-select" value={rights.licenceCandidate} onChange={(event) => setRights(item, 'licenceCandidate', event.target.value)}>{LICENCES.map((licence) => <option key={licence} value={licence}>{label(licence)}</option>)}</select></label><label className="admin-label">Attribution<input className="admin-input" value={rights.attributionText} onChange={(event) => setRights(item, 'attributionText', event.target.value)} /></label><label className="admin-label">Licence URL<input className="admin-input" value={rights.licenceUrl} onChange={(event) => setRights(item, 'licenceUrl', event.target.value)} /></label><label className="admin-label">Evidence URL<input className="admin-input" value={rights.rightsEvidenceUrl} onChange={(event) => setRights(item, 'rightsEvidenceUrl', event.target.value)} /></label></div>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,220px),1fr))', gap: 9, marginTop: 12 }}><label className="admin-label">Licence<select className="admin-select" value={rights.licenceCandidate} onChange={(event) => setRights(item, 'licenceCandidate', event.target.value)}>{LICENCES.map((licence) => <option key={licence} value={licence}>{label(licence)}</option>)}</select></label><label className="admin-label">Attribution<input className="admin-input" value={rights.attributionText} onChange={(event) => setRights(item, 'attributionText', event.target.value)} /></label><label className="admin-label">Licence URL<input className="admin-input" value={rights.licenceUrl} onChange={(event) => setRights(item, 'licenceUrl', event.target.value)} /></label><label className="admin-label">Evidence URL<input className="admin-input" value={rights.rightsEvidenceUrl} onChange={(event) => setRights(item, 'rightsEvidenceUrl', event.target.value)} /></label></div>
                 <label className="admin-label" style={{ marginTop: 9 }}>Reviewer note<input className="admin-input" value={rights.reviewerNote} onChange={(event) => setRights(item, 'reviewerNote', event.target.value)} /></label>
                 <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 11 }}><button type="button" style={secondary} disabled={rightsMutation.isPending || !item.asset_id || !rights.attributionText.trim()} onClick={() => rightsMutation.mutate({ intakeId: item.id, payload: rights })}>Verify rights</button><button type="button" style={secondary} disabled={approveMutation.isPending || item.rights_status !== 'VERIFIED'} onClick={() => approveMutation.mutate(item.id)}>Approve intake</button><button type="button" style={primary} disabled={materialiseMutation.isPending || !item.asset_id || item.rights_status !== 'VERIFIED' || item.status !== 'APPROVED'} onClick={() => materialiseMutation.mutate(item.id)}>Create Content Library draft</button></div>
               </>}
             </article>;
           })}
-          {!queue.length && <div className="admin-panel-muted" style={{ padding: 20, color: '#667085' }}>{queueQuery.isLoading ? 'Loading queue…' : 'No staged items yet. Start with an original, licensed upload or official source link above.'}</div>}
+          {queueQuery.isError ? <p role="alert" className="admin-error-note">Could not load the rights queue. <button className="btn-secondary" onClick={() => queueQuery.refetch()}>Retry</button></p> : !filteredQueue.length && <div className="admin-panel-muted" style={{ padding: 20, color: '#667085' }}>{queueQuery.isLoading ? 'Loading queue…' : queue.length ? 'No items match this search.' : 'No staged items yet. Use Write or upload or Find content.'}</div>}
         </div>
       </section>
     </div>
   );
 }
+

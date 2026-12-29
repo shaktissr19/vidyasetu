@@ -27,6 +27,7 @@ interface DashSidebarProps {
   id?: string;
   className?: string;
   onNavigate?: () => void;
+  showVersion?: boolean;
 }
 
 export default function DashSidebar({
@@ -36,6 +37,7 @@ export default function DashSidebar({
   id,
   className = '',
   onNavigate,
+  showVersion = true,
 }: DashSidebarProps) {
   const { user } = useAuthStore();
   const pathname = usePathname();
@@ -66,7 +68,7 @@ export default function DashSidebar({
           }}>{profile.badge}</div>
         )}
       </div>
-      <nav style={{ marginTop: 8, paddingBottom: 40 }}>
+      <nav style={{ marginTop: 8, paddingBottom: showVersion ? 40 : 12 }}>
         {menuItems.map(({ href, icon, label, exact, section }) => {
           const isActive = exact ? pathname === href : pathname === href || pathname.startsWith(`${href}/`);
           return (
@@ -83,9 +85,10 @@ export default function DashSidebar({
           );
         })}
       </nav>
-      <div style={{ position: 'absolute', bottom: 12, left: 0, right: 0, textAlign: 'center' }}>
+      {showVersion && <div style={{ position: 'absolute', bottom: 12, left: 0, right: 0, textAlign: 'center' }}>
         <p style={{ fontSize: '0.6rem', color: 'rgba(255,255,255,0.2)' }}>vidyasetu.sbs · v1.0</p>
-      </div>
+      </div>}
     </aside>
   );
 }
+

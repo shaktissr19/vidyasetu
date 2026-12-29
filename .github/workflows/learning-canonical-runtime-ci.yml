@@ -28,6 +28,7 @@ jobs:
           set -euxo pipefail
           bash -n scripts/learning-canonical-runtime-entitlement-e2e-smoke.sh
           bash -n scripts/admin-learning-entitlement-authoring-e2e-smoke.sh
+          node --test frontend/tests/admin-learning-ui-contract.test.cjs
           test -s database/migrations/044_learning_entitlements_canonical_runtime.sql
           grep -q "learning_access_requirement" database/migrations/044_learning_entitlements_canonical_runtime.sql
           grep -q "LEARNING_SUBSCRIBER" backend/src/services/learningEntitlement.service.ts
@@ -194,4 +195,5 @@ jobs:
           DB_USER: postgres
           DB_PASSWORD: postgres
         run: bash scripts/admin-learning-entitlement-authoring-e2e-smoke.sh
+
 

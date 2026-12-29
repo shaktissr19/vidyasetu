@@ -39,9 +39,9 @@ const ACCESS_OPTIONS: Array<{ value: LearningAccessRequirement; label: string }>
   { value: 'SUBSCRIBER', label: 'Subscriber' },
 ];
 const VISIBILITIES: LearningVisibility[] = ['PUBLIC', 'REGISTERED', 'CLASS_ONLY', 'SCHOOL_ONLY'];
-const inputStyle = { width: '100%', marginTop: 5, padding: '9px 10px', borderRadius: 8, background: 'rgba(255,255,255,.05)', color: 'white', border: '1px solid rgba(255,255,255,.12)' } as const;
-const labelStyle = { display: 'block', color: 'rgba(255,255,255,.65)', fontSize: 12, fontWeight: 800 } as const;
-const miniSelectStyle = { padding: '4px 7px', borderRadius: 6, border: '1px solid rgba(255,255,255,.12)', background: '#172033', color: 'rgba(255,255,255,.78)', fontSize: 10 } as const;
+const inputStyle = { width: '100%', marginTop: 5, padding: '9px 10px', minHeight: 42, borderRadius: 10, background: '#FFFFFF', color: '#14213D', border: '1px solid #AEBBD0' } as const;
+const labelStyle = { display: 'block', color: '#53627B', fontSize: 12, fontWeight: 800 } as const;
+const miniSelectStyle = { ...inputStyle, width: 'auto', marginTop: 0, fontSize: 13 } as const;
 
 const INITIAL_QUESTION: SaveLearningStudioQuestion = {
   prompt: '', promptHi: '', questionType: 'MCQ_SINGLE', difficulty: 'MEDIUM', cognitiveSkill: 'UNDERSTAND',
@@ -66,6 +66,7 @@ function accessLabel(value: LearningAccessRequirement): string { return ACCESS_O
 
 export default function LearningPracticeStudioPage() {
   const queryClient = useQueryClient();
+  const [view, setView] = useState<'questions' | 'assessments'>('questions');
   const [question, setQuestion] = useState<SaveLearningStudioQuestion>(INITIAL_QUESTION);
   const [assessment, setAssessment] = useState<SaveLearningStudioAssessment>(INITIAL_ASSESSMENT);
   const [selectedQuality, setSelectedQuality] = useState<{ type: 'QUESTION' | 'ASSESSMENT'; id: string } | null>(null);
@@ -74,6 +75,11 @@ export default function LearningPracticeStudioPage() {
   const conceptsQuery = useQuery({
     queryKey: ['learning-studio-concepts', classNumber],
     queryFn: () => getLearningStudioConcepts({ class: classNumber }).then((r) => r.data.data || []),
+  });
+  const assessmentClass = assessment.classMin || 8;
+  const assessmentConceptsQuery = useQuery({
+    queryKey: ['learning-studio-concepts', assessmentClass],
+    queryFn: () => getLearningStudioConcepts({ class: assessmentClass }).then((r) => r.data.data || []),
   });
   const questionsQuery = useQuery({ queryKey: ['learning-studio-questions'], queryFn: () => getLearningStudioQuestions().then((r) => r.data.data || []) });
   const assessmentsQuery = useQuery({ queryKey: ['learning-studio-assessments'], queryFn: () => getLearningStudioAssessments().then((r) => r.data.data || []) });
@@ -173,18 +179,21 @@ export default function LearningPracticeStudioPage() {
   }
 
   return (
-    <div style={{ padding: 24, color: 'white' }}>
+    <div className="admin-page admin-practice" style={{ padding: 8, color: '#14213D' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', gap: 14, flexWrap: 'wrap' }}>
         <div>
-          <div style={{ color: '#ff9a3c', fontSize: 12, fontWeight: 900, letterSpacing: '.12em' }}>LEARNING PLATFORM · ASSESSMENT INTELLIGENCE</div>
           <h1 style={{ fontSize: 34, margin: '5px 0' }}>Question Bank & Assessment Studio</h1>
-          <p style={{ color: 'rgba(255,255,255,.62)', maxWidth: 950, lineHeight: 1.65 }}>Every question is concept-mapped, bilingual and tagged by cognitive demand. Assessments independently carry Public Free, Registered Free or Subscriber Learning access.</p>
+          <p style={{ color: '#53627B', maxWidth: 950, lineHeight: 1.65 }}>Create and review questions, then assemble them into assessments with the appropriate learner access.</p>
         </div>
-        <div style={{ display: 'flex', gap: 8 }}><Link href="/admin/learning" className="btn-secondary">← Learning Studio</Link><Link href="/admin/learning/coverage" className="btn-secondary">Coverage</Link></div>
+        <div style={{ display: 'flex', gap: 8 }}><Link href="/admin/learning" className="btn-secondary">Content Library</Link><Link href="/admin/learning/coverage" className="btn-secondary">Coverage</Link></div>
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(440px,1fr) minmax(440px,1fr)', gap: 18, marginTop: 18, alignItems: 'start' }}>
-        <section style={{ padding: 17, borderRadius: 14, border: '1px solid rgba(255,255,255,.1)', background: 'rgba(255,255,255,.035)' }}>
+      <div className="admin-section-tabs" role="group" aria-label="Question Bank sections">
+        <button type="button" className="admin-chip" aria-pressed={view === 'questions'} onClick={() => { setView('questions'); setSelectedQuality(null); }}>Questions</button>
+        <button type="button" className="admin-chip" aria-pressed={view === 'assessments'} onClick={() => { setView('assessments'); setSelectedQuality(null); }}>Assessments</button>
+      </div>
+      <div className="admin-form-stack">
+        <section hidden={view !== 'questions'} className="admin-panel admin-workspace-form">
           <h2 style={{ marginTop: 0 }}>Author bilingual question</h2>
           <label style={labelStyle}>English prompt<textarea style={{ ...inputStyle, minHeight: 82 }} value={question.prompt} onChange={(e) => setQuestion((q) => ({ ...q, prompt: e.target.value }))} /></label>
           <label style={{ ...labelStyle, marginTop: 9 }}>हिन्दी प्रश्न<textarea style={{ ...inputStyle, minHeight: 82 }} value={question.promptHi || ''} onChange={(e) => setQuestion((q) => ({ ...q, promptHi: e.target.value }))} /></label>
@@ -194,6 +203,7 @@ export default function LearningPracticeStudioPage() {
             <label style={labelStyle}>Cognitive skill<select style={inputStyle} value={question.cognitiveSkill} onChange={(e) => setQuestion((q) => ({ ...q, cognitiveSkill: e.target.value as LearningCognitiveSkill }))}>{COGNITIVE.map((v) => <option key={v}>{v}</option>)}</select></label>
           </div>
           <label style={{ ...labelStyle, marginTop: 9 }}>Canonical concept<select style={inputStyle} value={question.conceptIds?.[0] || ''} onChange={(e) => setQuestion((q) => ({ ...q, conceptIds: e.target.value ? [e.target.value] : [] }))}><option value="">Select concept</option>{(conceptsQuery.data || []).map((concept) => <option key={concept.id} value={concept.id}>{concept.code} — {concept.name}</option>)}</select></label>
+          {conceptsQuery.isError ? <p role="alert">Could not load curriculum concepts. <button className="btn-secondary" onClick={() => conceptsQuery.refetch()}>Retry</button></p> : conceptsQuery.isSuccess && !conceptsQuery.data.length && <p className="admin-muted">No concepts for this class. <Link href="/admin/learning/syllabus">Open Syllabus</Link>.</p>}
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 9, marginTop: 9 }}>
             <label style={labelStyle}>Skill code<input style={inputStyle} value={question.skillCode || ''} onChange={(e) => setQuestion((q) => ({ ...q, skillCode: e.target.value }))} placeholder="SCI-APPLY-FORCE" /></label>
             <label style={labelStyle}>Learning outcome code<input style={inputStyle} value={question.learningOutcomeCode || ''} onChange={(e) => setQuestion((q) => ({ ...q, learningOutcomeCode: e.target.value }))} /></label>
@@ -202,11 +212,11 @@ export default function LearningPracticeStudioPage() {
           <div style={{ marginTop: 11 }}>
             <div style={labelStyle}>Answer options · English / हिन्दी</div>
             {(question.options || []).map((option, index) => (
-              <div key={option.key} style={{ display: 'grid', gridTemplateColumns: '34px 1fr 1fr 92px', gap: 7, marginTop: 7, alignItems: 'center' }}>
+              <div key={option.key} className="admin-answer-row">
                 <strong>{option.key}</strong>
-                <input style={inputStyle} value={option.text} onChange={(e) => setOption(index, 'text', e.target.value)} />
-                <input style={inputStyle} value={option.textHi || ''} onChange={(e) => setOption(index, 'textHi', e.target.value)} />
-                <button type="button" onClick={() => setQuestion((q) => ({ ...q, correctAnswer: { option: option.key } }))} style={{ padding: 7, borderRadius: 7, border: '1px solid rgba(255,255,255,.14)', background: (question.correctAnswer as { option?: string })?.option === option.key ? 'rgba(71,209,140,.13)' : 'rgba(255,255,255,.05)', color: 'white' }}>{(question.correctAnswer as { option?: string })?.option === option.key ? '✓ Correct' : 'Set correct'}</button>
+                <input aria-label={`Option ${option.key} English`} style={inputStyle} value={option.text} onChange={(e) => setOption(index, 'text', e.target.value)} />
+                <input aria-label={`Option ${option.key} Hindi`} style={inputStyle} value={option.textHi || ''} onChange={(e) => setOption(index, 'textHi', e.target.value)} />
+                <button type="button" aria-pressed={(question.correctAnswer as { option?: string })?.option === option.key} onClick={() => setQuestion((q) => ({ ...q, correctAnswer: { option: option.key } }))} style={{ padding: 7, borderRadius: 7, border: '1px solid #AEBBD0', background: (question.correctAnswer as { option?: string })?.option === option.key ? '#DCFCE7' : '#FFFFFF', color: '#14213D' }}>{(question.correctAnswer as { option?: string })?.option === option.key ? '✓ Correct' : 'Set correct'}</button>
               </div>
             ))}
           </div>
@@ -214,37 +224,38 @@ export default function LearningPracticeStudioPage() {
           <label style={{ ...labelStyle, marginTop: 10 }}>English explanation<textarea style={{ ...inputStyle, minHeight: 78 }} value={question.explanation || ''} onChange={(e) => setQuestion((q) => ({ ...q, explanation: e.target.value }))} /></label>
           <label style={{ ...labelStyle, marginTop: 9 }}>हिन्दी व्याख्या<textarea style={{ ...inputStyle, minHeight: 78 }} value={question.explanationHi || ''} onChange={(e) => setQuestion((q) => ({ ...q, explanationHi: e.target.value }))} /></label>
 
-          <div style={{ marginTop: 12, padding: 11, borderRadius: 9, border: '1px solid rgba(255,193,139,.2)', background: 'rgba(255,154,60,.05)' }}>
-            <div style={{ color: '#ffc18b', fontSize: 12, fontWeight: 900 }}>Optional misconception diagnostic</div>
+          <details className="admin-note" style={{ marginTop: 12, padding: 11 }}>
+            <summary style={{ fontWeight: 800 }}>Optional misconception diagnostic</summary>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 9, marginTop: 7 }}>
               <label style={labelStyle}>Misconception code<input style={inputStyle} value={question.misconceptionCode || ''} onChange={(e) => setQuestion((q) => ({ ...q, misconceptionCode: e.target.value }))} placeholder="FORCE-ONLY-MOTION" /></label>
               <label style={labelStyle}>English misconception<input style={inputStyle} value={question.misconceptionText || ''} onChange={(e) => setQuestion((q) => ({ ...q, misconceptionText: e.target.value }))} /></label>
               <label style={labelStyle}>हिन्दी भ्रांति<input style={inputStyle} value={question.misconceptionTextHi || ''} onChange={(e) => setQuestion((q) => ({ ...q, misconceptionTextHi: e.target.value }))} /></label>
             </div>
-          </div>
+          </details>
 
           <button className="btn-primary" style={{ marginTop: 13 }} disabled={questionMutation.isPending || !question.prompt.trim() || !question.promptHi?.trim() || !(question.conceptIds || []).length || !question.skillCode?.trim() || (question.options || []).some((o) => !o.text.trim() || !o.textHi?.trim())} onClick={() => questionMutation.mutate()}>{questionMutation.isPending ? 'Saving…' : 'Save governed DRAFT question'}</button>
         </section>
 
-        <section style={{ padding: 17, borderRadius: 14, border: '1px solid rgba(255,255,255,.1)', background: 'rgba(255,255,255,.035)' }}>
+        <section hidden={view !== 'assessments'} className="admin-panel admin-workspace-form">
           <h2 style={{ marginTop: 0 }}>Assemble concept assessment</h2>
           <label style={labelStyle}>English title<input style={inputStyle} value={assessment.title} onChange={(e) => setAssessment((a) => ({ ...a, title: e.target.value }))} /></label>
           <label style={{ ...labelStyle, marginTop: 9 }}>हिन्दी शीर्षक<input style={inputStyle} value={assessment.titleHi || ''} onChange={(e) => setAssessment((a) => ({ ...a, titleHi: e.target.value }))} /></label>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 9, marginTop: 9 }}>
             <label style={labelStyle}>Type<select style={inputStyle} value={assessment.assessmentType} onChange={(e) => setAssessment((a) => ({ ...a, assessmentType: e.target.value as SaveLearningStudioAssessment['assessmentType'] }))}>{['PRACTICE','CHAPTER_TEST','UNIT_TEST','MOCK','DAILY'].map((v) => <option key={v}>{v}</option>)}</select></label>
-            <label style={labelStyle}>Class<input style={inputStyle} type="number" min={1} max={12} value={assessment.classMin || 8} onChange={(e) => setAssessment((a) => ({ ...a, classMin: Number(e.target.value), classMax: Number(e.target.value), conceptIds: [] }))} /></label>
+            <label style={labelStyle}>Class<input style={inputStyle} type="number" min={1} max={12} value={assessment.classMin || 8} onChange={(e) => setAssessment((a) => ({ ...a, classMin: Number(e.target.value), classMax: Number(e.target.value), conceptIds: [], questionIds: [] }))} /></label>
             <label style={labelStyle}>Audience visibility<select style={inputStyle} value={assessment.visibility} onChange={(e) => changeAssessmentVisibility(e.target.value as LearningVisibility)}>{VISIBILITIES.map((v) => <option key={v}>{v}</option>)}</select></label>
             <label style={labelStyle}>Learning access<select style={inputStyle} value={assessment.accessRequirement} onChange={(e) => changeAssessmentAccess(e.target.value as LearningAccessRequirement)}>{ACCESS_OPTIONS.map((v) => <option key={v.value} value={v.value}>{v.label}</option>)}</select></label>
           </div>
-          <div style={{ marginTop: 7, color: 'rgba(255,255,255,.45)', fontSize: 11 }}>Subscriber requires an active individual Learning subscription or school Learning licence. PUBLIC visibility is always Public Free.</div>
-          <label style={{ ...labelStyle, marginTop: 9 }}>Canonical concept<select style={inputStyle} value={assessment.conceptIds?.[0] || ''} onChange={(e) => setAssessment((a) => ({ ...a, conceptIds: e.target.value ? [e.target.value] : [] }))}><option value="">Select concept</option>{(conceptsQuery.data || []).map((concept) => <option key={concept.id} value={concept.id}>{concept.code} — {concept.name}</option>)}</select></label>
+          <div style={{ marginTop: 7, color: '#53627B', fontSize: 11 }}>Subscriber requires an active individual Learning subscription or school Learning licence. PUBLIC visibility is always Public Free.</div>
+          <label style={{ ...labelStyle, marginTop: 9 }}>Canonical concept<select style={inputStyle} value={assessment.conceptIds?.[0] || ''} onChange={(e) => setAssessment((a) => ({ ...a, conceptIds: e.target.value ? [e.target.value] : [] }))}><option value="">Select concept</option>{(assessmentConceptsQuery.data || []).map((concept) => <option key={concept.id} value={concept.id}>{concept.code} — {concept.name}</option>)}</select></label>
+          {assessmentConceptsQuery.isError ? <p role="alert">Could not load curriculum concepts. <button className="btn-secondary" onClick={() => assessmentConceptsQuery.refetch()}>Retry</button></p> : assessmentConceptsQuery.isSuccess && !assessmentConceptsQuery.data.length && <p className="admin-muted">No concepts for this class. <Link href="/admin/learning/syllabus">Open Syllabus</Link>.</p>}
           <label style={{ ...labelStyle, marginTop: 9 }}>Summary<textarea style={{ ...inputStyle, minHeight: 65 }} value={assessment.summary || ''} onChange={(e) => setAssessment((a) => ({ ...a, summary: e.target.value }))} /></label>
-          <div style={{ marginTop: 11, color: 'rgba(255,255,255,.6)', fontSize: 12 }}>Select questions ({assessment.questionIds.length}). Publication requires the minimum depth for the assessment type and all included questions to be published.</div>
-          <div style={{ maxHeight: 385, overflowY: 'auto', marginTop: 8, border: '1px solid rgba(255,255,255,.08)', borderRadius: 9 }}>
+          <div style={{ marginTop: 11, color: '#53627B', fontSize: 12 }}>Select questions ({assessment.questionIds.length}). Publication requires the minimum depth for the assessment type and all included questions to be published.</div>
+          <div style={{ maxHeight: 385, overflowY: 'auto', marginTop: 8, border: '1px solid #AEBBD0', borderRadius: 9 }}>
             {(questionsQuery.data || []).filter((q) => !assessment.classMin || q.class_min === assessment.classMin).map((q) => (
-              <label key={q.id} style={{ display: 'flex', gap: 9, padding: 9, borderBottom: '1px solid rgba(255,255,255,.06)', cursor: 'pointer' }}>
+              <label key={q.id} style={{ display: 'flex', gap: 9, padding: 9, borderBottom: '1px solid #AEBBD0', cursor: 'pointer' }}>
                 <input type="checkbox" checked={selectedQuestions.has(q.id)} onChange={() => toggleQuestion(q.id)} />
-                <div><strong style={{ fontSize: 12 }}>{q.public_code}</strong><div style={{ color: 'rgba(255,255,255,.62)', fontSize: 12, marginTop: 2 }}>{q.prompt}</div><div style={{ color: 'rgba(255,255,255,.4)', fontSize: 10, marginTop: 3 }}>{q.difficulty} · {q.cognitive_skill || 'UNSET'} · {q.review_status}</div></div>
+                <div><strong style={{ fontSize: 12 }}>{q.public_code}</strong><div style={{ color: '#53627B', fontSize: 12, marginTop: 2 }}>{q.prompt}</div><div style={{ color: '#53627B', fontSize: 12, marginTop: 3 }}>{q.difficulty} · {q.cognitive_skill || 'UNSET'} · {q.review_status}</div></div>
               </label>
             ))}
           </div>
@@ -252,33 +263,35 @@ export default function LearningPracticeStudioPage() {
         </section>
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 18, marginTop: 18 }}>
-        <section style={{ padding: 16, borderRadius: 14, border: '1px solid rgba(255,255,255,.1)' }}>
+      <div className="admin-form-stack">
+        <section hidden={view !== 'questions'} className="admin-panel admin-workspace-form">
           <h2 style={{ marginTop: 0 }}>Question review queue</h2>
+          {questionsQuery.isLoading ? <p>Loading questions…</p> : questionsQuery.isError ? <p role="alert">Could not load questions. <button className="btn-secondary" onClick={() => questionsQuery.refetch()}>Retry</button></p> : !questionsQuery.data?.length && <p className="admin-muted">No questions yet. Create a question above.</p>}
           {(questionsQuery.data || []).slice(0, 60).map((q) => (
-            <div key={q.id} style={{ padding: '10px 0', borderBottom: '1px solid rgba(255,255,255,.07)' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10 }}><button type="button" onClick={() => setSelectedQuality({ type: 'QUESTION', id: q.id })} style={{ background: 'transparent', border: 0, color: 'white', padding: 0, textAlign: 'left' }}><strong>{q.public_code}</strong> · {q.prompt}</button><span style={{ color: q.review_status === 'PUBLISHED' ? '#47d18c' : '#ffd166', fontSize: 10, fontWeight: 900 }}>{statusLabel(q.review_status)}</span></div>
-              <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap', marginTop: 6 }}>{(REVIEW_TRANSITIONS[q.review_status] || []).map((status) => <button key={status} type="button" onClick={() => questionStatusMutation.mutate({ id: q.id, status })} style={{ padding: '4px 7px', borderRadius: 6, border: '1px solid rgba(255,255,255,.12)', background: 'rgba(255,255,255,.04)', color: 'rgba(255,255,255,.7)', fontSize: 10 }}>{statusLabel(status)}</button>)}<button type="button" onClick={() => setSelectedQuality({ type: 'QUESTION', id: q.id })} style={{ padding: '4px 7px', borderRadius: 6, border: '1px solid rgba(79,195,247,.25)', background: 'rgba(79,195,247,.06)', color: '#b9e5ff', fontSize: 10 }}>Quality</button></div>
+            <div key={q.id} style={{ padding: '10px 0', borderBottom: '1px solid #AEBBD0' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10 }}><button type="button" onClick={() => setSelectedQuality({ type: 'QUESTION', id: q.id })} style={{ background: 'transparent', border: 0, color: '#14213D', padding: 0, textAlign: 'left' }}><strong>{q.public_code}</strong> · {q.prompt}</button><span style={{ color: q.review_status === 'PUBLISHED' ? '#166534' : '#92400E', fontSize: 12, fontWeight: 900 }}>{statusLabel(q.review_status)}</span></div>
+              <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap', marginTop: 6 }}>{(REVIEW_TRANSITIONS[q.review_status] || []).map((status) => <button key={status} type="button" onClick={() => questionStatusMutation.mutate({ id: q.id, status })} style={{ padding: '4px 7px', borderRadius: 6, border: '1px solid #AEBBD0', background: '#FFFFFF', color: '#53627B', fontSize: 12 }}>{statusLabel(status)}</button>)}<button type="button" onClick={() => setSelectedQuality({ type: 'QUESTION', id: q.id })} style={{ padding: '4px 7px', borderRadius: 6, border: '1px solid #7BA5BE', background: '#E0F2FE', color: '#075985', fontSize: 12 }}>Quality</button></div>
             </div>
           ))}
         </section>
-        <section style={{ padding: 16, borderRadius: 14, border: '1px solid rgba(255,255,255,.1)' }}>
+        <section hidden={view !== 'assessments'} className="admin-panel admin-workspace-form">
           <h2 style={{ marginTop: 0 }}>Assessment review queue</h2>
+          {assessmentsQuery.isLoading ? <p>Loading assessments…</p> : assessmentsQuery.isError ? <p role="alert">Could not load assessments. <button className="btn-secondary" onClick={() => assessmentsQuery.refetch()}>Retry</button></p> : !assessmentsQuery.data?.length && <p className="admin-muted">No assessments yet. Create an assessment above.</p>}
           {(assessmentsQuery.data || []).slice(0, 40).map((a) => (
-            <div key={a.id} style={{ padding: '10px 0', borderBottom: '1px solid rgba(255,255,255,.07)' }}>
+            <div key={a.id} style={{ padding: '10px 0', borderBottom: '1px solid #AEBBD0' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10 }}>
-                <button type="button" onClick={() => setSelectedQuality({ type: 'ASSESSMENT', id: a.id })} style={{ background: 'transparent', border: 0, color: 'white', padding: 0, textAlign: 'left' }}>
+                <button type="button" onClick={() => setSelectedQuality({ type: 'ASSESSMENT', id: a.id })} style={{ background: 'transparent', border: 0, color: '#14213D', padding: 0, textAlign: 'left' }}>
                   <strong>{a.title}</strong>
-                  <div style={{ color: 'rgba(255,255,255,.42)', fontSize: 10 }}>{a.assessment_type} · {a.question_count} questions · {a.published_question_count} published</div>
-                  <div style={{ color: a.access_requirement === 'SUBSCRIBER' ? '#ffc18b' : '#b9e5ff', fontSize: 10, marginTop: 3, fontWeight: 800 }}>{a.visibility} · {accessLabel(a.access_requirement)}</div>
+                  <div style={{ color: '#53627B', fontSize: 12 }}>{a.assessment_type} · {a.question_count} questions · {a.published_question_count} published</div>
+                  <div style={{ color: a.access_requirement === 'SUBSCRIBER' ? '#9A3412' : '#075985', fontSize: 12, marginTop: 3, fontWeight: 800 }}>{a.visibility} · {accessLabel(a.access_requirement)}</div>
                 </button>
-                <span style={{ color: a.review_status === 'PUBLISHED' ? '#47d18c' : '#ffd166', fontSize: 10, fontWeight: 900 }}>{statusLabel(a.review_status)}</span>
+                <span style={{ color: a.review_status === 'PUBLISHED' ? '#166534' : '#92400E', fontSize: 12, fontWeight: 900 }}>{statusLabel(a.review_status)}</span>
               </div>
               <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap', marginTop: 6, alignItems: 'center' }}>
                 <select aria-label={`Visibility for ${a.title}`} disabled={assessmentAccessMutation.isPending} value={a.visibility} onChange={(e) => updateExistingVisibility(a, e.target.value as LearningVisibility)} style={miniSelectStyle}>{VISIBILITIES.map((v) => <option key={v}>{v}</option>)}</select>
                 <select aria-label={`Access for ${a.title}`} disabled={assessmentAccessMutation.isPending} value={a.access_requirement} onChange={(e) => updateExistingAccess(a, e.target.value as LearningAccessRequirement)} style={miniSelectStyle}>{ACCESS_OPTIONS.map((v) => <option key={v.value} value={v.value}>{v.label}</option>)}</select>
-                {(REVIEW_TRANSITIONS[a.review_status] || []).map((status) => <button key={status} type="button" onClick={() => assessmentStatusMutation.mutate({ id: a.id, status })} style={{ padding: '4px 7px', borderRadius: 6, border: '1px solid rgba(255,255,255,.12)', background: 'rgba(255,255,255,.04)', color: 'rgba(255,255,255,.7)', fontSize: 10 }}>{statusLabel(status)}</button>)}
-                <button type="button" onClick={() => setSelectedQuality({ type: 'ASSESSMENT', id: a.id })} style={{ padding: '4px 7px', borderRadius: 6, border: '1px solid rgba(79,195,247,.25)', background: 'rgba(79,195,247,.06)', color: '#b9e5ff', fontSize: 10 }}>Quality</button>
+                {(REVIEW_TRANSITIONS[a.review_status] || []).map((status) => <button key={status} type="button" onClick={() => assessmentStatusMutation.mutate({ id: a.id, status })} style={{ padding: '4px 7px', borderRadius: 6, border: '1px solid #AEBBD0', background: '#FFFFFF', color: '#53627B', fontSize: 12 }}>{statusLabel(status)}</button>)}
+                <button type="button" onClick={() => setSelectedQuality({ type: 'ASSESSMENT', id: a.id })} style={{ padding: '4px 7px', borderRadius: 6, border: '1px solid #7BA5BE', background: '#E0F2FE', color: '#075985', fontSize: 12 }}>Quality</button>
               </div>
             </div>
           ))}
