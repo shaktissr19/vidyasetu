@@ -35,7 +35,7 @@ const mediaIcon: Record<CreatorDiscoveryMediaKind,string> = {
 };
 
 type StageState = { kind: 'GOVERNED_RESOURCE' | 'OER_INTAKE'; intakeId?: string; resourceId?: string };
-const FACTORY_SESSION_KEY = 'vs_admin_content_factory_search_v1';
+const FACTORY_SESSION_KEY = 'vs_admin_content_factory_search_v2';
 interface SavedFactorySearch {
   syllabusMode: 'SYLLABUS'|'EXPLORE'; curriculumTopicId: string; curriculumMedium: 'en'|'hi'; syllabusConcept: string; syllabusYear: string;
   gradeCode: string; classNumber: number; boardCode: string; subjectId: string; chapterText: string; topicText: string;
@@ -73,7 +73,7 @@ export default function ContentFactoryPage() {
   const [topicText,setTopicText] = useState('');
   const [language,setLanguage] = useState<'English' | 'Hindi' | 'Bilingual'>('English');
   const [providers,setProviders] = useState<CreatorDiscoveryProvider[]>(['LOCAL','DIKSHA']);
-  const [mediaKinds,setMediaKinds] = useState<CreatorDiscoveryMediaKind[]>(['ARTICLE','VIDEO']);
+  const [mediaKinds,setMediaKinds] = useState<CreatorDiscoveryMediaKind[]>(['ARTICLE','VIDEO','AUDIO']);
   const [publisher,setPublisher] = useState('');
   const [candidates,setCandidates] = useState<CreatorDiscoveryCandidate[]>([]);
   const [previewCandidateId,setPreviewCandidateId] = useState('');
@@ -190,7 +190,7 @@ export default function ContentFactoryPage() {
       gradeCode,boardCode,conceptIds:useSyllabusTopics&&selectedCurriculumTopic?.concept_id?[selectedCurriculumTopic.concept_id]:(syllabusConcept && factoryQuery.data?.concepts.some(c=>c.id===syllabusConcept && c.grade_code===gradeCode && c.subject_id===subjectId && normalizedText(c.name)===normalizedText(topicText))?[syllabusConcept]:[]),academicYear:useSyllabusTopics?syllabusYear||null:null,curriculumMedium:useSyllabusTopics?curriculumMedium:null,curriculumTopicId:useSyllabusTopics?selectedCurriculumTopic?.id||null:null,subjectId:subjectId || null,chapterLabel:useSyllabusTopics?selectedCurriculumTopic?.chapter_title||null:chapterText||null,topicLabel:useSyllabusTopics?selectedCurriculumTopic?.title||null:topicText||null,
       classNumber: gradeCode.startsWith('CLASS_') ? classNumber : null,
       subject: subject || null,
-      language: language === 'Bilingual' ? null : language,
+      language,
       publisher: publisher || null,
       mediaKinds,
       limit: 24,
@@ -329,7 +329,7 @@ export default function ContentFactoryPage() {
     <div className="admin-page" style={{ padding: 8 }}>
       <div style={{ display: 'flex',justifyContent: 'space-between',gap: 16,flexWrap: 'wrap',alignItems: 'flex-start',marginBottom: 18 }}>
         <div>
-          <div style={{ color: '#9A3B00',fontSize: 12,fontWeight: 900,letterSpacing: '.12em' }}>CONTENT FACTORY · START HERE</div>
+          <div style={{ color: '#9A3B00',fontSize: 12,fontWeight: 900,letterSpacing: '.12em' }}>CONTENT MANAGER</div>
           <h1 style={{ margin: '5px 0',fontSize: 34 }}>Build or add learning content</h1>
           <p className="admin-muted" style={{ maxWidth: 940,lineHeight: 1.65 }}>Choose the learner context, search trusted sources, select an item, verify its rights, then add it to Content Library. You can also create an AI-assisted text/question draft from governed sources. Nothing is published automatically.</p>
         </div>
@@ -339,7 +339,7 @@ export default function ContentFactoryPage() {
       </div>
 
       <div className="admin-success-note" style={{ padding: 13,marginBottom: 16 }}>
-        <strong>How this works:</strong> Search → select a playable result → review it in Content Library → confirm rights and audience → publish when ready. Public items appear under Learn; private items follow their class and subscription rules.
+        <strong>1. Find → 2. Review → 3. Publish</strong><br />Choose the class, subject, topic and language. Select a playable result to review its rights and audience in the Library. Public items appear under Learn. Private items follow learner access rules.
       </div>
 
       <section className="admin-panel" style={{ ...panel,marginBottom: 16 }}>
@@ -368,9 +368,10 @@ export default function ContentFactoryPage() {
             </select>
           </label>
           <label className="admin-label">Language
-            <select className="admin-select" value={language} onChange={(e) => setLanguage(e.target.value as typeof language)}>
+            <select className="admin-select" disabled={discoverMutation.isPending} value={language} onChange={(e) => {setLanguage(e.target.value as typeof language);setCandidates([]);setRuns([]);setPreviewCandidateId('');}}>
               <option>English</option><option>Hindi</option><option>Bilingual</option>
             </select>
+            <small>Only items with matching source language metadata are shown.</small>
           </label>
           {syllabusMode==='SYLLABUS'&&<>
             {syllabusYears.length > 0 && <label className="admin-label">Syllabus year<select className="admin-select" value={syllabusYear} onChange={e=>{setSyllabusYear(e.target.value);setChapterText('');setTopicText('');setCurriculumTopicId('');setSyllabusConcept('');}}>{syllabusYears.map(year=><option key={year}>{year}</option>)}</select></label>}
@@ -408,7 +409,8 @@ export default function ContentFactoryPage() {
         <h2 style={{ marginTop: 0 }}><span className="admin-step">2</span>Find learning material</h2>
         <p className="admin-muted">Select sources and content types. Results that VidyaSetu can play or preview appear here; source-only references are clearly marked and cannot be added as playable Learning items.</p>
 
-        <div className="admin-label" style={{ marginBottom: 6 }}>Sources</div>
+        <details style={{marginBottom:14}}><summary style={{cursor:'pointer',fontWeight:800}}>Source settings</summary>
+        <div className="admin-label" style={{ marginBottom: 6,marginTop:10 }}>Sources</div>
         <div style={{ display: 'flex',gap: 8,flexWrap: 'wrap',marginBottom: 14 }}>
           {(discovery?.providers || []).filter((item)=>item.code!=='YOUTUBE').map((item) => {
             const checked = item.enabled && providers.includes(item.code);
@@ -419,6 +421,7 @@ export default function ContentFactoryPage() {
           {(discovery?.providers || []).filter((item) => item.code!=='YOUTUBE'&&!item.enabled&&item.statusNote).map((item) => <span key={`${item.code}-note`} className="admin-muted" style={{ alignSelf: 'center',fontSize: 12 }}>{item.label}: {item.statusNote}</span>)}
         </div>
 
+        </details>
         <div className="admin-label" style={{ marginBottom: 6 }}>Content types</div>
         <div style={{ display: 'flex',gap: 8,flexWrap: 'wrap' }}>
           {(discovery?.mediaKinds || []).map((item) => <label key={item.code} style={{ ...secondary,cursor: 'pointer',borderColor: mediaKinds.includes(item.code) ? '#FF6B00' : '#CBD5E1',background: mediaKinds.includes(item.code) ? '#FFF4EC' : '#fff' }}>
@@ -447,7 +450,7 @@ export default function ContentFactoryPage() {
       </section>
 
       <section className="admin-panel" style={{ ...panel,marginBottom: 16 }}>
-        <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:10,flexWrap:'wrap'}}><h2 style={{ marginTop: 0 }}><span className="admin-step">3</span>Select a useful result</h2>{(candidates.length>0||runs.length>0)&&<button type="button" style={secondary} onClick={clearSearch}>Clear search</button>}</div>
+        <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:10,flexWrap:'wrap'}}><h2 style={{ marginTop: 0 }}><span className="admin-step">3</span>Choose content to review</h2>{(candidates.length>0||runs.length>0)&&<button type="button" style={secondary} onClick={clearSearch}>Clear search</button>}</div>
         {!candidates.length && <div className="admin-panel-muted" style={{ padding: 16 }}>No results loaded yet. Search above. Select a playable result to open its review card in Content Library.</div>}
         {candidates.length > 0 && <div className={playableCandidates.length ? 'admin-success-note' : 'admin-note'} style={{ padding: 12, marginBottom: 12 }}>
           <strong>{playableCandidates.length} ready for VidyaSetu review</strong> · {sourceOnlyCandidates.length} source reference{sourceOnlyCandidates.length === 1 ? '' : 's'} do not currently have a supported in-platform player or importable file. Only ready items can enter the Library queue.
@@ -487,6 +490,7 @@ export default function ContentFactoryPage() {
               <p className="admin-muted" style={{ minHeight: 38 }}>{candidate.description || candidate.primary_category || candidate.provider}</p>
               <div style={{ fontSize: 13,lineHeight: 1.65 }}>
                 <strong>{candidate.provider}</strong>{candidate.publisher_text ? ` · ${candidate.publisher_text}` : ''}{candidate.duration_seconds ? ` · ${durationText(candidate.duration_seconds)}` : ''}<br />
+                Language: {candidate.languages?.join(', ') || 'Not specified'}<br />
                 Type: {candidate.media_kind || 'LINK'} · Class: {candidate.grade_levels?.join(', ') || classNumber}<br />
                 Licence metadata: {candidate.licence_candidate || 'review required'} · Adaptation: {candidate.can_adapt ? 'possible after verification' : 'not assumed'}
               </div>
@@ -515,7 +519,7 @@ export default function ContentFactoryPage() {
 
       <section className="admin-panel" style={{ ...panel,marginBottom: 16 }}>
         <h2 style={{ marginTop: 0 }}><span className="admin-step">4</span>Review and publish from Content Library</h2>
-        <p className="admin-muted">Selecting a result opens its review card in Content Library. Preview it there, confirm rights and in-platform playback, choose Public or Private, then add it as a draft. Publish only after the required review checks pass.</p>
+        <p className="admin-muted">Open the selected item in Content Library. Confirm playback and rights, choose Public or Private, then publish the reviewed draft.</p>
         <Link href="/admin/learning" style={secondary}>Open Content Library</Link>
       </section>
 
@@ -561,3 +565,4 @@ export default function ContentFactoryPage() {
     </div>
   );
 }
+

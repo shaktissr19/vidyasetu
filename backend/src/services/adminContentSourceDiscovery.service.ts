@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { matchesDiscoveryLanguage } from './learningDiscoveryLanguage';
 import { acquireContent, deliveryCapability, importableAssetUrl } from './learningSourceAcquisition.service';
 import * as pipeline from './learningContentPipeline.service';
 import type { QueryResultRow } from 'pg';
@@ -240,6 +241,7 @@ function applyCandidateFilters(input: DiscoverSourcesInput, candidates: Normaliz
   const maxDurationSeconds = input.maxDurationMinutes ? input.maxDurationMinutes * 60 : null;
   return candidates.filter((item) => {
     if (requestedMedia.size && !requestedMedia.has(item.mediaKind)) return false;
+    if (!matchesDiscoveryLanguage(input.language,item.languages,item.title)) return false;
     if (publisher) {
       const evidence = `${item.publisherText || ''} ${item.authorText || ''} ${String(item.metadata.channel || '')} ${String(item.metadata.organisation || '')}`.toLowerCase();
       if (!evidence.includes(publisher)) return false;
@@ -436,10 +438,10 @@ async function discoverLocal(input: DiscoverSourcesInput): Promise<NormalizedCan
   const { rows } = await query<{
     id: UUID; title: string; summary: string | null; source_url: string | null; external_url: string | null;
     licence: string; attribution_text: string | null; resource_type: string; class_min: number | null; class_max: number | null;
-    subject_name: string | null; source_code: string; duration_secs: number | null; thumbnail_url: string | null;
+    subject_name: string | null; source_code: string; duration_secs: number | null; thumbnail_url: string | null; language: string | null;
   } & QueryResultRow>(
     `SELECT lr.id,lr.title,lr.summary,lr.source_url,lr.external_url,lr.licence::text,lr.attribution_text,lr.resource_type::text,
-            lr.class_min,lr.class_max,COALESCE(s.name,lr.subject_label) AS subject_name,lcs.code AS source_code,lr.duration_secs,lr.thumbnail_url
+            lr.class_min,lr.class_max,COALESCE(s.name,lr.subject_label) AS subject_name,lcs.code AS source_code,lr.duration_secs,lr.thumbnail_url,lr.language::text AS language
      FROM learning_resources lr
      JOIN learning_content_sources lcs ON lcs.id=lr.source_id
      LEFT JOIN subjects s ON s.id=lr.subject_id
@@ -460,7 +462,7 @@ async function discoverLocal(input: DiscoverSourcesInput): Promise<NormalizedCan
       resourceType: row.resource_type,licenceCandidate: row.licence,licenceRaw: row.licence,attributionText: row.attribution_text,
       authorText: null,publisherText: 'VidyaSetu governed catalogue',
       gradeLevels: row.class_min && row.class_max ? (row.class_min === row.class_max ? [`Class ${row.class_min}`] : [`Class ${row.class_min}-${row.class_max}`]) : [],
-      subjects: row.subject_name ? [row.subject_name] : [],languages: [],canAdapt: rights.canAdapt,canUseCommercially: rights.commercial,
+      subjects: row.subject_name ? [row.subject_name] : [],languages: row.language ? [row.language] : [],canAdapt: rights.canAdapt,canUseCommercially: rights.commercial,
       licenceVerified: true,mediaKind: localMediaKind(row.resource_type),durationSeconds: row.duration_secs,thumbnailUrl: row.thumbnail_url,
       embedUrl: null,referenceOnly: false,metadata: { resourceId: row.id,reviewStatus: 'APPROVED_OR_PUBLISHED' },
     };
@@ -522,7 +524,7 @@ async function discoverDiksha(input: DiscoverSourcesInput): Promise<NormalizedCa
   if (input.gradeCode && !input.classNumber) filters.gradeLevel = [{PRE_NURSERY:'Pre-Nursery',NURSERY:'Nursery',LKG:'LKG',UKG:'UKG'}[input.gradeCode] || input.gradeCode];
   if (input.boardCode && input.boardCode !== 'COMMON') filters.board = [input.boardCode];
   if (input.subject?.trim()) filters.subject = [input.subject.trim()];
-  if (input.language?.trim()) filters.language = [input.language.trim()];
+  if (input.language?.trim() && input.language!=='Bilingual') filters.language = [input.language.trim()];
   const fields = [
     'identifier','name','description','primaryCategory','resourceType','contentType','mimeType','gradeLevel','subject','medium','language',
     'license','licence','creator','author','organisation','publisher','attributions','copyright','channel','publishedOn','framework',
@@ -532,12 +534,13 @@ async function discoverDiksha(input: DiscoverSourcesInput): Promise<NormalizedCa
     request: { query: input.query.trim(), filters, fields, limit: Math.min(100,limit * 4), offset: 0 },
   }, { headers: { 'Content-Type': 'application/json' }, timeout: 20000 });
   const content = Array.isArray(response.data?.result?.content) ? response.data.result!.content! : [];
-  const candidates = applyCandidateFilters(input,content.map(dikshaCandidate).filter((item): item is NormalizedCandidate => Boolean(item))).slice(0,limit);
+  // Hydrate before enforcing language because search hits can omit it.
+  const candidates = content.map(dikshaCandidate).filter((item): item is NormalizedCandidate => Boolean(item)).slice(0,Math.min(60,limit*3));
   const hydrated:NormalizedCandidate[]=[];
   for(let offset=0;offset<candidates.length;offset+=8){
     hydrated.push(...await Promise.all(candidates.slice(offset,offset+8).map(hydrateDikshaMediaMetadata)));
   }
-  return hydrated;
+  return applyCandidateFilters(input,hydrated).slice(0,limit);
 }
 
 function templateUrl(template: string | null, connector: ConnectorRow, input: DiscoverSourcesInput): string {
@@ -928,3 +931,4 @@ export async function sourceDiscoveryCapabilities() {
     policy: 'VidyaSetu searches live structured sources where a stable connector exists and exposes official reference-search sources otherwise. External items must pass licence/attribution review before grounding/adaptation; reference-only entries are never treated as reusable content.',
   };
 }
+
