@@ -1,3 +1,4 @@
+import { adminListPage, ListFilters, listText, listEnum, listInteger, listUuid, type AdminListQuery } from '../utils/adminListPage';
 import type { QueryResultRow } from 'pg';
 import type { UUID } from '@vidyasetu/contracts';
 import { query, transaction } from '../config/db';
@@ -150,6 +151,34 @@ export async function listQuestions() {
   return rows;
 }
 
+export async function listQuestionsPage(input: AdminListQuery) {
+
+  const f = new ListFilters();
+  f.search(listText(input,'search'),"concat_ws(' ',public_code,prompt,prompt_hi,subject_name,difficulty,review_status)");
+  const status=listEnum(input,'status',['DRAFT','SUBMITTED','ACADEMIC_REVIEW','APPROVED','PUBLISHED','ARCHIVED']); if(status) f.add(status,p=>`review_status::text=${p}`);
+  const grade=listInteger(input,'class',0,1,12); if(grade) f.add(grade,p=>`(class_min IS NULL OR class_min<=${p}::int) AND (class_max IS NULL OR class_max>=${p}::int)`);
+  const concept=listUuid(input,'concept'); if(concept) f.add(concept,p=>`${p}::text=ANY(concept_ids)`);
+  return adminListPage(`SELECT lq.updated_at AS _sort, lq.id,lq.public_code,lq.prompt,lq.prompt_hi,lq.question_type,lq.difficulty,lq.marks::float,
+            lq.negative_marks::float,lq.explanation,lq.explanation_hi,
+            lq.class_min,lq.class_max,lq.visibility,lq.review_status,lq.created_at,
+            lq.cognitive_skill,lq.skill_code,lq.learning_outcome_code,
+            lq.misconception_code,lq.misconception_text,lq.misconception_text_hi,
+            sub.name AS subject_name,lcs.code AS source_code,
+            COALESCE(ARRAY_AGG(DISTINCT eb.code) FILTER(WHERE eb.code IS NOT NULL),ARRAY[]::varchar[]) AS board_codes,
+            COALESCE(ARRAY_AGG(DISTINCT lc.id::text) FILTER(WHERE lc.id IS NOT NULL),ARRAY[]::text[]) AS concept_ids,
+            COUNT(DISTINCT lqo.id)::int AS option_count,
+            COUNT(DISTINCT lqo.id) FILTER(WHERE NULLIF(BTRIM(lqo.option_text_hi),'') IS NULL)::int AS missing_hindi_option_count
+     FROM learning_questions lq
+     JOIN learning_content_sources lcs ON lcs.id=lq.source_id
+     LEFT JOIN subjects sub ON sub.id=lq.subject_id
+     LEFT JOIN learning_question_boards lqb ON lqb.question_id=lq.id
+     LEFT JOIN education_boards eb ON eb.id=lqb.board_id
+     LEFT JOIN learning_question_options lqo ON lqo.question_id=lq.id
+     LEFT JOIN learning_question_concepts lqc ON lqc.question_id=lq.id
+     LEFT JOIN learning_concepts lc ON lc.id=lqc.concept_id
+     GROUP BY lq.id,sub.id,lcs.id`, "_sort DESC, id ASC", f, input);
+}
+
 export async function createQuestion(input: SaveQuestionInput, createdBy: UUID) {
   if (input.classMin && input.classMax && input.classMin > input.classMax) throw appError('classMin cannot exceed classMax');
   const requestedStatus = normalizeReviewStatus(input.reviewStatus || 'DRAFT');
@@ -263,7 +292,7 @@ export async function listAssessments() {
             la.is_featured_public,sub.name AS subject_name,
             COUNT(DISTINCT laq.question_id)::int AS question_count,
             COUNT(DISTINCT laq.question_id) FILTER(WHERE lq.review_status='PUBLISHED')::int AS published_question_count,
-            COALESCE(SUM(COALESCE(laq.marks_override,lq.marks)),0)::float AS total_marks,
+            COALESCE((SELECT SUM(COALESCE(aq.marks_override,q.marks)) FROM learning_assessment_questions aq JOIN learning_questions q ON q.id=aq.question_id WHERE aq.assessment_id=la.id),0)::float AS total_marks,
             COALESCE(ARRAY_AGG(DISTINCT eb.code) FILTER(WHERE eb.code IS NOT NULL),ARRAY[]::varchar[]) AS board_codes,
             COALESCE(ARRAY_AGG(DISTINCT lc.id::text) FILTER(WHERE lc.id IS NOT NULL),ARRAY[]::text[]) AS concept_ids
      FROM learning_assessments la
@@ -277,6 +306,32 @@ export async function listAssessments() {
      GROUP BY la.id,sub.id ORDER BY la.updated_at DESC LIMIT 300`,
   );
   return rows;
+}
+
+export async function listAssessmentsPage(input: AdminListQuery) {
+
+  const f = new ListFilters();
+  f.search(listText(input,'search'),"concat_ws(' ',title,title_hi,subject_name,assessment_type,review_status)");
+  const status=listEnum(input,'status',['DRAFT','SUBMITTED','ACADEMIC_REVIEW','APPROVED','PUBLISHED','ARCHIVED']); if(status) f.add(status,p=>`review_status::text=${p}`);
+  const grade=listInteger(input,'class',0,1,12); if(grade) f.add(grade,p=>`(class_min IS NULL OR class_min<=${p}::int) AND (class_max IS NULL OR class_max>=${p}::int)`);
+  const type=listText(input,'type',32); if(type) f.add(type,p=>`assessment_type::text=${p}`);
+  return adminListPage(`SELECT la.updated_at AS _sort, la.id,la.public_slug,la.title,la.title_hi,la.summary,la.assessment_type,la.visibility,la.access_requirement,la.review_status,
+            la.class_min,la.class_max,la.time_limit_mins,la.passing_pct::float,la.max_attempts,
+            la.is_featured_public,sub.name AS subject_name,
+            COUNT(DISTINCT laq.question_id)::int AS question_count,
+            COUNT(DISTINCT laq.question_id) FILTER(WHERE lq.review_status='PUBLISHED')::int AS published_question_count,
+            COALESCE((SELECT SUM(COALESCE(aq.marks_override,q.marks)) FROM learning_assessment_questions aq JOIN learning_questions q ON q.id=aq.question_id WHERE aq.assessment_id=la.id),0)::float AS total_marks,
+            COALESCE(ARRAY_AGG(DISTINCT eb.code) FILTER(WHERE eb.code IS NOT NULL),ARRAY[]::varchar[]) AS board_codes,
+            COALESCE(ARRAY_AGG(DISTINCT lc.id::text) FILTER(WHERE lc.id IS NOT NULL),ARRAY[]::text[]) AS concept_ids
+     FROM learning_assessments la
+     LEFT JOIN subjects sub ON sub.id=la.subject_id
+     LEFT JOIN learning_assessment_questions laq ON laq.assessment_id=la.id
+     LEFT JOIN learning_questions lq ON lq.id=laq.question_id
+     LEFT JOIN learning_assessment_boards lab ON lab.assessment_id=la.id
+     LEFT JOIN education_boards eb ON eb.id=lab.board_id
+     LEFT JOIN learning_assessment_concepts lac ON lac.assessment_id=la.id
+     LEFT JOIN learning_concepts lc ON lc.id=lac.concept_id
+     GROUP BY la.id,sub.id`, "_sort DESC, id ASC", f, input);
 }
 
 export async function createAssessment(input: SaveAssessmentInput, createdBy: UUID) {

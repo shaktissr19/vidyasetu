@@ -1,3 +1,4 @@
+import { hasListPaging } from '../utils/adminListPage';
 import type { NextFunction, Request, Response } from 'express';
 import type { UUID } from '@vidyasetu/contracts';
 import * as learningService from '../services/adminLearning.service';
@@ -20,6 +21,7 @@ function optionalText(value: unknown): string | null {
 
 export async function concepts(req: Request, res: Response, next: NextFunction): Promise<Response | void> {
   try {
+    if(hasListPaging(req.query)){const result=await learningService.listLearningConceptsPage(req.query);return R.ok(res,result.data,result.meta);}
     return R.ok(res, await learningService.listLearningConcepts(optionalClass(req.query.class), optionalText(req.query.subject)));
   } catch (error: unknown) { next(error); }
 }
@@ -69,3 +71,4 @@ export async function setQualityGate(
     ));
   } catch (error: unknown) { next(error); }
 }
+

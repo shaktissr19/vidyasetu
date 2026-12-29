@@ -244,6 +244,10 @@ jobs:
           cat /tmp/vidyasetu-learning-api.log
           exit 1
 
+      - name: Admin list pagination unit regression
+        working-directory: backend
+        run: node --test tests/admin-list-pagination.test.cjs
+
       - name: Provision disposable password fixtures for E2E
         env:
           PGPASSWORD: postgres

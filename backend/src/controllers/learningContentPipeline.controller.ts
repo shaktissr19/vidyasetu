@@ -1,3 +1,4 @@
+import { hasListPaging } from '../utils/adminListPage';
 import type { NextFunction, Request, Response } from 'express';
 import type { UUID } from '@vidyasetu/contracts';
 import * as pipeline from '../services/learningContentPipeline.service';
@@ -9,8 +10,8 @@ export async function options(_req: Request, res: Response, next: NextFunction):
   catch (error: unknown) { next(error); }
 }
 
-export async function queue(_req: Request, res: Response, next: NextFunction): Promise<Response | void> {
-  try { return R.ok(res, await pipeline.listPipelineQueue()); }
+export async function queue(req: Request, res: Response, next: NextFunction): Promise<Response | void> {
+  try { if(hasListPaging(req.query)) {const result=await pipeline.listPipelineQueuePage(req.query); return R.ok(res,result.data,result.meta);} return R.ok(res, await pipeline.listPipelineQueue()); }
   catch (error: unknown) { next(error); }
 }
 

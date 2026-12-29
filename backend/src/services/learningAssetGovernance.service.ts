@@ -1,3 +1,4 @@
+import { adminListPage, ListFilters, listText, listEnum, listInteger, listUuid, type AdminListQuery } from '../utils/adminListPage';
 import type { QueryResultRow } from 'pg';
 import { query, transaction } from '../config/db';
 import { getStudentContext, canonicalGradeCode } from './studentCanonicalLearning.service';
@@ -176,6 +177,21 @@ export async function assetLibrary() {
     LEFT JOIN learning_asset_nodes n ON n.asset_id=a.id LEFT JOIN learning_asset_checklist c ON c.asset_id=a.id
     GROUP BY a.id,lr.id ORDER BY lr.updated_at DESC LIMIT 1000`);
   return rows;
+}
+
+export async function assetLibraryPage(input: AdminListQuery) {
+
+  const f = new ListFilters();
+  f.search(listText(input,'search'),"concat_ws(' ',title,resource_type,review_status,rights_status,language)");
+  const status=listText(input,'status',32); if(status) f.add(status,p=>`review_status::text=${p}`);
+  return adminListPage(`SELECT lr.updated_at AS _sort, a.id AS asset_id,a.asset_kind,a.language,a.duration_secs,a.difficulty,a.rights_status,
+    a.ai_generated,a.version_number,lr.id AS resource_id,lr.title,lr.resource_type,lr.review_status,lr.subject_id,
+    COUNT(DISTINCT n.topic_id)::int AS mapped_topics,
+    COALESCE(jsonb_object_agg(c.gate_code,c.status) FILTER(WHERE c.gate_code IS NOT NULL),'{}'::jsonb) AS checklist,
+    COALESCE((SELECT state FROM learning_asset_moderation WHERE asset_id=a.id),'ACTIVE') AS moderation_state
+    FROM learning_content_assets a JOIN learning_resources lr ON lr.asset_id=a.id
+    LEFT JOIN learning_asset_nodes n ON n.asset_id=a.id LEFT JOIN learning_asset_checklist c ON c.asset_id=a.id
+    GROUP BY a.id,lr.id`, "_sort DESC, asset_id ASC, resource_id ASC", f, input);
 }
 
 export async function governanceOptions() {

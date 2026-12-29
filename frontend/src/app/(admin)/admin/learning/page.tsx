@@ -1,4 +1,5 @@
 'use client';
+import AdminListPagination from './AdminListPagination';
 
 import LearningAsset, { approvedEmbedUrl } from '@/components/learning/LearningAsset';
 import LearningMarkdown from '@/components/learning/LearningMarkdown';
@@ -13,6 +14,7 @@ import {
   getLearningStudioConcepts,
   getLearningStudioOptions,
   getLearningStudioResources,
+  getLearningResourceSummary,
   getLearningResourcePreview,
   getLearningEntityReadiness,
   reviewAndPublishLearningStudioResource,
@@ -77,6 +79,8 @@ function canRenderDiscoveredAsset(value?: string | null): boolean {
 
 export default function AdminContentLibraryPage() {
   const queryClient = useQueryClient();
+  const [libraryPage,setLibraryPage]=useState(1);
+  const [intakePage,setIntakePage]=useState(1);
   const [librarySearch, setLibrarySearch] = useState('');
   const [publicationFilter,setPublicationFilter] = useState<'ALL'|'PUBLISHED'|'NOT_PUBLISHED'>('ALL');
   const [reviewFilter,setReviewFilter] = useState<'ALL'|'REVIEWED'|'NOT_REVIEWED'>('ALL');
@@ -100,19 +104,20 @@ export default function AdminContentLibraryPage() {
   const [file, setFile] = useState<File | null>(null);
 
   const optionsQuery = useQuery({ queryKey: ['learning-studio-options'], queryFn: () => getLearningStudioOptions().then((r) => r.data.data) });
-  const resourcesQuery = useQuery({ queryKey: ['learning-studio-resources'], queryFn: () => getLearningStudioResources().then((r) => r.data.data || []) });
-  const pipelineQueueQuery = useQuery({ queryKey: ['learning-pipeline-queue'], queryFn: () => getLearningPipelineQueue().then((r) => r.data.data || []) });
-  const pendingDiscovered = (pipelineQueueQuery.data || []).filter((item) => item.discovery_candidate_id && !item.imported_resource_id && item.status !== 'REJECTED');
-  const selectedIntake = pendingDiscovered.find((item) => item.id === selectedIntakeId) || null;
+  const resourcesQuery = useQuery({ queryKey: ['learning-studio-resources',libraryPage,librarySearch,workflowFilter,publicationFilter,reviewFilter,boardFilter,classFilter,subjectFilter], queryFn: () => getLearningStudioResources({page:libraryPage,limit:25,search:librarySearch,workflow:workflowFilter,publication:publicationFilter,review:reviewFilter,board:boardFilter,class:classFilter,subject:subjectFilter}).then(r=>r.data) });
+  const summaryQuery=useQuery({queryKey:['learning-studio-resources','summary'],queryFn:()=>getLearningResourceSummary().then(r=>r.data.data)});
+  const pipelineQueueQuery = useQuery({ queryKey: ['learning-pipeline-queue','discovered',intakePage], queryFn: () => getLearningPipelineQueue({page:intakePage,limit:25,discovered:'true'}).then(r=>r.data) });
+  const pendingDiscovered = pipelineQueueQuery.data?.data || [];
+  const intakeDetail=useQuery({queryKey:['learning-pipeline-queue','detail',selectedIntakeId],enabled:!!selectedIntakeId,queryFn:()=>getLearningPipelineQueue({page:1,limit:1,id:selectedIntakeId,discovered:'true'}).then(r=>r.data.data[0] || null)});
+  const selectedIntake = pendingDiscovered.find((item) => item.id === selectedIntakeId) || intakeDetail.data || null;
   useEffect(() => {
     const requested = new URLSearchParams(window.location.search).get('intake');
     if (requested) { setSelectedIntakeId(requested); setIntakeQueueOpen(true); }
   },[]);
   useEffect(() => {
     const requested = new URLSearchParams(window.location.search).get('resource');
-    const match = requested ? resourcesQuery.data?.find((item) => item.id === requested) : null;
-    if (match) setSelectedResource(match);
-  },[resourcesQuery.data]);
+    if(requested) void getLearningStudioResources({page:1,limit:1,id:requested}).then(r=>{if(r.data.data[0])setSelectedResource(r.data.data[0]);}).catch(error=>toast.error(apiErrorText(error,'Could not open resource')));
+  },[]);
   useEffect(() => { setIntakeRightsConfirmed(false); },[selectedIntake?.id]);
   const addDiscoveredMutation = useMutation({
     mutationFn: () => {
@@ -130,10 +135,9 @@ export default function AdminContentLibraryPage() {
     onSuccess:async(response)=>{
       toast.success('Added to Content Library as a draft. Review its player and publish from here.');
       setSelectedIntakeId('');setIntakeRightsConfirmed(false);
-      const [,resourceResponse]=await Promise.all([queryClient.invalidateQueries({queryKey:['learning-pipeline-queue']}),resourcesQuery.refetch()]);
+      await Promise.all([queryClient.invalidateQueries({queryKey:['learning-pipeline-queue']}),queryClient.invalidateQueries({queryKey:['learning-studio-resources']})]);
       const resourceId=response.data.data.resourceId;
-      const created=resourceResponse.data?.find((item)=>item.id===resourceId);
-      if(created)setSelectedResource(created);
+      try {const created=(await getLearningStudioResources({page:1,limit:1,id:resourceId})).data.data[0];if(created)setSelectedResource(created);}catch(error){toast.error(apiErrorText(error,'Draft saved but could not open preview'));}
     },
     onError:(error:unknown)=>toast.error(apiErrorText(error,'Could not add discovered content to the Library')),
   });
@@ -245,8 +249,8 @@ export default function AdminContentLibraryPage() {
     setForm((current) => ({ ...current, sourceCode: code, licence: (source?.default_license || 'OTHER') as SaveLearningStudioResource['licence'] }));
   }
 
-  const resources = resourcesQuery.data || [];
-  const libraryBoards = [...new Set(resources.flatMap((item) => item.board_codes || []))].sort();
+  const resources = resourcesQuery.data?.data || [];
+  const libraryBoards = summaryQuery.data?.boards || [];
   const classNumbersFor = (item: LearningStudioResource) => {
     const mapped = (item.grade_codes || []).map((code) => /^CLASS_(\d{1,2})$/.exec(code)?.[1]).filter(Boolean).map(Number);
     const ranged = item.class_min && item.class_max
@@ -254,33 +258,13 @@ export default function AdminContentLibraryPage() {
       : [];
     return [...new Set([...mapped,...ranged])];
   };
-  const libraryClasses = [...new Set(resources.flatMap(classNumbersFor))].sort((a,b)=>a-b);
-  const librarySubjects = [...new Map(resources.map((item)=>{
-    const name=item.subject_name||item.subject_label||'';
-    const key=item.subject_id|| (name?`label:${name.trim().toLowerCase()}`:'');
-    return [key,name] as const;
-  }).filter(([key,name])=>Boolean(key&&name))).entries()].sort((a,b)=>a[1].localeCompare(b[1]));
-  const filteredResources = resources.filter((item) => {
-    const matchesSearch = `${item.title} ${item.source_name} ${item.resource_type} ${item.review_status} ${item.difficulty || ''}`.toLowerCase().includes(librarySearch.toLowerCase());
-    const matchesPublication = publicationFilter === 'ALL' || (publicationFilter === 'PUBLISHED' ? item.review_status === 'PUBLISHED' : item.review_status !== 'PUBLISHED');
-    const reviewed = Boolean(item.quality_review_complete) || ['ACADEMIC_REVIEW','APPROVED','PUBLISHED'].includes(item.review_status);
-    const matchesReview = reviewFilter === 'ALL' || (reviewFilter === 'REVIEWED' ? reviewed : !reviewed);
-    const matchesWorkflow = workflowFilter === 'ALL'
-      || (workflowFilter === 'ACTIVE' && item.review_status !== 'ARCHIVED')
-      || (workflowFilter === 'DRAFT' && item.review_status === 'DRAFT')
-      || (workflowFilter === 'IN_REVIEW' && ['SUBMITTED','ACADEMIC_REVIEW','APPROVED'].includes(item.review_status))
-      || (workflowFilter === 'PUBLISHED' && item.review_status === 'PUBLISHED')
-      || (workflowFilter === 'ARCHIVED' && item.review_status === 'ARCHIVED');
-    const classNumbers = classNumbersFor(item);
-    return matchesSearch && matchesPublication && matchesReview && matchesWorkflow
-      && (!boardFilter || (item.board_codes || []).includes(boardFilter))
-      && (!classFilter || classNumbers.includes(Number(classFilter)))
-      && (!subjectFilter || item.subject_id === subjectFilter || (!item.subject_id && `label:${String(item.subject_label||'').trim().toLowerCase()}`===subjectFilter));
-  });
-  const draftCount = resources.filter((item) => item.review_status === 'DRAFT').length;
-  const reviewCount = resources.filter((item) => ['SUBMITTED','ACADEMIC_REVIEW','APPROVED'].includes(item.review_status)).length;
-  const publishedCount = resources.filter((item) => item.review_status === 'PUBLISHED').length;
-  const archivedCount = resources.filter((item) => item.review_status === 'ARCHIVED').length;
+  const libraryClasses=Array.from({length:12},(_,i)=>i+1);
+  const librarySubjects=(summaryQuery.data?.subjects || []).map(({id,name})=>[id,name]);
+  const filteredResources=resources;
+  const {drafts:draftCount=0,in_review:reviewCount=0,published:publishedCount=0,archived:archivedCount=0,active:activeCount=0}=summaryQuery.data || {};
+  const pendingTotal=pipelineQueueQuery.data?.meta?.total || 0;
+  useEffect(()=>{if(resourcesQuery.data?.meta && libraryPage>Math.max(1,resourcesQuery.data.meta.totalPages)){setLibraryPage(Math.max(1,resourcesQuery.data.meta.totalPages));setSelectedResourceIds([]);}},[resourcesQuery.data,libraryPage]);
+  useEffect(()=>{if(pipelineQueueQuery.data?.meta && intakePage>Math.max(1,pipelineQueueQuery.data.meta.totalPages))setIntakePage(Math.max(1,pipelineQueueQuery.data.meta.totalPages));},[pipelineQueueQuery.data,intakePage]);
   const visibleActiveIds = filteredResources.filter((item)=>item.review_status!=='ARCHIVED').map((item)=>item.id);
   const allVisibleSelected = visibleActiveIds.length > 0 && visibleActiveIds.every((id)=>selectedResourceIds.includes(id));
   const fileRequired = FILE_TYPES.has(form.resourceType) && form.sourceCode === 'VIDYASETU_ORIGINAL';
@@ -296,7 +280,7 @@ export default function AdminContentLibraryPage() {
   const intakeRightsReady = Boolean(intakeLicenceUsable && selectedIntake?.attribution_text?.trim() && selectedIntake?.source_url);
 
   function showLibraryStatus(filter: typeof workflowFilter) {
-    setWorkflowFilter(filter);setPublicationFilter('ALL');setReviewFilter('ALL');setSelectedResourceIds([]);setSelectedResource(null);
+    setWorkflowFilter(filter);setPublicationFilter('ALL');setReviewFilter('ALL');setLibraryPage(1);setSelectedResourceIds([]);setSelectedResource(null);
     requestAnimationFrame(()=>document.getElementById('content-library-items')?.scrollIntoView({behavior:'smooth',block:'start'}));
   }
 
@@ -311,21 +295,22 @@ export default function AdminContentLibraryPage() {
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems:'center' }}><Link href="/admin/learning/creator" className="btn-primary">Create Content</Link><Link href="/admin/learning/factory" style={secondaryButton}>Find content</Link><details style={{position:'relative'}}><summary style={{...secondaryButton,listStyle:'none'}}>Advanced tools</summary><div className="admin-panel" style={{position:'absolute',right:0,zIndex:5,minWidth:220,display:'grid',gap:8,padding:12}}><Link href="/admin/learning/pipeline" style={secondaryButton}>Content Pipeline</Link><Link href="/admin/learning/intake" style={secondaryButton}>Advanced Source Review</Link></div></details></div>
       </div>
 
-      {(resourcesQuery.isError || pipelineQueueQuery.isError) && <p className="admin-error-note" role="alert">Could not load all Library records. <button type="button" className="btn-secondary" onClick={() => { resourcesQuery.refetch(); pipelineQueueQuery.refetch(); }}>Retry</button></p>}
+      {(resourcesQuery.isError || pipelineQueueQuery.isError || summaryQuery.isError) && <p className="admin-error-note" role="alert">Could not load all Library records. <button type="button" className="btn-secondary" onClick={() => { resourcesQuery.refetch(); pipelineQueueQuery.refetch(); summaryQuery.refetch(); }}>Retry</button></p>}
       <div className="admin-status-grid">
         {[
-          {label:'Active library',value:resources.length-archivedCount,filter:'ACTIVE' as const},
+          {label:'Active library',value:activeCount,filter:'ACTIVE' as const},
           {label:'Drafts',value:draftCount,filter:'DRAFT' as const},
           {label:'In review',value:reviewCount,filter:'IN_REVIEW' as const},
           {label:'Published',value:publishedCount,filter:'PUBLISHED' as const},
           {label:'Archived',value:archivedCount,filter:'ARCHIVED' as const},
-        ].map((card) => <button key={card.label} type="button" aria-label={`Show ${card.value} ${card.label.toLowerCase()} items`} aria-controls="content-library-items" aria-pressed={workflowFilter===card.filter} onClick={()=>showLibraryStatus(card.filter)} className="admin-panel" style={{padding:15,textAlign:'left',cursor:'pointer',border:workflowFilter===card.filter?'2px solid #FF6B00':'1px solid #E2E8F0',background:workflowFilter===card.filter?'#FFF7ED':'#FFFFFF'}}><div style={{fontSize:26,fontWeight:900,color:'#14213D'}}>{resourcesQuery.isSuccess ? card.value : '—'}</div><div style={{color:'#475467',fontSize:12,marginTop:3}}>{card.label}</div></button>)}
-        {pendingDiscovered.length>0&&<button type="button" className="admin-panel" onClick={()=>{setIntakeQueueOpen(true);requestAnimationFrame(()=>document.getElementById('factory-review-queue')?.scrollIntoView({behavior:'smooth',block:'start'}));}} style={{padding:15,textAlign:'left',cursor:'pointer',border:'1px solid #E2E8F0',background:'#FFFFFF'}}><div style={{fontSize:26,fontWeight:900,color:'#14213D'}}>{pendingDiscovered.length}</div><div style={{color:'#475467',fontSize:12,marginTop:3}}>Factory review queue</div></button>}
+        ].map((card) => <button key={card.label} type="button" aria-label={`Show ${card.value} ${card.label.toLowerCase()} items`} aria-controls="content-library-items" aria-pressed={workflowFilter===card.filter} onClick={()=>showLibraryStatus(card.filter)} className="admin-panel" style={{padding:15,textAlign:'left',cursor:'pointer',border:workflowFilter===card.filter?'2px solid #FF6B00':'1px solid #E2E8F0',background:workflowFilter===card.filter?'#FFF7ED':'#FFFFFF'}}><div style={{fontSize:26,fontWeight:900,color:'#14213D'}}>{summaryQuery.isSuccess ? card.value : '—'}</div><div style={{color:'#475467',fontSize:12,marginTop:3}}>{card.label}</div></button>)}
+        {pendingTotal>0&&<button type="button" className="admin-panel" onClick={()=>{setIntakeQueueOpen(true);requestAnimationFrame(()=>document.getElementById('factory-review-queue')?.scrollIntoView({behavior:'smooth',block:'start'}));}} style={{padding:15,textAlign:'left',cursor:'pointer',border:'1px solid #E2E8F0',background:'#FFFFFF'}}><div style={{fontSize:26,fontWeight:900,color:'#14213D'}}>{pendingTotal}</div><div style={{color:'#475467',fontSize:12,marginTop:3}}>Factory review queue</div></button>}
       </div>
 
-      {pendingDiscovered.length > 0 && <details id="factory-review-queue" open={intakeQueueOpen} onToggle={(event)=>setIntakeQueueOpen(event.currentTarget.open)} className="admin-panel" style={{ padding: 16, marginBottom: 16 }}>
-        <summary style={{cursor:'pointer',fontWeight:900,fontSize:16}}>Content Factory review queue · {pendingDiscovered.length} selected items <span className="admin-muted" style={{fontSize:12,fontWeight:500}}>— open to preview and add to the Library</span></summary>
+      {pendingTotal > 0 && <details id="factory-review-queue" open={intakeQueueOpen} onToggle={(event)=>setIntakeQueueOpen(event.currentTarget.open)} className="admin-panel" style={{ padding: 16, marginBottom: 16 }}>
+        <summary style={{cursor:'pointer',fontWeight:900,fontSize:16}}>Content Factory review queue · {pendingTotal} selected items <span className="admin-muted" style={{fontSize:12,fontWeight:500}}>— open to preview and add to the Library</span></summary>
         <div style={{paddingTop:12}}>
+        <AdminListPagination meta={pipelineQueueQuery.data?.meta} onPage={setIntakePage}/>
         <p className="admin-muted">Review and play the item here. Adding it creates an unpublished Library draft. Imports are copied into VidyaSetu only after you confirm the item’s reuse rights.</p>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,320px),1fr))', gap: 14 }}>
           <div style={{ display: 'grid', gap: 8, alignContent: 'start' }}>{pendingDiscovered.map((item)=><button key={item.id} type="button" className={`admin-source-card ${selectedIntakeId===item.id?'selected':''}`} onClick={()=>setSelectedIntakeId(item.id)} style={{ padding: 12,textAlign:'left' }}><strong>{item.title}</strong><div className="admin-muted" style={{fontSize:12,marginTop:4}}>{item.source_name} · {item.discovered_media_kind||item.media_kind} · Needs review</div></button>)}</div>
@@ -352,17 +337,18 @@ export default function AdminContentLibraryPage() {
       </details>}
 
       <section id="content-library-items" className="admin-panel" style={{ padding: 20, marginBottom: 16, scrollMarginTop: 90 }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', alignItems: 'center' }}><div><h2 style={{ margin: 0 }}>Review & Publish</h2><label className="admin-label">Search Library<input className="admin-input" value={librarySearch} onChange={(event) => {setLibrarySearch(event.target.value);setSelectedResourceIds([]);setSelectedResource(null);}} placeholder="Title, format, difficulty or status" /></label><p className="admin-muted" style={{ marginTop: 4 }}>Choose the audience, check the learner preview, then publish in one action. Review history is recorded automatically.</p></div></div>
+        <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', alignItems: 'center' }}><div><h2 style={{ margin: 0 }}>Review & Publish</h2><label className="admin-label">Search Library<input className="admin-input" value={librarySearch} onChange={(event) => {setLibrarySearch(event.target.value);setLibraryPage(1);setSelectedResourceIds([]);setSelectedResource(null);}} placeholder="Title, format, difficulty or status" /></label><p className="admin-muted" style={{ marginTop: 4 }}>Choose the audience, check the learner preview, then publish in one action. Review history is recorded automatically.</p></div></div>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,180px),1fr))', gap: 10, marginTop: 14 }}>
-          <label className="admin-label">Library status<select className="admin-select" value={workflowFilter} onChange={(event)=>{setWorkflowFilter(event.target.value as typeof workflowFilter);setSelectedResourceIds([]);setSelectedResource(null);}}><option value="ACTIVE">All active content</option><option value="ALL">Include archived</option><option value="DRAFT">Drafts</option><option value="IN_REVIEW">In review</option><option value="PUBLISHED">Published</option><option value="ARCHIVED">Archived</option></select></label>
-          <label className="admin-label">Board<select className="admin-select" value={boardFilter} onChange={(event)=>{setBoardFilter(event.target.value);setSelectedResourceIds([]);setSelectedResource(null);}}><option value="">All boards</option>{libraryBoards.map((code)=><option key={code} value={code}>{code}</option>)}</select></label>
-          <label className="admin-label">Class<select className="admin-select" value={classFilter} onChange={(event)=>{setClassFilter(event.target.value);setSelectedResourceIds([]);setSelectedResource(null);}}><option value="">All classes</option>{libraryClasses.map((value)=><option key={value} value={value}>Class {value}</option>)}</select></label>
-          <label className="admin-label">Subject<select className="admin-select" value={subjectFilter} onChange={(event)=>{setSubjectFilter(event.target.value);setSelectedResourceIds([]);setSelectedResource(null);}}><option value="">All subjects</option>{librarySubjects.map(([id,name])=><option key={id} value={id}>{name}</option>)}</select></label>
+          <label className="admin-label">Library status<select className="admin-select" value={workflowFilter} onChange={(event)=>{setWorkflowFilter(event.target.value as typeof workflowFilter);setLibraryPage(1);setSelectedResourceIds([]);setSelectedResource(null);}}><option value="ACTIVE">All active content</option><option value="ALL">Include archived</option><option value="DRAFT">Drafts</option><option value="IN_REVIEW">In review</option><option value="PUBLISHED">Published</option><option value="ARCHIVED">Archived</option></select></label>
+          <label className="admin-label">Board<select className="admin-select" value={boardFilter} onChange={(event)=>{setBoardFilter(event.target.value);setLibraryPage(1);setSelectedResourceIds([]);setSelectedResource(null);}}><option value="">All boards</option>{libraryBoards.map((code)=><option key={code} value={code}>{code}</option>)}</select></label>
+          <label className="admin-label">Class<select className="admin-select" value={classFilter} onChange={(event)=>{setClassFilter(event.target.value);setLibraryPage(1);setSelectedResourceIds([]);setSelectedResource(null);}}><option value="">All classes</option>{libraryClasses.map((value)=><option key={value} value={value}>Class {value}</option>)}</select></label>
+          <label className="admin-label">Subject<select className="admin-select" value={subjectFilter} onChange={(event)=>{setSubjectFilter(event.target.value);setLibraryPage(1);setSelectedResourceIds([]);setSelectedResource(null);}}><option value="">All subjects</option>{librarySubjects.map(([id,name])=><option key={id} value={id}>{name}</option>)}</select></label>
         </div>
         <details style={{marginTop:12}}><summary>More filters{publicationFilter !== 'ALL' || reviewFilter !== 'ALL' ? ' (active)' : ''}</summary><div className="admin-responsive-grid" style={{marginTop:8}}>
-          <label className="admin-label">Publication<select className="admin-select" value={publicationFilter} onChange={(event)=>{setPublicationFilter(event.target.value as typeof publicationFilter);setSelectedResourceIds([]);setSelectedResource(null);}}><option value="ALL">All publication states</option><option value="NOT_PUBLISHED">Not published</option><option value="PUBLISHED">Published</option></select></label>
-          <label className="admin-label">Review<select className="admin-select" value={reviewFilter} onChange={(event)=>{setReviewFilter(event.target.value as typeof reviewFilter);setSelectedResourceIds([]);setSelectedResource(null);}}><option value="ALL">All review states</option><option value="NOT_REVIEWED">Not reviewed</option><option value="REVIEWED">Reviewed</option></select></label>
+          <label className="admin-label">Publication<select className="admin-select" value={publicationFilter} onChange={(event)=>{setPublicationFilter(event.target.value as typeof publicationFilter);setLibraryPage(1);setSelectedResourceIds([]);setSelectedResource(null);}}><option value="ALL">All publication states</option><option value="NOT_PUBLISHED">Not published</option><option value="PUBLISHED">Published</option></select></label>
+          <label className="admin-label">Review<select className="admin-select" value={reviewFilter} onChange={(event)=>{setReviewFilter(event.target.value as typeof reviewFilter);setLibraryPage(1);setSelectedResourceIds([]);setSelectedResource(null);}}><option value="ALL">All review states</option><option value="NOT_REVIEWED">Not reviewed</option><option value="REVIEWED">Reviewed</option></select></label>
         </div></details>
+        <AdminListPagination meta={resourcesQuery.data?.meta} onPage={page=>{setLibraryPage(page);setSelectedResourceIds([]);setSelectedResource(null);}}/>
         <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:12,flexWrap:'wrap',marginTop:14,padding:'10px 12px',borderRadius:10,background:'#F8FAFC'}}>
           <label style={{display:'inline-flex',alignItems:'center',gap:8,fontWeight:700,color:'#344054'}}><input type="checkbox" aria-label="Select all visible active resources" checked={allVisibleSelected} onChange={(event)=>setSelectedResourceIds(event.target.checked?[...new Set([...selectedResourceIds,...visibleActiveIds])]:selectedResourceIds.filter((id)=>!visibleActiveIds.includes(id)))} />Select all {visibleActiveIds.length} visible active item(s)</label>
           <div style={{display:'flex',alignItems:'center',gap:10}}><span className="admin-muted">{selectedResourceIds.length} selected</span>{selectedResourceIds.length>0&&<button type="button" className="btn-secondary" disabled={archiveMutation.isPending} onClick={()=>setSelectedResourceIds([])}>Clear selection</button>}<button type="button" className="btn-secondary" disabled={!selectedResourceIds.length||archiveMutation.isPending} onClick={()=>setArchiveConfirmIds(selectedResourceIds)}>{archiveMutation.isPending?'Removing…':'Delete selected'}</button></div>
@@ -380,7 +366,7 @@ export default function AdminContentLibraryPage() {
               </button>
               {resource.review_status==='ARCHIVED'?<button type="button" className="btn-secondary" style={{padding:'6px 8px',fontSize:12}} disabled={statusMutation.isPending} onClick={()=>statusMutation.mutate({id:resource.id,status:'DRAFT'})}>Restore</button>:<button type="button" aria-label={`Delete ${resource.title}`} title="Delete (move to Archived)" className="btn-secondary" style={{padding:'6px 8px',fontSize:12,color:'#B42318'}} onClick={()=>setArchiveConfirmIds([resource.id])}>Delete</button>}
             </div>)}
-            {resourcesQuery.isSuccess && !filteredResources.length && <div className="admin-panel-muted" style={{ padding: 16, color: '#667085' }}>{resources.length ? 'No resources match these filters.' : 'No learning resources yet. Use Create Content to create the first one.'}</div>}
+            {resourcesQuery.isSuccess && !filteredResources.length && <div className="admin-panel-muted" style={{ padding: 16, color: '#667085' }}>{summaryQuery.data?.total ? 'No resources match these filters.' : 'No learning resources yet. Use Create Content to create the first one.'}</div>}
           </div>
 
           <div>

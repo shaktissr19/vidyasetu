@@ -1,3 +1,4 @@
+import type { AdminListParams, AdminListEnvelope } from './adminListPaging';
 import api from './api';
 import type { ApiEnvelope } from '@/types/api';
 import type { LearningCategory } from './publicService';
@@ -218,24 +219,24 @@ export interface LearningAccessPolicyPayload {
 }
 
 export const getLearningStudioOptions = () => api.get<ApiEnvelope<LearningStudioOptions>>('/admin/learning/options');
-export const getLearningStudioConcepts = (params?: { class?: number; subject?: string }) => api.get<ApiEnvelope<LearningStudioConcept[]>>('/admin/learning/concepts', { params });
+export const getLearningStudioConcepts = (params?: AdminListParams) => api.get<AdminListEnvelope<LearningStudioConcept[]>>('/admin/learning/concepts', { params });
 export const updateLearningStudioConcept = (conceptId: string, payload: UpdateLearningStudioConcept) => api.patch<ApiEnvelope<LearningStudioConcept>>(`/admin/learning/concepts/${conceptId}`, payload);
 export const getLearningCoverage = (params?: { class?: number; subject?: string }) => api.get<ApiEnvelope<LearningCoverageSummary>>('/admin/learning/coverage', { params });
 export const getLearningEntityReadiness = (entityType: QualityEntityType, entityId: string) => api.get<ApiEnvelope<LearningEntityReadiness>>(`/admin/learning/readiness/${entityType}/${entityId}`);
 export const setLearningQualityGate = (entityType: QualityEntityType, entityId: string, gateCode: string, status: QualityGateStatus, note?: string | null) =>
   api.put<ApiEnvelope<LearningQualityGate>>(`/admin/learning/quality/${entityType}/${entityId}/${encodeURIComponent(gateCode)}`, { status, note });
 
-export const getLearningStudioResources = () => api.get<ApiEnvelope<LearningStudioResource[]>>('/admin/learning/resources');
+export const getLearningStudioResources = (params?: AdminListParams) => api.get<AdminListEnvelope<LearningStudioResource[]>>('/admin/learning/resources', { params });
 export const createLearningStudioResource = (payload: SaveLearningStudioResource) => api.post<ApiEnvelope<{ id: string }>>('/admin/learning/resources', payload);
 export const updateLearningStudioResourceAccess = (resourceId: string, payload: LearningAccessPolicyPayload) => api.patch<ApiEnvelope<LearningStudioResource>>(`/admin/learning/resources/${resourceId}/access`, payload);
 export const updateLearningStudioStatus = (resourceId: string, status: string, note?: string) => api.patch<ApiEnvelope<LearningStudioResource>>(`/admin/learning/resources/${resourceId}/status`, { status, note });
 export const archiveLearningStudioResources = (resourceIds:string[]) => api.post<ApiEnvelope<{archivedCount:number;resourceIds:string[]}>>('/admin/learning/resources/bulk-archive',{resourceIds});
 export const reviewAndPublishLearningStudioResource = (resourceId:string) => api.post<ApiEnvelope<LearningStudioResource>>(`/admin/learning/resources/${resourceId}/review-publish`);
 
-export const getLearningStudioQuestions = () => api.get<ApiEnvelope<LearningStudioQuestion[]>>('/admin/learning/questions');
+export const getLearningStudioQuestions = (params?: AdminListParams) => api.get<AdminListEnvelope<LearningStudioQuestion[]>>('/admin/learning/questions', { params });
 export const createLearningStudioQuestion = (payload: SaveLearningStudioQuestion) => api.post<ApiEnvelope<{ id: string; public_code: string }>>('/admin/learning/questions', payload);
 export const updateLearningStudioQuestionStatus = (questionId: string, status: string) => api.patch<ApiEnvelope<LearningStudioQuestion>>(`/admin/learning/questions/${questionId}/status`, { status });
-export const getLearningStudioAssessments = () => api.get<ApiEnvelope<LearningStudioAssessment[]>>('/admin/learning/assessments');
+export const getLearningStudioAssessments = (params?: AdminListParams) => api.get<AdminListEnvelope<LearningStudioAssessment[]>>('/admin/learning/assessments', { params });
 export const createLearningStudioAssessment = (payload: SaveLearningStudioAssessment) => api.post<ApiEnvelope<{ id: string; public_slug: string }>>('/admin/learning/assessments', payload);
 export const updateLearningStudioAssessmentAccess = (assessmentId: string, payload: LearningAccessPolicyPayload) => api.patch<ApiEnvelope<LearningStudioAssessment>>(`/admin/learning/assessments/${assessmentId}/access`, payload);
 export const updateLearningStudioAssessmentStatus = (assessmentId: string, status: string) => api.patch<ApiEnvelope<LearningStudioAssessment>>(`/admin/learning/assessments/${assessmentId}/status`, { status });
@@ -262,3 +263,5 @@ export interface LearningResourcePreview extends LearningStudioResource {
 }
 export const getLearningResourcePreview = (id: string) => api.get<ApiEnvelope<LearningResourcePreview>>(`/admin/learning/resources/${id}/preview`);
 
+
+export const getLearningResourceSummary = () => api.get<ApiEnvelope<{total:number;active:number;drafts:number;in_review:number;published:number;archived:number;boards:string[];subjects:{id:string;name:string}[]}>>('/admin/learning/resources/summary');

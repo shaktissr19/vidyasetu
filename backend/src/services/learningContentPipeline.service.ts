@@ -1,3 +1,4 @@
+import { adminListPage, ListFilters, listText, listEnum, listInteger, listUuid, type AdminListQuery } from '../utils/adminListPage';
 import { createHash, randomUUID } from 'crypto';
 import type { PoolClient, QueryResultRow } from 'pg';
 import type { UUID } from '@vidyasetu/contracts';
@@ -381,6 +382,36 @@ export async function listPipelineQueue() {
      LIMIT 500`,
   );
   return rows;
+}
+
+export async function listPipelineQueuePage(input: AdminListQuery) {
+  await assertPipelineSchema();
+  const f = new ListFilters();
+  f.search(listText(input,'search'),"concat_ws(' ',title,source_name,status)");
+  const id=listUuid(input,'id'); if(id) f.add(id,p=>`id=${p}::uuid`);
+  const status=listText(input,'status',32); if(status) f.add(status,p=>`status::text=${p}`);
+  if(listEnum(input,'discovered',['true'])==='true') f.clauses.push("discovery_candidate_id IS NOT NULL AND imported_resource_id IS NULL AND status<>'REJECTED'");
+  return adminListPage(`SELECT lsi.created_at AS _sort, lsi.id,lsi.title,lsi.source_url,lsi.source_item_id,lsi.media_kind,lsi.delivery_mode,lsi.rights_status,
+            lsi.licence_candidate,lsi.licence_url,lsi.attribution_text,lsi.rights_evidence_url,lsi.grade_code,
+            lsi.curriculum_topic_id,cv.academic_year AS curriculum_academic_year,cv.medium AS curriculum_medium,
+            eb.code AS curriculum_board_code,cs.class_name AS curriculum_class_name,cs.display_name AS curriculum_subject_name,
+            COALESCE(cc.title,cu.title) AS curriculum_chapter_title,ct.title AS curriculum_topic_title,
+            lsi.category,
+            lsi.status,lsi.created_at,lsi.reviewed_at,lsi.imported_resource_id,
+            lcs.code AS source_code,lcs.name AS source_name,
+            a.id AS asset_id,a.storage_key,a.mime_type,a.byte_size,a.processing_status,a.resource_id,
+            a.verified_at AS asset_verified_at,a.metadata,lsi.embed_url,lsi.class_hint,lsi.board_hint,lsi.subject_hint,
+            dc.id AS discovery_candidate_id,dc.media_kind AS discovered_media_kind,dc.embed_url AS discovered_embed_url,dc.thumbnail_url AS discovered_thumbnail_url,dc.metadata->>'artifactUrl' AS discovered_asset_url,dc.filters AS discovery_context,dc.language AS discovered_language,dc.duration_seconds AS discovered_duration
+     FROM learning_source_intake lsi
+     JOIN learning_content_sources lcs ON lcs.id=lsi.source_id
+     LEFT JOIN learning_content_assets a ON a.id=lsi.asset_id
+     LEFT JOIN curriculum_topics ct ON ct.id=lsi.curriculum_topic_id
+     LEFT JOIN curriculum_units cu ON cu.id=ct.curriculum_unit_id
+     LEFT JOIN curriculum_chapters cc ON cc.id=ct.chapter_id
+     LEFT JOIN curriculum_subjects cs ON cs.id=cu.curriculum_subject_id
+     LEFT JOIN curriculum_versions cv ON cv.id=cs.curriculum_version_id
+     LEFT JOIN education_boards eb ON eb.id=cv.board_id
+     LEFT JOIN LATERAL (SELECT c.id,c.media_kind,c.embed_url,c.thumbnail_url,c.metadata,c.duration_seconds,jsonb_set(r.filters,'{query}',to_jsonb(r.query_text),true) AS filters,r.language FROM learning_source_discovery_candidates c JOIN learning_source_discovery_runs r ON r.id=c.run_id WHERE c.intake_id=lsi.id ORDER BY c.created_at DESC LIMIT 1) dc ON TRUE`, "CASE status WHEN 'DISCOVERED' THEN 1 WHEN 'LICENCE_REVIEW' THEN 2 WHEN 'CONTENT_REVIEW' THEN 3 WHEN 'APPROVED' THEN 4 WHEN 'IMPORTED' THEN 8 ELSE 9 END, _sort DESC, id ASC", f, input);
 }
 
 async function assertSyllabusBoardScope(client:PoolClient,concepts:string[],boards:{id:string;code:string}[]) {

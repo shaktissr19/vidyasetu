@@ -1,3 +1,4 @@
+import { hasListPaging } from '../utils/adminListPage';
 import { Router, type Request, type RequestHandler } from 'express';
 import { z } from 'zod';
 import { authenticate, authorize } from '../middleware/auth.middleware';
@@ -13,7 +14,7 @@ const bulk=z.object({rows:z.array(z.object({fileName:z.string().trim().min(1).ma
 export const adminAssetGovernanceRoutes=Router();
 adminAssetGovernanceRoutes.use(authenticate,authorize('SUPER_ADMIN'));
 adminAssetGovernanceRoutes.get('/options',route(()=>governance.governanceOptions()));
-adminAssetGovernanceRoutes.get('/assets',route(()=>governance.assetLibrary()));
+adminAssetGovernanceRoutes.get('/assets',async(req,res,next)=>{try{if(hasListPaging(req.query)){const result=await governance.assetLibraryPage(req.query);return R.ok(res,result.data,result.meta);}return R.ok(res,await governance.assetLibrary());}catch(error){next(error);}});
 adminAssetGovernanceRoutes.get('/assets/coverage',route(()=>governance.coverageHeatmap()));
 adminAssetGovernanceRoutes.get('/assets/analytics',route(()=>governance.topicAnalytics()));
 adminAssetGovernanceRoutes.post('/assets/:assetId/mappings',validate(z.object({assetId:uuid}),'params'),validate(mapping),route(req=>governance.mapAsset(req.params.assetId,req.body,req.user!.userId)));
