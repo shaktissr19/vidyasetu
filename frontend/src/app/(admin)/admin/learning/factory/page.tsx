@@ -36,7 +36,10 @@ const mediaIcon: Record<CreatorDiscoveryMediaKind,string> = {
 
 type StageState = { kind: 'GOVERNED_RESOURCE' | 'OER_INTAKE'; intakeId?: string; resourceId?: string };
 const FACTORY_SESSION_KEY = 'vs_admin_content_factory_search_v2';
+// Retain filter selections, but never restore results collected before strict language matching.
+const LANGUAGE_SEARCH_POLICY = 1;
 interface SavedFactorySearch {
+  languageSearchPolicy?: number;
   syllabusMode: 'SYLLABUS'|'EXPLORE'; curriculumTopicId: string; curriculumMedium: 'en'|'hi'; syllabusConcept: string; syllabusYear: string;
   gradeCode: string; classNumber: number; boardCode: string; subjectId: string; extraSubjects?: string[]; chapterText: string; topicText: string;
   language: 'English'|'Hindi'|'Bilingual'; providers: CreatorDiscoveryProvider[]; mediaKinds: CreatorDiscoveryMediaKind[]; publisher: string;
@@ -115,8 +118,13 @@ export default function ContentFactoryPage() {
           setChapterText(saved.chapterText||'');setTopicText(saved.topicText||'');setLanguage(saved.language||'English');
           setProviders((saved.providers||['LOCAL','DIKSHA']).filter((provider)=>provider!=='YOUTUBE'));
           setMediaKinds(saved.mediaKinds?.length?saved.mediaKinds:['ARTICLE','VIDEO']);setPublisher(saved.publisher||'');
-          setCandidates(saved.candidates);setPreviewCandidateId(saved.previewCandidateId||'');setResultFilter(saved.resultFilter||'ALL');
-          setRuns(saved.runs||[]);setStaged(saved.staged||{});
+          if (saved.languageSearchPolicy === LANGUAGE_SEARCH_POLICY) {
+            setCandidates(saved.candidates);setPreviewCandidateId(saved.previewCandidateId||'');setResultFilter(saved.resultFilter||'ALL');
+            setRuns(saved.runs||[]);
+          } else if (saved.candidates.length) {
+            toast('Search filters restored. Search again to refresh results using strict language matching.');
+          }
+          setStaged(saved.staged||{});
         }
       }
     } catch { window.sessionStorage.removeItem(FACTORY_SESSION_KEY); }
@@ -124,7 +132,7 @@ export default function ContentFactoryPage() {
   },[]);
   useEffect(()=>{
     if(!sessionRestored)return;
-    const saved:SavedFactorySearch={syllabusMode,curriculumTopicId,curriculumMedium,syllabusConcept,syllabusYear,gradeCode,classNumber,boardCode,subjectId,extraSubjects,chapterText,topicText,language,providers:providers.filter((provider)=>provider!=='YOUTUBE'),mediaKinds,publisher,candidates,previewCandidateId,resultFilter,runs,staged};
+    const saved:SavedFactorySearch={languageSearchPolicy:LANGUAGE_SEARCH_POLICY,syllabusMode,curriculumTopicId,curriculumMedium,syllabusConcept,syllabusYear,gradeCode,classNumber,boardCode,subjectId,extraSubjects,chapterText,topicText,language,providers:providers.filter((provider)=>provider!=='YOUTUBE'),mediaKinds,publisher,candidates,previewCandidateId,resultFilter,runs,staged};
     window.sessionStorage.setItem(FACTORY_SESSION_KEY,JSON.stringify(saved));
   },[sessionRestored,syllabusMode,curriculumTopicId,curriculumMedium,syllabusConcept,syllabusYear,gradeCode,classNumber,boardCode,subjectId,extraSubjects,chapterText,topicText,language,providers,mediaKinds,publisher,candidates,previewCandidateId,resultFilter,runs,staged]);
   const factoryQuery = useQuery({ queryKey: ['content-factory-options'],queryFn: () => getContentFactoryOptions().then((r) => r.data.data) });

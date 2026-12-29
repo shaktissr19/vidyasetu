@@ -46,6 +46,7 @@ test('pipeline keeps stage, rights, approval and draft handoff API calls', () =>
   assert.match(pipeline, /checked=\{form\.boardCodes\.includes\(board\.code\)\}/);
 });
 test('factory retains multilingual and multi-subject search context', () => {
+  assert.match(factory, /saved\.languageSearchPolicy === LANGUAGE_SEARCH_POLICY/);
   assert.match(factory, /setExtraSubjects\(Array\.isArray\(saved\.extraSubjects\)/);
   assert.match(factory, /subjectId,extraSubjects,chapterText/);
   assert.match(factory, /\[subjectId,\.\.\.extraSubjects\]/);
