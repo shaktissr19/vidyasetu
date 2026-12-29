@@ -35,7 +35,7 @@ const mediaIcon: Record<CreatorDiscoveryMediaKind,string> = {
 };
 
 type StageState = { kind: 'GOVERNED_RESOURCE' | 'OER_INTAKE'; intakeId?: string; resourceId?: string };
-const FACTORY_SESSION_KEY = 'vs_admin_content_factory_search_v1';
+const FACTORY_SESSION_KEY = 'vs_admin_content_factory_search_v2';
 interface SavedFactorySearch {
   syllabusMode: 'SYLLABUS'|'EXPLORE'; curriculumTopicId: string; curriculumMedium: 'en'|'hi'; syllabusConcept: string; syllabusYear: string;
   gradeCode: string; classNumber: number; boardCode: string; subjectId: string; chapterText: string; topicText: string;
@@ -518,7 +518,7 @@ export default function ContentFactoryPage() {
       </section>
 
       <section className="admin-panel" style={{ ...panel,marginBottom: 16 }}>
-        <h2 style={{ marginTop: 0 }}><span className="admin-step">4</span>Review and publish</h2>
+        <h2 style={{ marginTop: 0 }}><span className="admin-step">4</span>Review and publish from Content Library</h2>
         <p className="admin-muted">Open the selected item in Content Library. Confirm playback and rights, choose Public or Private, then publish the reviewed draft.</p>
         <Link href="/admin/learning" style={secondary}>Open Content Library</Link>
       </section>
