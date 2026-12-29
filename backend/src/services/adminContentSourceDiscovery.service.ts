@@ -462,7 +462,7 @@ async function discoverLocal(input: DiscoverSourcesInput): Promise<NormalizedCan
       resourceType: row.resource_type,licenceCandidate: row.licence,licenceRaw: row.licence,attributionText: row.attribution_text,
       authorText: null,publisherText: 'VidyaSetu governed catalogue',
       gradeLevels: row.class_min && row.class_max ? (row.class_min === row.class_max ? [`Class ${row.class_min}`] : [`Class ${row.class_min}-${row.class_max}`]) : [],
-      subjects: row.subject_name ? [row.subject_name] : [],languages: [],canAdapt: rights.canAdapt,canUseCommercially: rights.commercial,
+      subjects: row.subject_name ? [row.subject_name] : [],languages: row.language ? [row.language] : [],canAdapt: rights.canAdapt,canUseCommercially: rights.commercial,
       licenceVerified: true,mediaKind: localMediaKind(row.resource_type),durationSeconds: row.duration_secs,thumbnailUrl: row.thumbnail_url,
       embedUrl: null,referenceOnly: false,metadata: { resourceId: row.id,reviewStatus: 'APPROVED_OR_PUBLISHED' },
     };
