@@ -419,3 +419,39 @@
 @media(max-width: 480px) {
   .admin-shell .admin-website-link { display: none; } /* Website remains in the sidebar. */
 }
+
+/* Admin action hierarchy and state cards, scoped away from public/learner pages. */
+.admin-shell .admin-main .btn-secondary,
+.admin-shell .admin-main .btn-outline { background: #E4EDF8 !important; color: #14213D !important; border-color: #9CAFC9 !important; }
+.admin-shell .admin-main .btn-secondary:hover:not(:disabled),
+.admin-shell .admin-main .btn-outline:hover:not(:disabled) { background: #D5E2F2 !important; }
+.admin-shell .admin-main .btn-secondary:disabled,
+.admin-shell .admin-main .btn-outline:disabled { background: #E0E6EF !important; color: #596579 !important; }
+.admin-shell .admin-content-nav a,
+.admin-shell .admin-section-tabs .admin-chip { background: #E4EDF8; }
+.admin-shell .admin-content-nav a[aria-current="page"],
+.admin-shell .admin-section-tabs .admin-chip[aria-pressed="true"] { background: #FDE4CF; }
+.admin-shell .admin-status-grid { grid-template-columns: repeat(3,minmax(0,1fr)); gap: 12px; }
+.admin-shell .admin-main .admin-status-grid button {
+  --status-fill: #E3EDF9; --status-edge: #A6BCD8; --status-ink: #243B63;
+  background: var(--status-fill) !important; border: 1px solid var(--status-edge) !important;
+  min-height: 100px; padding: 16px !important; color: var(--status-ink) !important;
+  box-shadow: none; transition: border-color .15s, box-shadow .15s;
+}
+.admin-shell .admin-main .admin-status-grid button:nth-child(2) { --status-fill:#E9EDF4; --status-edge:#B3BED0; --status-ink:#35465F; }
+.admin-shell .admin-main .admin-status-grid button:nth-child(3) { --status-fill:#FEEDD8; --status-edge:#D9B27C; --status-ink:#874516; }
+.admin-shell .admin-main .admin-status-grid button:nth-child(4) { --status-fill:#E0F2E8; --status-edge:#9AC6AE; --status-ink:#17643D; }
+.admin-shell .admin-main .admin-status-grid button:nth-child(5) { --status-fill:#E8EAF0; --status-edge:#B5BCC9; --status-ink:#455268; }
+.admin-shell .admin-main .admin-status-grid button:nth-child(6) { --status-fill:#EDE8F8; --status-edge:#BDB0D9; --status-ink:#574483; }
+.admin-shell .admin-main .admin-status-grid button > div { color: var(--status-ink) !important; }
+.admin-shell .admin-main .admin-status-grid button > div:last-child { font-size: 14px !important; }
+.admin-shell .admin-main .admin-status-grid button[aria-pressed="true"],
+.admin-shell .admin-main .admin-status-grid button:hover { background: var(--status-fill) !important; border-color:#B54708 !important; box-shadow: inset 0 0 0 2px #B54708; }
+.admin-shell .admin-main .admin-factory-result { display:flex; flex-direction:column; gap:6px; min-width:0; padding:16px; background:#fff; border:1px solid #CBD5E1; border-radius:12px; overflow-wrap:anywhere; }
+.admin-shell .admin-main .admin-factory-actions { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-top:auto; padding-top:12px; }
+.admin-shell .admin-main .admin-upload-box { padding:16px; border:1px dashed #8198B7; border-radius:12px; background:#EAF1F9; margin:12px 0 16px; }
+.admin-shell .admin-main input[type="file"]::file-selector-button { border:0; border-radius:6px; padding:8px 12px; margin-right:10px; background:#243B63; color:white; font-weight:700; cursor:pointer; }
+.admin-shell .admin-main :where(button,a,input,textarea,select):focus-visible { outline:2px solid #A84509; outline-offset:3px; }
+@media(min-width: 1450px) { .admin-shell .admin-status-grid { grid-template-columns:repeat(6,minmax(0,1fr)); } }
+@media(max-width: 650px) { .admin-shell .admin-status-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@media(max-width: 350px) { .admin-shell .admin-status-grid { grid-template-columns:minmax(0,1fr); } }

@@ -131,10 +131,7 @@ const addDiscoveredContentSchema = z.object({
   title: z.string().trim().min(3).max(300).optional(),
   visibility: z.enum(['PUBLIC','REGISTERED','CLASS_ONLY']),
   accessRequirement: accessRequirementSchema,
-  licenceCandidate: licenceSchema,
-  licenceUrl: z.string().url().max(2000).nullable().optional(),
-  attributionText: z.string().trim().min(2).max(4000),
-  rightsEvidenceUrl: z.string().url().max(2000).nullable().optional(),
+  // Licence, attribution and evidence come from the stored source candidate or verified intake.
   permissionConfirmed: z.boolean(),
 }).superRefine((value, ctx) => {
   if (value.visibility === 'PUBLIC' && value.accessRequirement !== 'PUBLIC') ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['accessRequirement'], message: 'Public learning requires public access' });

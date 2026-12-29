@@ -272,6 +272,10 @@ export async function listLearningResourcesPage(input: AdminListQuery) {
   const board=listText(input,'board',32); if(board) f.add(board,p=>`${p}::varchar=ANY(board_codes)`);
   const grade=listInteger(input,'class',0,1,12);
   if(grade) f.add(grade,p=>`(${p}::int BETWEEN class_min AND class_max OR ('CLASS_'||${p}::text)=ANY(grade_codes))`);
+  const earlyGrade=listEnum(input,'grade',['PRE_NURSERY','NURSERY','LKG','UKG']); if(earlyGrade) f.add(earlyGrade,p=>`${p}::varchar=ANY(grade_codes)`);
+  const format=listText(input,'format',40); if(format) f.add(format,p=>`resource_type::text=${p}`);
+  const language=listText(input,'language',16); if(language) f.add(language,p=>`lower(language)=lower(${p})`);
+  const audience=listEnum(input,'audience',['PUBLIC','REGISTERED','SUBSCRIBER']); if(audience) f.add(audience,p=>`access_requirement::text=${p}`);
   const subject=listText(input,'subject',250);
   if(subject.startsWith('label:')) f.add(subject.slice(6),p=>`subject_id IS NULL AND lower(btrim(subject_label))=${p}`);
   else if(subject) { listUuid(input,'subject'); f.add(subject,p=>`subject_id=${p}::uuid`); }

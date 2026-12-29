@@ -25,8 +25,8 @@ import {
 import { apiErrorText } from '@/utils/errors';
 
 const panel = { padding: 20,borderRadius: 16 } as const;
-const button = { padding: '10px 16px',borderRadius: 10,border: 0,background: '#FF8A3D',color: '#14213D',fontWeight: 900,cursor: 'pointer' } as const;
-const secondary = { padding: '9px 14px',borderRadius: 10,border: '1px solid #CBD5E1',background: '#fff',color: '#14213D',fontWeight: 800,textDecoration: 'none',display: 'inline-flex',alignItems: 'center',gap: 6 } as const;
+const button = { padding: '10px 16px',borderRadius: 10,border: 0,background: '#FF8A3D',color: '#14213D',fontWeight: 900,cursor: 'pointer',minHeight:42,display:'inline-flex',alignItems:'center',justifyContent:'center',textDecoration:'none' } as const;
+const secondary = { padding: '9px 14px',borderRadius: 10,border: '1px solid #CBD5E1',background: '#E4EDF8',color: '#14213D',fontWeight: 800,textDecoration: 'none',display: 'inline-flex',alignItems: 'center',gap: 6,minHeight:42,justifyContent:'center' } as const;
 const providerIcon: Partial<Record<CreatorDiscoveryProvider,string>> = {
   LOCAL: '📚',DIKSHA: '🇮🇳',NROER: '🏛️',CBSE: '🎓',NCERT_EPATHSHALA: '📖',NIOS: '🏫',SWAYAM: '🎬',PHET: '🔬',OER_COMMONS: '🌍',
 };
@@ -341,7 +341,7 @@ export default function ContentFactoryPage() {
           <p className="admin-muted" style={{ maxWidth: 940,lineHeight: 1.65 }}>Search learning material by class, subject, topic, language and format.</p>
         </div>
         <div style={{ display: 'flex',gap: 8,flexWrap: 'wrap' }}>
-          <Link href="/admin/learning" style={secondary}>Content Library {queueQuery.data?.contentLibraryPending ? `(${queueQuery.data.contentLibraryPending})` : ''}</Link>
+          <Link href="/admin/learning/pipeline?mode=upload" className="btn-primary">Upload content</Link><Link href="/admin/learning/pipeline?mode=write" style={secondary}>Write content</Link><Link href="/admin/learning" style={secondary}>Content Library {queueQuery.data?.contentLibraryPending ? `(${queueQuery.data.contentLibraryPending})` : ''}</Link>
         </div>
       </div>
 
@@ -475,7 +475,7 @@ export default function ContentFactoryPage() {
             const canDeliverInVidyaSetu = ['LIBRARY','EMBED','IMPORT'].includes(candidate.delivery_capability?.code || '');
             const deliveryLabel = candidate.delivery_capability?.code === 'IMPORT' ? 'IMPORT TO VIDYASETU' : candidate.delivery_capability?.code === 'EMBED' ? 'IN-PLATFORM PLAYER' : candidate.delivery_capability?.code === 'LIBRARY' ? 'ALREADY IN LIBRARY' : 'SOURCE ONLY';
             const previewOpen = previewCandidateId === candidate.id;
-            return <article key={candidate.id} style={{ border: '1px solid #DCE3EE',borderRadius: 14,padding: 14,background: '#fff' }}>
+            return <article key={candidate.id} className="admin-factory-result">
               <div style={{ display: 'flex',justifyContent: 'space-between',gap: 8 }}>
                 <strong>{mediaIcon[candidate.media_kind || 'LINK']} {candidate.title}</strong>
                 <span style={{ color: canDeliverInVidyaSetu ? '#15803D' : '#B45309',fontWeight: 800,fontSize: 11 }}>{deliveryLabel}</span>
@@ -498,11 +498,12 @@ export default function ContentFactoryPage() {
                 Type: {candidate.media_kind || 'LINK'} · Class: {candidate.grade_levels?.join(', ') || classNumber}<br />
                 Licence metadata: {candidate.licence_candidate || 'review required'} · Adaptation: {candidate.can_adapt ? 'possible after verification' : 'not assumed'}
               </div>
-              <div style={{ display: 'flex',gap: 8,flexWrap: 'wrap',marginTop: 12 }}>
+              <div className="admin-factory-actions">
                 {candidate.source_url && <a href={candidate.source_url} target="_blank" rel="noreferrer" style={secondary}>Open original source / rights ↗</a>}
-                {canDeliverInVidyaSetu && !stage && <button type="button" style={button} disabled={stageCandidateMutation.isPending} onClick={() => stageCandidateMutation.mutate(candidate)}>{candidate.resource_id ? 'Select governed source' : 'Select for review'}</button>}
+                {candidate.resource_id && <Link href={`/admin/learning?resource=${candidate.resource_id}`} style={button}>Open in Content Library</Link>}
+                {canDeliverInVidyaSetu && !stage && <button type="button" style={button} disabled={stageCandidateMutation.isPending} onClick={() => stageCandidateMutation.mutate(candidate)}>{candidate.resource_id ? 'Use as AI source' : 'Select for review'}</button>}
                 {stage?.kind === 'OER_INTAKE' && stage.intakeId && <Link href={`/admin/learning?intake=${stage.intakeId}`} style={button}>Review in Content Library</Link>}
-                {stage?.kind === 'GOVERNED_RESOURCE' && <Link href={`/admin/learning?resource=${candidate.resource_id}`} style={secondary}>Open in Content Library</Link>}
+                
                 {stage?.kind === 'GOVERNED_RESOURCE' && <span className="admin-success-note" style={{ padding: '9px 12px',borderRadius: 9 }}>✓ Already in Library</span>}
                 {!canDeliverInVidyaSetu && <span className="admin-note" style={{ padding: '9px 12px',borderRadius: 9,fontSize: 12 }}>This result only points to a source page. VidyaSetu cannot play it yet, so it cannot be selected for the Learning Library.</span>}
               </div>

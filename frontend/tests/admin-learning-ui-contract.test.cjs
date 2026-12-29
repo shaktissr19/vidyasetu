@@ -96,3 +96,14 @@ test('primary text, muted text and orange action meet 4.5:1 contrast on their ch
     assert.ok((a+.05)/(b+.05)>=4.5, fg + '/' + bg);
   }
 });
+
+test('upload entry points and Library status colors are explicit', () => {
+  assert.match(pipeline, /Upload content<\/button>/);
+  assert.match(pipeline, /className="admin-upload-box"/);
+  assert.ok(pipeline.indexOf('className="admin-upload-box"') < pipeline.indexOf('English title *'));
+  assert.match(library, /mode=upload/);
+  assert.match(factory, /mode=upload/);
+  assert.match(theme, /--status-fill:#E0F2E8/);
+  assert.match(library, /Library list: \{apiErrorText/);
+  assert.match(library, /Pending source review/);
+});

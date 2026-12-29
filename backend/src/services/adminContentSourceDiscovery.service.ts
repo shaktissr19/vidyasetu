@@ -769,6 +769,19 @@ export async function addDiscoveredContentToLibrary(candidateId: UUID, input: Ad
     await query(`UPDATE learning_source_discovery_candidates SET embed_url=NULL WHERE id=$1::uuid`,[candidateId]);
     candidate.embed_url=null;
   }
+  // A timed-out client can retry after the intake was already materialised.
+  // Only return the resource linked to this exact governed intake.
+  if (candidate.intake_id) {
+    const {rows:[existing]} = await query<{resource_id:UUID;delivery_mode:string;review_status:string}>(
+      `SELECT lr.id AS resource_id,lsi.delivery_mode,lr.review_status
+       FROM learning_source_intake lsi JOIN learning_resources lr ON lr.id=lsi.imported_resource_id
+       WHERE lsi.id=$1::uuid AND lsi.rights_status='VERIFIED' AND lsi.status='IMPORTED'`,[candidate.intake_id],
+    );
+    if (existing) {
+      await query('UPDATE learning_source_discovery_candidates SET resource_id=$2::uuid WHERE id=$1::uuid',[candidateId,existing.resource_id]);
+      return {resourceId:existing.resource_id,intakeId:candidate.intake_id,reviewStatus:existing.review_status,deliveryMode:existing.delivery_mode,alreadyImported:true};
+    }
+  }
   const capability = deliveryCapability(candidate);
   if (!['EMBED','IMPORT'].includes(capability.code)) throw appError('This result has no supported in-platform player or importable media file');
   if (!candidate.source_url) throw appError('The selected item has no original source record');
