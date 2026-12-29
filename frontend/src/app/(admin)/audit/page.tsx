@@ -38,7 +38,7 @@ export default function AdminAuditPage() {
 
   return (
     <div className="animate-fade-up">
-      <SectionHeader title="Audit trail" sub={`${meta?.total || 0} matching immutable governance events`} />
+      <SectionHeader title="Audit Trail" sub={`${meta?.total || 0} matching immutable governance events`} />
 
       <div className="card-navy mb-5" style={{ borderLeft: '4px solid #FF8A3D' }}>
         <div className="font-bold text-white">Platform accountability</div>
