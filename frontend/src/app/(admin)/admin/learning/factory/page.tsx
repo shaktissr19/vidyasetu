@@ -25,7 +25,7 @@ import {
 import { apiErrorText } from '@/utils/errors';
 
 const panel = { padding: 20,borderRadius: 16 } as const;
-const button = { padding: '10px 16px',borderRadius: 10,border: 0,background: '#B54708',color: '#fff',fontWeight: 900,cursor: 'pointer' } as const;
+const button = { padding: '10px 16px',borderRadius: 10,border: 0,background: '#FF8A3D',color: '#14213D',fontWeight: 900,cursor: 'pointer' } as const;
 const secondary = { padding: '9px 14px',borderRadius: 10,border: '1px solid #CBD5E1',background: '#fff',color: '#14213D',fontWeight: 800,textDecoration: 'none',display: 'inline-flex',alignItems: 'center',gap: 6 } as const;
 const providerIcon: Partial<Record<CreatorDiscoveryProvider,string>> = {
   LOCAL: '📚',DIKSHA: '🇮🇳',NROER: '🏛️',CBSE: '🎓',NCERT_EPATHSHALA: '📖',NIOS: '🏫',SWAYAM: '🎬',PHET: '🔬',OER_COMMONS: '🌍',
@@ -36,9 +36,12 @@ const mediaIcon: Record<CreatorDiscoveryMediaKind,string> = {
 
 type StageState = { kind: 'GOVERNED_RESOURCE' | 'OER_INTAKE'; intakeId?: string; resourceId?: string };
 const FACTORY_SESSION_KEY = 'vs_admin_content_factory_search_v2';
+// Retain filter selections, but never restore results collected before strict language matching.
+const LANGUAGE_SEARCH_POLICY = 1;
 interface SavedFactorySearch {
+  languageSearchPolicy?: number;
   syllabusMode: 'SYLLABUS'|'EXPLORE'; curriculumTopicId: string; curriculumMedium: 'en'|'hi'; syllabusConcept: string; syllabusYear: string;
-  gradeCode: string; classNumber: number; boardCode: string; subjectId: string; chapterText: string; topicText: string;
+  gradeCode: string; classNumber: number; boardCode: string; subjectId: string; extraSubjects?: string[]; chapterText: string; topicText: string;
   language: 'English'|'Hindi'|'Bilingual'; providers: CreatorDiscoveryProvider[]; mediaKinds: CreatorDiscoveryMediaKind[]; publisher: string;
   candidates: CreatorDiscoveryCandidate[]; previewCandidateId: string; resultFilter: 'ALL'|'PLAYABLE'|'UNPLAYABLE';
   runs: Array<{ provider: CreatorDiscoveryProvider; count: number; status: 'COMPLETED'|'FAILED'; error?: string }>;
@@ -59,7 +62,7 @@ function normalizedText(value?: string | null) {
 export default function ContentFactoryPage() {
   const router=useRouter();
   const queryClient = useQueryClient();
-  const [syllabusMode,setSyllabusMode] = useState<'SYLLABUS'|'EXPLORE'>('SYLLABUS');
+  const [syllabusMode,setSyllabusMode] = useState<'SYLLABUS'|'EXPLORE'>('EXPLORE');
   const [curriculumTopicId,setCurriculumTopicId] = useState('');
   const [curriculumMedium,setCurriculumMedium] = useState<'en'|'hi'>('en');
   const [syllabusConcept,setSyllabusConcept] = useState('');
@@ -111,12 +114,17 @@ export default function ContentFactoryPage() {
         if(Array.isArray(saved.candidates)){
           setSyllabusMode(saved.syllabusMode||'SYLLABUS');setCurriculumTopicId(saved.curriculumTopicId||'');setCurriculumMedium(saved.curriculumMedium||'en');
           setSyllabusConcept(saved.syllabusConcept||'');setSyllabusYear(saved.syllabusYear||'');setGradeCode(saved.gradeCode||'CLASS_5');
-          setClassNumber(Number(saved.classNumber)||5);setBoardCode(saved.boardCode||'COMMON');setSubjectId(saved.subjectId||'');
+          setClassNumber(Number(saved.classNumber)||5);setBoardCode(saved.boardCode||'COMMON');setSubjectId(saved.subjectId||'');setExtraSubjects(Array.isArray(saved.extraSubjects)?saved.extraSubjects:[]);
           setChapterText(saved.chapterText||'');setTopicText(saved.topicText||'');setLanguage(saved.language||'English');
           setProviders((saved.providers||['LOCAL','DIKSHA']).filter((provider)=>provider!=='YOUTUBE'));
           setMediaKinds(saved.mediaKinds?.length?saved.mediaKinds:['ARTICLE','VIDEO']);setPublisher(saved.publisher||'');
-          setCandidates(saved.candidates);setPreviewCandidateId(saved.previewCandidateId||'');setResultFilter(saved.resultFilter||'ALL');
-          setRuns(saved.runs||[]);setStaged(saved.staged||{});
+          if (saved.languageSearchPolicy === LANGUAGE_SEARCH_POLICY) {
+            setCandidates(saved.candidates);setPreviewCandidateId(saved.previewCandidateId||'');setResultFilter(saved.resultFilter||'ALL');
+            setRuns(saved.runs||[]);
+          } else if (saved.candidates.length) {
+            toast('Search filters restored. Search again to refresh results using strict language matching.');
+          }
+          setStaged(saved.staged||{});
         }
       }
     } catch { window.sessionStorage.removeItem(FACTORY_SESSION_KEY); }
@@ -124,9 +132,9 @@ export default function ContentFactoryPage() {
   },[]);
   useEffect(()=>{
     if(!sessionRestored)return;
-    const saved:SavedFactorySearch={syllabusMode,curriculumTopicId,curriculumMedium,syllabusConcept,syllabusYear,gradeCode,classNumber,boardCode,subjectId,chapterText,topicText,language,providers:providers.filter((provider)=>provider!=='YOUTUBE'),mediaKinds,publisher,candidates,previewCandidateId,resultFilter,runs,staged};
+    const saved:SavedFactorySearch={languageSearchPolicy:LANGUAGE_SEARCH_POLICY,syllabusMode,curriculumTopicId,curriculumMedium,syllabusConcept,syllabusYear,gradeCode,classNumber,boardCode,subjectId,extraSubjects,chapterText,topicText,language,providers:providers.filter((provider)=>provider!=='YOUTUBE'),mediaKinds,publisher,candidates,previewCandidateId,resultFilter,runs,staged};
     window.sessionStorage.setItem(FACTORY_SESSION_KEY,JSON.stringify(saved));
-  },[sessionRestored,syllabusMode,curriculumTopicId,curriculumMedium,syllabusConcept,syllabusYear,gradeCode,classNumber,boardCode,subjectId,chapterText,topicText,language,providers,mediaKinds,publisher,candidates,previewCandidateId,resultFilter,runs,staged]);
+  },[sessionRestored,syllabusMode,curriculumTopicId,curriculumMedium,syllabusConcept,syllabusYear,gradeCode,classNumber,boardCode,subjectId,extraSubjects,chapterText,topicText,language,providers,mediaKinds,publisher,candidates,previewCandidateId,resultFilter,runs,staged]);
   const factoryQuery = useQuery({ queryKey: ['content-factory-options'],queryFn: () => getContentFactoryOptions().then((r) => r.data.data) });
   const creatorOptionsQuery = useQuery({ queryKey: ['content-creator-options'],queryFn: () => getContentCreatorOptions().then((r) => r.data.data) });
   const queueQuery = useQuery({ queryKey: ['content-factory-queue-counts'],queryFn: () => getContentFactoryQueueCounts().then((r) => r.data.data),refetchInterval: 30000 });
@@ -302,7 +310,7 @@ export default function ContentFactoryPage() {
   }
   function clearSearch() {
     setCandidates([]);setRuns([]);setStaged({});setPreviewCandidateId('');setResultFilter('ALL');setPublisher('');
-    setChapterText('');setTopicText('');setSyllabusConcept('');
+    setChapterText('');setTopicText('');setSyllabusConcept('');setExtraSubjects([]);
     if(syllabusMode==='SYLLABUS')setCurriculumTopicId('');
   }
   function toggleMedia(code: CreatorDiscoveryMediaKind) {
@@ -329,35 +337,31 @@ export default function ContentFactoryPage() {
     <div className="admin-page" style={{ padding: 8 }}>
       <div style={{ display: 'flex',justifyContent: 'space-between',gap: 16,flexWrap: 'wrap',alignItems: 'flex-start',marginBottom: 18 }}>
         <div>
-          <div style={{ color: '#9A3B00',fontSize: 12,fontWeight: 900,letterSpacing: '.12em' }}>CONTENT MANAGER</div>
-          <h1 style={{ margin: '5px 0',fontSize: 34 }}>Build or add learning content</h1>
-          <p className="admin-muted" style={{ maxWidth: 940,lineHeight: 1.65 }}>Choose the learner context, search trusted sources, select an item, verify its rights, then add it to Content Library. You can also create an AI-assisted text/question draft from governed sources. Nothing is published automatically.</p>
+          <h1 style={{ margin: '5px 0',fontSize: 34 }}>Find learning content</h1>
+          <p className="admin-muted" style={{ maxWidth: 940,lineHeight: 1.65 }}>Search learning material by class, subject, topic, language and format.</p>
         </div>
         <div style={{ display: 'flex',gap: 8,flexWrap: 'wrap' }}>
           <Link href="/admin/learning" style={secondary}>Content Library {queueQuery.data?.contentLibraryPending ? `(${queueQuery.data.contentLibraryPending})` : ''}</Link>
         </div>
       </div>
 
-      <div className="admin-success-note" style={{ padding: 13,marginBottom: 16 }}>
-        <strong>1. Find → 2. Review → 3. Publish</strong><br />Choose the class, subject, topic and language. Select a playable result to review its rights and audience in the Library. Public items appear under Learn. Private items follow learner access rules.
-      </div>
-
+      {factoryQuery.isError && <p className="admin-error-note" role="alert">Could not load curriculum search filters. <button className="btn-secondary" onClick={() => factoryQuery.refetch()}>Retry</button></p>}
       <section className="admin-panel" style={{ ...panel,marginBottom: 16 }}>
-        <h2 style={{ marginTop: 0 }}><span className="admin-step">1</span>What do you want to teach?</h2>
+        <h2 style={{ marginTop: 0 }}>Search filters</h2>
         <div style={{ display: 'flex',gap: 8,flexWrap: 'wrap',marginBottom: 14 }}>
-          <button type="button" style={{ ...secondary,borderColor:syllabusMode==='SYLLABUS'?'#B54708':'#CBD5E1',background:syllabusMode==='SYLLABUS'?'#FFF4EC':'#fff' }} onClick={()=>{setSyllabusMode('SYLLABUS');setExtraSubjects([]);setChapterText('');setTopicText('');setCurriculumTopicId('');setSyllabusConcept('');}}>Use a published syllabus</button>
-          <button type="button" style={{ ...secondary,borderColor:syllabusMode==='EXPLORE'?'#B54708':'#CBD5E1',background:syllabusMode==='EXPLORE'?'#FFF4EC':'#fff' }} onClick={()=>{setSyllabusMode('EXPLORE');setCurriculumTopicId('');setSyllabusConcept('');}}>Explore another topic</button>
+          <button type="button" aria-pressed={syllabusMode==='SYLLABUS'} style={{ ...secondary,borderColor:syllabusMode==='SYLLABUS'?'#B54708':'#CBD5E1',background:syllabusMode==='SYLLABUS'?'#FFF4EC':'#fff' }} onClick={()=>{setSyllabusMode('SYLLABUS');setExtraSubjects([]);setChapterText('');setTopicText('');setCurriculumTopicId('');setSyllabusConcept('');}}>Use a published syllabus</button>
+          <button type="button" aria-pressed={syllabusMode==='EXPLORE'} style={{ ...secondary,borderColor:syllabusMode==='EXPLORE'?'#B54708':'#CBD5E1',background:syllabusMode==='EXPLORE'?'#FFF4EC':'#fff' }} onClick={()=>{setSyllabusMode('EXPLORE');setCurriculumTopicId('');setSyllabusConcept('');}}>Explore another topic</button>
           {useSyllabusTopics&&<span className="admin-chip">Content found here will be linked to the selected syllabus topic.</span>}
           {syllabusMode==='EXPLORE'&&<span className="admin-note" style={{ padding: '7px 10px' }}>Off-syllabus search · mapping can be added later by an academic reviewer.</span>}
         </div>
-        <div style={{ display: 'grid',gridTemplateColumns: 'repeat(auto-fit,minmax(160px,1fr))',gap: 12 }}>
+        <div style={{ display: 'grid',gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,160px),1fr))',gap: 12 }}>
           <label className="admin-label">Class
-            <select className="admin-select" value={gradeCode} onChange={(e) => { setGradeCode(e.target.value); const grade = factoryQuery.data?.grades.find((item) => item.code === e.target.value); setClassNumber(grade?.class_number || 1);setSubjectId(''); setSyllabusYear('');setChapterText(''); setTopicText('');setCurriculumTopicId('');setSyllabusConcept(''); }}>
+            <select className="admin-select" value={gradeCode} onChange={(e) => { setGradeCode(e.target.value); const grade = factoryQuery.data?.grades.find((item) => item.code === e.target.value); setClassNumber(grade?.class_number || 1);setSubjectId('');setExtraSubjects([]); setSyllabusYear('');setChapterText(''); setTopicText('');setCurriculumTopicId('');setSyllabusConcept(''); }}>
               {(factoryQuery.data?.grades || []).map((item) => <option key={item.code} value={item.code}>{item.name}</option>)}
             </select>
           </label>
           <label className="admin-label">Board
-            <select className="admin-select" value={boardCode} onChange={(e) => { setBoardCode(e.target.value);setSubjectId('');setSyllabusYear(''); setChapterText(''); setTopicText('');setCurriculumTopicId('');setSyllabusConcept(''); }}>
+            <select className="admin-select" value={boardCode} onChange={(e) => { setBoardCode(e.target.value);setSubjectId('');setExtraSubjects([]);setSyllabusYear(''); setChapterText(''); setTopicText('');setCurriculumTopicId('');setSyllabusConcept(''); }}>
               {(factoryQuery.data?.boards || []).map((item) => <option key={item.code} value={item.code}>{item.short_name || item.name}</option>)}
             </select>
           </label>
@@ -393,20 +397,20 @@ export default function ContentFactoryPage() {
         </div>}
 
         {syllabusMode==='EXPLORE' && <details style={{marginTop:12}}>
-          <summary style={{cursor:'pointer',fontWeight:800}}>Search additional subjects</summary>
+          <summary style={{cursor:'pointer',fontWeight:800}}>Search additional subjects{extraSubjects.length ? ` (${extraSubjects.length} selected)` : ''}</summary>
           <p className="admin-muted">Select other subjects to search the same topic across subjects.</p>
           <div style={{display:'flex',flexWrap:'wrap',gap:10}}>{subjects.filter(item=>item.id!==subjectId).map(item=>
             <label key={item.id} style={secondary}><input type="checkbox" checked={extraSubjects.includes(item.id)} onChange={e=>setExtraSubjects(old=>e.target.checked?[...old,item.id]:old.filter(id=>id!==item.id))}/>{item.name}</label>
           )}</div>
         </details>}
-        {!availableCurriculumSubjects.length&&syllabusMode==='SYLLABUS'&&<div className="admin-note" style={{ marginTop: 12,padding: 12 }}>No published syllabus is available for this board and class yet. Choose a subject and search normally; a syllabus year is only needed when selecting a published syllabus topic. <Link className="underline font-semibold" href="/admin/learning/framework">Open Framework Manager</Link> to import and review a syllabus.</div>}
+        {factoryQuery.isSuccess&&!availableCurriculumSubjects.length&&syllabusMode==='SYLLABUS'&&<div className="admin-note" style={{ marginTop: 12,padding: 12 }}>No published syllabus for this selection. You can still search by subject or topic. <Link className="underline font-semibold" href="/admin/learning/framework">Open Framework Manager</Link> to import and review a syllabus.</div>}
         {availableCurriculumSubjects.length>0&&subjectId&&!curriculumSubject&&syllabusMode==='SYLLABUS'&&<div className="admin-note" style={{ marginTop: 12,padding: 12 }}>This subject has no published syllabus for the selected year and medium. Search it as an off-syllabus topic; an academic reviewer can map it later.</div>}
         {useSyllabusTopics&&selectedCurriculumTopic&&<div className="admin-success-note" style={{ marginTop: 14,padding: 12 }}><strong>Syllabus link selected:</strong> {selectedBoard?.short_name||boardCode} · {gradeCode} · {subject} · {syllabusYear} · {selectedCurriculumTopic.chapter_title||'Chapter'} → {selectedCurriculumTopic.title}. This stable topic ID will be retained through source review and Library draft creation.</div>}
         {syllabusMode==='EXPLORE'&&<div className={readiness?.curriculumReady ? 'admin-success-note' : 'admin-note'} style={{ marginTop: 14,padding: 12 }}><strong>Off-syllabus search:</strong> Class {classNumber} currently has {readiness?.conceptCount || 0} canonical concept(s). Search is allowed; an academic reviewer can map the draft to a published syllabus topic later.</div>}
       </section>
 
       <section className="admin-panel" style={{ ...panel,marginBottom: 16 }}>
-        <h2 style={{ marginTop: 0 }}><span className="admin-step">2</span>Find learning material</h2>
+        <h2 style={{ marginTop: 0 }}>Content types & sources</h2>
         <p className="admin-muted">Select sources and content types. Results that VidyaSetu can play or preview appear here; source-only references are clearly marked and cannot be added as playable Learning items.</p>
 
         <details style={{marginBottom:14}}><summary style={{cursor:'pointer',fontWeight:800}}>Source settings</summary>
@@ -444,13 +448,13 @@ export default function ContentFactoryPage() {
           {!mediaKinds.length && <span style={{ color: '#B54708',fontSize: 12 }}>Choose at least one content type.</span>}
         </div>
 
-        {runs.length > 0 && <div style={{ display: 'grid',gridTemplateColumns: 'repeat(auto-fit,minmax(160px,1fr))',gap: 8,marginTop: 14 }}>
+        {runs.length > 0 && <details style={{marginTop:14}}><summary>Source search details ({runs.length})</summary><div style={{ display: 'grid',gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,160px),1fr))',gap: 8,marginTop: 14 }}>
           {runs.filter((run)=>run.provider!=='YOUTUBE').map((run) => <div key={`${run.provider}-${run.status}`} className={run.status === 'FAILED' ? 'admin-note' : 'admin-success-note'} style={{ padding: 10 }}><strong>{providerIcon[run.provider]||'🌐'} {run.provider}</strong><div>{run.status === 'FAILED' ? 'Connector failed' : `${run.count} result(s)`}</div>{run.error && <small>{run.error}</small>}</div>)}
-        </div>}
+        </div></details>}
       </section>
 
       <section className="admin-panel" style={{ ...panel,marginBottom: 16 }}>
-        <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:10,flexWrap:'wrap'}}><h2 style={{ marginTop: 0 }}><span className="admin-step">3</span>Choose content to review</h2>{(candidates.length>0||runs.length>0)&&<button type="button" style={secondary} onClick={clearSearch}>Clear search</button>}</div>
+        <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:10,flexWrap:'wrap'}}><h2 style={{ marginTop: 0 }}>Search results</h2>{(candidates.length>0||runs.length>0)&&<button type="button" style={secondary} onClick={clearSearch}>Clear search</button>}</div>
         {!candidates.length && <div className="admin-panel-muted" style={{ padding: 16 }}>No results loaded yet. Search above. Select a playable result to open its review card in Content Library.</div>}
         {candidates.length > 0 && <div className={playableCandidates.length ? 'admin-success-note' : 'admin-note'} style={{ padding: 12, marginBottom: 12 }}>
           <strong>{playableCandidates.length} ready for VidyaSetu review</strong> · {sourceOnlyCandidates.length} source reference{sourceOnlyCandidates.length === 1 ? '' : 's'} do not currently have a supported in-platform player or importable file. Only ready items can enter the Library queue.
@@ -462,7 +466,7 @@ export default function ContentFactoryPage() {
             ['UNPLAYABLE',`Not playable (${sourceOnlyCandidates.length})`],
           ] as const).map(([value,label]) => <button key={value} type="button" aria-pressed={resultFilter===value} onClick={()=>setResultFilter(value)} style={{ ...secondary,cursor:'pointer',borderColor:resultFilter===value?'#FF6B00':'#CBD5E1',background:resultFilter===value?'#FFF4EC':'#fff' }}>{label}</button>)}
         </div>}
-        <div style={{ display: 'grid',gridTemplateColumns: 'repeat(auto-fit,minmax(300px,1fr))',gap: 12 }}>
+        <div style={{ display: 'grid',gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,300px),1fr))',gap: 12 }}>
           {visiblePlayableCandidates.map((candidate) => {
             const stage = staged[candidate.id] || (candidate.intake_id ? { kind: 'OER_INTAKE' as const,intakeId: candidate.intake_id } : undefined);
             const artifactUrl = typeof candidate.metadata?.artifactUrl === 'string' ? candidate.metadata.artifactUrl : null;
@@ -508,19 +512,13 @@ export default function ContentFactoryPage() {
         {showUnplayableCandidates && <details open={resultFilter==='UNPLAYABLE'} style={{ marginTop: 14 }}>
           <summary style={{ cursor: 'pointer', fontWeight: 800, color: '#475467' }}>{resultFilter==='UNPLAYABLE'?'Not playable in VidyaSetu':'Show not-playable source references'} ({sourceOnlyCandidates.length})</summary>
           <p className="admin-muted" style={{ fontSize: 12 }}>These are search references only. They cannot be published until VidyaSetu has a supported player or an approved media file for them.</p>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(260px,1fr))', gap: 8 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,260px),1fr))', gap: 8 }}>
             {sourceOnlyCandidates.map((candidate) => <article key={candidate.id} className="admin-panel-muted" style={{ padding: 12 }}>
               <strong>{candidate.title}</strong><div className="admin-muted" style={{ fontSize: 12, marginTop: 4 }}>{candidate.provider} · {candidate.media_kind || 'Unknown format'} · {candidate.delivery_capability?.label || 'Source only'}</div>
               {candidate.source_url && <a href={candidate.source_url} target="_blank" rel="noreferrer" style={{ display: 'inline-block', marginTop: 6, color: '#9A3B00', fontWeight: 800 }}>Inspect source ↗</a>}
             </article>)}
           </div>
         </details>}
-      </section>
-
-      <section className="admin-panel" style={{ ...panel,marginBottom: 16 }}>
-        <h2 style={{ marginTop: 0 }}><span className="admin-step">4</span>Review and publish from Content Library</h2>
-        <p className="admin-muted">Open the selected item in Content Library. Confirm playback and rights, choose Public or Private, then publish the reviewed draft.</p>
-        <Link href="/admin/learning" style={secondary}>Open Content Library</Link>
       </section>
 
       <details className="admin-panel" style={{ ...panel,marginBottom: 16 }}>
@@ -565,4 +563,5 @@ export default function ContentFactoryPage() {
     </div>
   );
 }
+
 

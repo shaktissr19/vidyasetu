@@ -76,9 +76,9 @@ export default function AdminSchoolsPage() {
         <div className="flex flex-wrap gap-3">
           <input value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }}
             placeholder="🔍 Search by name / UDISE..." className="input flex-1 min-w-[200px]"
-            style={{ background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.1)', color: 'white' }} />
+            style={{ background: '#F8FAFD', border: '1px solid #C9D6E7', color: '#14213D' }} />
           <select value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }} className="input select"
-            style={{ background: '#111a32', border: '1px solid rgba(255,255,255,0.1)', color: 'white', width: 'auto' }}>
+            style={{ background: '#FFFFFF', border: '1px solid #C9D6E7', color: '#14213D', width: 'auto' }}>
             <option value="">All Status</option><option value="ACTIVE">Active</option><option value="PENDING">Pending</option><option value="SUSPENDED">Suspended</option>
           </select>
         </div>
@@ -90,8 +90,8 @@ export default function AdminSchoolsPage() {
         ) : (
           <>
             <div className="overflow-x-auto">
-              <table className="tbl" style={{ color: 'rgba(255,255,255,0.7)' }}>
-                <thead><tr>{['School','State','Students','Since','Plan','Status','Actions'].map((header) => <th key={header} style={{ color: 'rgba(255,255,255,0.4)', background: 'rgba(255,255,255,0.05)' }}>{header}</th>)}</tr></thead>
+              <table className="tbl" style={{ color: '#53627B' }}>
+                <thead><tr>{['School','State','Students','Since','Plan','Status','Actions'].map((header) => <th key={header} style={{ color: '#53627B', background: '#F8FAFD' }}>{header}</th>)}</tr></thead>
                 <tbody>
                   {schools.map((school) => (
                     <tr key={school.id} style={{ borderBottom: '1px solid rgba(255,255,255,0.06)' }}>
@@ -101,7 +101,7 @@ export default function AdminSchoolsPage() {
                       <td><StatusBadge status={school.status} /></td>
                       <td><div className="flex gap-2">
                         <button className="admin-action-view text-xs" onClick={(event) => { detailTriggerRef.current = event.currentTarget; setSelectedSchoolId(school.id); }}>View</button>
-                        {school.status === 'PENDING' && <button className="text-xs font-bold px-2 py-1 rounded-lg" style={{ background: 'rgba(19,136,8,0.2)', color: '#A5D6A7' }} onClick={() => statusMut.mutate({ id: school.id, status: 'ACTIVE' })}>Approve</button>}
+                        {school.status === 'PENDING' && <button className="text-xs font-bold px-2 py-1 rounded-lg" style={{ background: 'rgba(19,136,8,0.2)', color: '#166534' }} onClick={() => statusMut.mutate({ id: school.id, status: 'ACTIVE' })}>Approve</button>}
                         {school.status === 'ACTIVE' && <button className="admin-action-suspend text-xs" onClick={() => statusMut.mutate({ id: school.id, status: 'SUSPENDED' })}>Suspend</button>}
                         {school.status === 'SUSPENDED' && <button className="admin-action-activate text-xs" onClick={() => statusMut.mutate({ id: school.id, status: 'ACTIVE' })}>Reactivate</button>}
                       </div></td>
@@ -111,8 +111,8 @@ export default function AdminSchoolsPage() {
               </table>
             </div>
             {(meta?.totalPages || 0) > 1 && <div className="flex items-center justify-between mt-4 pt-4" style={{ borderTop: '1px solid rgba(255,255,255,0.08)' }}>
-              <p className="text-xs" style={{ color: 'rgba(255,255,255,0.4)' }}>Page {meta?.page} of {meta?.totalPages}</p>
-              <div className="flex gap-2"><button className="text-xs px-3 py-1 rounded-lg" style={{ background: 'rgba(255,255,255,0.08)', color: 'white' }} disabled={!meta?.hasPrev} onClick={() => setPage((p) => p - 1)}>‹ Prev</button><button className="text-xs px-3 py-1 rounded-lg" style={{ background: 'rgba(255,255,255,0.08)', color: 'white' }} disabled={!meta?.hasNext} onClick={() => setPage((p) => p + 1)}>Next ›</button></div>
+              <p className="text-xs" style={{ color: '#53627B' }}>Page {meta?.page} of {meta?.totalPages}</p>
+              <div className="flex gap-2"><button className="text-xs px-3 py-1 rounded-lg" style={{ background: '#F8FAFD', color: '#14213D' }} disabled={!meta?.hasPrev} onClick={() => setPage((p) => p - 1)}>‹ Prev</button><button className="text-xs px-3 py-1 rounded-lg" style={{ background: '#F8FAFD', color: '#14213D' }} disabled={!meta?.hasNext} onClick={() => setPage((p) => p + 1)}>Next ›</button></div>
             </div>}
           </>
         )}
@@ -152,3 +152,4 @@ export default function AdminSchoolsPage() {
     </div>
   );
 }
+

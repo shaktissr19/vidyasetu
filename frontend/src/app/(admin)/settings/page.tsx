@@ -64,20 +64,20 @@ export default function AdminSettingsPage() {
 
   if (isLoading) return (
     <div className="animate-fade-up">
-      <div className="skeleton h-8 w-64 mb-6 rounded" style={{ background: 'rgba(255,255,255,0.08)' }} />
-      {[...Array(3)].map((_, i) => <div key={i} className="skeleton h-40 rounded-xl mb-4" style={{ background: 'rgba(255,255,255,0.05)' }} />)}
+      <div className="skeleton h-8 w-64 mb-6 rounded" style={{ background: '#F8FAFD' }} />
+      {[...Array(3)].map((_, i) => <div key={i} className="skeleton h-40 rounded-xl mb-4" style={{ background: '#F8FAFD' }} />)}
     </div>
   );
 
-  if (isError) return <div className="card-navy" style={{ color: '#EF9A9A' }}>{apiErrorText(error, 'Could not load platform configuration')}</div>;
+  if (isError) return <div className="card-navy" style={{ color: '#B42318' }}>{apiErrorText(error, 'Could not load platform configuration')}</div>;
 
   return (
     <div className="animate-fade-up">
-      <SectionHeader title="⚙️ Platform Settings" sub={`${config.length} governed configuration keys · every change is audit logged`} />
+      <SectionHeader title="Platform settings" sub={`${config.length} governed configuration keys · every change is audit logged`} />
 
       <div className="card-navy mb-5" style={{ borderLeft: '4px solid var(--saffron)' }}>
         <div className="font-bold text-white">Configuration safety</div>
-        <p className="text-xs mt-1" style={{ color: 'rgba(255,255,255,0.5)' }}>Changes use the validated per-key Admin API. Unknown keys cannot be created here, and every successful change records the previous and new value in Audit Trail.</p>
+        <p className="text-xs mt-1" style={{ color: '#53627B' }}>Changes use the validated per-key Admin API. Unknown keys cannot be created here, and every successful change records the previous and new value in Audit Trail.</p>
       </div>
 
       {Object.entries(sections).map(([group, keys]) => {
@@ -94,25 +94,25 @@ export default function AdminSettingsPage() {
                   <div key={cfg.key} className="flex flex-col md:flex-row md:items-center gap-3 py-3" style={{ borderBottom: '1px solid rgba(255,255,255,0.06)' }}>
                     <div className="flex-1 min-w-0">
                       <p className="text-sm font-bold text-white font-mono break-all">{cfg.key}</p>
-                      {cfg.description && <p className="text-xs mt-1" style={{ color: 'rgba(255,255,255,0.4)' }}>{cfg.description}</p>}
+                      {cfg.description && <p className="text-xs mt-1" style={{ color: '#53627B' }}>{cfg.description}</p>}
                     </div>
                     {isEditing ? (
                       <div className="flex gap-2 items-center flex-wrap md:justify-end">
                         {kind === 'boolean' ? (
                           <select value={editing[cfg.key]} onChange={(e) => setEditing((prev) => ({ ...prev, [cfg.key]: e.target.value }))}
-                            className="input select" style={{ width: 110, background: '#111a32', color: 'white' }}>
+                            className="input select" style={{ width: 110, background: '#FFFFFF', color: '#14213D' }}>
                             <option value="true">true</option><option value="false">false</option>
                           </select>
                         ) : (
                           <input type={kind} value={editing[cfg.key]} onChange={(e) => setEditing((prev) => ({ ...prev, [cfg.key]: e.target.value }))}
-                            className="input" style={{ width: kind === 'number' ? 130 : 220, background: 'rgba(255,107,0,0.1)', border: '1px solid rgba(255,107,0,0.45)', color: 'white' }} />
+                            className="input" style={{ width: kind === 'number' ? 130 : 220, background: 'rgba(255,107,0,0.1)', border: '1px solid rgba(255,107,0,0.45)', color: '#14213D' }} />
                         )}
                         <button className="btn-primary" disabled={mut.isPending} onClick={() => save(cfg)}>Save</button>
                         <button className="btn-ghost" onClick={() => cancelEdit(cfg.key)}>Cancel</button>
                       </div>
                     ) : (
                       <div className="flex items-center gap-3 md:justify-end">
-                        <code className="text-sm font-extrabold break-all" style={{ color: 'var(--saffron-light)' }}>{String(cfg.value)}</code>
+                        <code className="text-sm font-extrabold break-all" style={{ color: '#92400E' }}>{String(cfg.value)}</code>
                         <button className="btn-ghost text-xs" onClick={() => beginEdit(cfg)}>Edit</button>
                       </div>
                     )}
@@ -126,3 +126,4 @@ export default function AdminSettingsPage() {
     </div>
   );
 }
+

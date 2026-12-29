@@ -1,6 +1,7 @@
 'use client';
 import type { ReactNode } from 'react';
 import Link from 'next/link';
+import { Home, FileText, BarChart3, School, Users, TrendingUp, Search, ShieldCheck, Library, ClipboardList, ListChecks, Target, Layers, Upload, Activity, Trophy, MessagesSquare, Shield, Wallet, Headphones, History, Settings, Crown, UserCog } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
@@ -60,28 +61,30 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
 
   const menu = [
     ...(user?.role === 'SUPER_ADMIN' ? [
-      { href: '/admin/homepage', icon: '🏠', label: 'Home Page', exact: true, section: 'PUBLIC WEBSITE' },
-      { href: '/admin/public-pages', icon: '📝', label: 'Public Pages', exact: true },
+      { href: '/admin/homepage', icon: <Home size={18} aria-hidden="true" />, label: 'Home Page', exact: true, section: 'PUBLIC WEBSITE' },
+      { href: '/admin/public-pages', icon: <FileText size={18} aria-hidden="true" />, label: 'Public Pages', exact: true },
     ] : []),
-    { href: '/admin/analytics', icon: '📊', label: 'Analytics', exact: true, capability: 'ANALYTICS', section: user?.role === 'SUPER_ADMIN' ? 'PLATFORM' : undefined },
-    { href: '/admin/schools', icon: '🏫', label: 'Schools', capability: 'SCHOOLS' },
-    { href: '/admin/users', icon: '👥', label: user?.role === 'SUPER_ADMIN' ? 'Users & Admin Access' : 'Users', capability: 'USERS', section: user?.role === 'SUPER_ADMIN' ? 'ADMINISTRATION' : undefined },
-    { href: '/admin/content', icon: '📈', label: 'Content analytics', capability: 'CONTENT_ANALYTICS' },
-    { href: '/admin/learning/syllabus', icon: '📋', label: 'Syllabus', exact: true },
-    { href: '/admin/learning/factory', icon: '🏭', label: 'Content Factory', exact: true },
-    { href: '/admin/learning/governance', icon: '🧩', label: 'Topic Assets', exact: true },
-    { href: '/admin/learning', icon: '📚', label: menuLabel('Content Library · pending',contentLibraryCount), exact: true },
-    { href: '/admin/learning/coverage', icon: '🎯', label: 'Coverage' },
-    { href: '/admin/learning/practice', icon: '🧠', label: 'Question Bank' },
-    { href: '/admin/learning/imports', icon: '📥', label: 'Bulk Import' },
-    { href: '/admin/learning/diagnostics', icon: '🧭', label: 'Diagnostics' },
-    { href: '/admin/competitions', icon: '🏆', label: 'Competitions', capability: 'COMPETITIONS' },
-    { href: '/admin/groups', icon: '🤝', label: 'Communities' },
-    { href: '/admin/grievances', icon: '🛡️', label: 'Grievances' },
-    { href: '/admin/revenue', icon: '💰', label: 'Revenue' },
-    { href: '/admin/support', icon: '🎧', label: 'Support', capability: 'SUPPORT' },
-    { href: '/admin/audit', icon: '🧾', label: 'Audit Trail' },
-    { href: '/admin/settings', icon: '⚙️', label: 'Settings' },
+    { href: '/admin/analytics', icon: <BarChart3 size={18} aria-hidden="true" />, label: 'Analytics', exact: true, capability: 'ANALYTICS', section: user?.role === 'SUPER_ADMIN' ? 'PLATFORM' : undefined },
+    { href: '/admin/schools', icon: <School size={18} aria-hidden="true" />, label: 'Schools', capability: 'SCHOOLS' },
+    { href: '/admin/users', icon: <Users size={18} aria-hidden="true" />, label: user?.role === 'SUPER_ADMIN' ? 'Users & Admin Access' : 'Users', capability: 'USERS', section: user?.role === 'SUPER_ADMIN' ? 'ADMINISTRATION' : undefined },
+    { href: '/admin/content', icon: <TrendingUp size={18} aria-hidden="true" />, label: 'Content analytics', capability: 'CONTENT_ANALYTICS' },
+    { href: '/admin/learning/factory', icon: <Search size={18} aria-hidden="true" />, label: 'Content Factory', exact: true, section: 'LEARNING & CONTENT' },
+    { href: '/admin/learning/pipeline', icon: <ShieldCheck size={18} aria-hidden="true" />, label: menuLabel('Prepare & rights', sourceReviewCount), exact: true },
+    { href: '/admin/learning', icon: <Library size={18} aria-hidden="true" />, label: menuLabel('Content Library', contentLibraryCount), exact: true },
+    { href: '/admin/learning/syllabus', icon: <ClipboardList size={18} aria-hidden="true" />, label: 'Syllabus', exact: true },
+    { href: '/admin/learning/practice', icon: <ListChecks size={18} aria-hidden="true" />, label: 'Question Bank' },
+    { href: '/admin/learning/coverage', icon: <Target size={18} aria-hidden="true" />, label: 'Coverage' },
+    { href: '/admin/learning/governance', icon: <Layers size={18} aria-hidden="true" />, label: 'Topic Assets', exact: true, section: 'ADVANCED LEARNING' },
+    { href: '/admin/learning/imports', icon: <Upload size={18} aria-hidden="true" />, label: 'Bulk Import' },
+    { href: '/admin/learning/diagnostics', icon: <Activity size={18} aria-hidden="true" />, label: 'Diagnostics' },
+    { href: '/admin/competitions', icon: <Trophy size={18} aria-hidden="true" />, label: 'Competitions', capability: 'COMPETITIONS', section: 'OPERATIONS' },
+    { href: '/admin/groups', icon: <MessagesSquare size={18} aria-hidden="true" />, label: 'Communities' },
+    { href: '/admin/grievances', icon: <Shield size={18} aria-hidden="true" />, label: 'Grievances' },
+    { href: '/admin/revenue', icon: <Wallet size={18} aria-hidden="true" />, label: 'Revenue' },
+    { href: '/admin/support', icon: <Headphones size={18} aria-hidden="true" />, label: 'Support', capability: 'SUPPORT' },
+    { href: '/admin/audit', icon: <History size={18} aria-hidden="true" />, label: 'Audit Trail', section: 'SYSTEM' },
+    { href: '/admin/settings', icon: <Settings size={18} aria-hidden="true" />, label: 'Settings' },
+    { href: '/', icon: <Home size={18} aria-hidden="true" />, label: 'View website', exact: true },
   ] as const;
   const permittedCapabilities = user?.role === 'SUPER_ADMIN' ? permissionsQuery.data?.permissions || ['ANALYTICS','SCHOOLS','USERS','CONTENT_ANALYTICS','COMPETITIONS','SUPPORT'] : permissionsQuery.data?.permissions || ['ANALYTICS'];
   const visibleMenu = menu.filter((item) => (user?.role === 'SUPER_ADMIN' || !OWNER_ONLY_PATHS.some((path) => item.href === path || item.href.startsWith(`${path}/`))) && (!('capability' in item) || permittedCapabilities.includes(item.capability as AdminCapability)));
@@ -111,22 +114,27 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
 
   return (
     <div className="flex flex-col min-h-screen admin-shell">
-      <GlobalTopbar mobileMenuOpen={mobileNavOpen} mobileMenuControlsId="admin-navigation" onMobileMenuToggle={() => setMobileNavOpen((open) => !open)} />
+      <GlobalTopbar adminWorkspace mobileMenuOpen={mobileNavOpen} mobileMenuControlsId="admin-navigation" onMobileMenuToggle={() => setMobileNavOpen((open) => !open)} />
       <div className="dash-layout">
         <DashSidebar
           id="admin-navigation"
+          showVersion={false}
           className={mobileNavOpen ? 'admin-sidebar-open' : ''}
           onNavigate={() => setMobileNavOpen(false)}
           accentColor="#FF6B00"
-          profile={{ avatar: user?.role === 'SUPER_ADMIN' ? '👑' : '🛠️', name: user?.name || (user?.role === 'SUPER_ADMIN' ? 'Super Admin' : 'Platform Admin'), subtitle: user?.role === 'SUPER_ADMIN' ? 'Platform Owner' : 'Platform Operations', badge: user?.role === 'SUPER_ADMIN' ? '🔐 Super Admin' : '🛠️ Admin' }}
+          profile={{ avatar: user?.role === 'SUPER_ADMIN' ? <Crown size={20} aria-hidden="true" /> : <UserCog size={20} aria-hidden="true" />, name: user?.name || (user?.role === 'SUPER_ADMIN' ? 'Super Admin' : 'Platform Admin'), subtitle: user?.role === 'SUPER_ADMIN' ? 'Platform Owner' : 'Platform Operations', badge: user?.role === 'SUPER_ADMIN' ? 'Super Admin' : 'Admin' }}
           menuItems={visibleMenu}
         />
         <main className="dash-main admin-main">
           {mobileNavOpen && <button type="button" className="admin-mobile-backdrop" aria-label="Close admin navigation" onClick={() => setMobileNavOpen(false)} />}
-          {pathname.startsWith('/admin/learning') && pathname !== '/admin/learning/syllabus' && <nav aria-label="Content workspace" style={{display:'flex',gap:8,flexWrap:'wrap',padding:'12px 16px',background:'#fff',borderBottom:'1px solid #DCE3EE'}}>{[
- ['/admin/learning/syllabus','Syllabus'],['/admin/learning/factory','1 · Find content'],['/admin/learning/pipeline',`2 · Prepare & rights (${sourceReviewCount})`],['/admin/learning','3 · Review & publish'],['/admin/learning/practice','Questions & tests'],['/admin/learning/coverage','Coverage'],['/admin/learning/imports','Bulk records']
- ].map(([href,title]) => <Link key={href} href={href} aria-current={pathname===href || (pathname==='/admin/learning/intake' && href==='/admin/learning/pipeline') ? 'page' : undefined} style={{padding:'8px 12px',borderRadius:8,color:'#14213D',background:pathname===href ? '#FFF0E5' : '#F3F6FB',fontWeight:700,textDecoration:'none'}}>{title}</Link>)}</nav>}{children}</main>
+          {user?.role === 'SUPER_ADMIN' && ['/admin/learning','/admin/learning/factory','/admin/learning/pipeline','/admin/learning/intake','/admin/learning/creator'].includes(pathname) && <nav aria-label="Content workspace" className="admin-content-nav">{[
+            ['/admin/learning/factory','Find content'],
+            ['/admin/learning/pipeline','Prepare & rights'],
+            ['/admin/learning','Review & publish'],
+          ].map(([href,title]) => <Link key={href} href={href} aria-current={pathname===href || (pathname==='/admin/learning/intake' && href==='/admin/learning/pipeline') ? 'page' : undefined}>{title}</Link>)}</nav>}
+          {children}</main>
       </div>
     </div>
   );
 }
+

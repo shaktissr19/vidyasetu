@@ -66,7 +66,9 @@ jobs:
           ! grep -q "Q:.*A:" backend/src/services/ai.service.ts
           ! grep -q "router.post('/items'" backend/src/routes/content.routes.ts
           ! grep -q "'/upload-url'" backend/src/routes/content.routes.ts
-          grep -q "Global Learning Bulk Importer" 'frontend/src/app/(admin)/admin/learning/imports/page.tsx'
+          grep -q '>Bulk Import</h1>' 'frontend/src/app/(admin)/admin/learning/imports/page.tsx'
+          grep -q 'stageLearningImport(selected)' 'frontend/src/app/(admin)/admin/learning/imports/page.tsx'
+          grep -q 'commitLearningImport(batchId)' 'frontend/src/app/(admin)/admin/learning/imports/page.tsx'
           grep -q "PRE_NURSERY" frontend/src/components/public/PublicLearningLibrary.tsx
           grep -q "length: 12" frontend/src/components/public/PublicLearningLibrary.tsx
           grep -q "Digital Learning Library" frontend/src/components/public/PublicLearningCatalogue.tsx

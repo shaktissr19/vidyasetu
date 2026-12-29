@@ -14,8 +14,8 @@ import {
 } from '@/services/diagnosticAdminService';
 import { apiErrorText } from '@/utils/errors';
 
-const inputStyle = { width: '100%', marginTop: 5, padding: '9px 10px', borderRadius: 8, background: 'rgba(255,255,255,.05)', color: 'white', border: '1px solid rgba(255,255,255,.12)' } as const;
-const labelStyle = { display: 'block', color: 'rgba(255,255,255,.65)', fontSize: 12, fontWeight: 800 } as const;
+const inputStyle = { width: '100%', marginTop: 5, padding: '9px 10px', borderRadius: 8, background: '#FFFFFF', color: '#14213D', border: '1px solid #AEBBD0' } as const;
+const labelStyle = { display: 'block', color: '#53627B', fontSize: 12, fontWeight: 800 } as const;
 
 type DraftPrerequisite = { conceptId: string; strength: 'HELPFUL' | 'REQUIRED'; rationale: string };
 
@@ -121,22 +121,21 @@ export default function DiagnosticBuilderPage() {
   const enoughDepth = selected.length >= 10 && difficultyCount >= 2 && skillCount >= 2;
 
   return (
-    <div style={{ padding: 24, color: 'white' }}>
+    <div className="admin-page admin-practice" style={{ padding: 8, color: '#14213D' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', gap: 14, flexWrap: 'wrap' }}>
         <div>
-          <div style={{ color: '#ff9a3c', fontSize: 12, fontWeight: 900, letterSpacing: '.12em' }}>DIAGNOSTIC & ASSESSMENT INTELLIGENCE 2.0</div>
-          <h1 style={{ fontSize: 34, margin: '5px 0' }}>Governed Diagnostic Builder</h1>
-          <p style={{ color: 'rgba(255,255,255,.62)', maxWidth: 950, lineHeight: 1.65 }}>
+          <h1 style={{ fontSize: 34, margin: '5px 0' }}>Diagnostics</h1>
+          <p style={{ color: '#53627B', maxWidth: 950, lineHeight: 1.65 }}>
             Build concept diagnostics only from reviewed bilingual Question Bank items, then govern the prerequisite graph that powers repair recommendations. Diagnostics measure evidence quality, misconceptions and confidence; they do not automatically award mastery.
           </p>
         </div>
-        <div style={{ display: 'flex', gap: 8 }}><Link href="/admin/learning/practice" className="btn-secondary">Question Bank</Link><Link href="/admin/learning" className="btn-secondary">Learning Studio</Link></div>
+        <div style={{ display: 'flex', gap: 8 }}><Link href="/admin/learning/practice" className="btn-secondary">Question Bank</Link><Link href="/admin/learning" className="btn-secondary">Content Library</Link></div>
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(420px,.8fr) minmax(520px,1.2fr)', gap: 18, marginTop: 18, alignItems: 'start' }}>
-        <section style={{ padding: 17, borderRadius: 14, border: '1px solid rgba(255,255,255,.1)', background: 'rgba(255,255,255,.035)' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,380px),1fr))', gap: 18, marginTop: 18, alignItems: 'start' }}>
+        <section className="admin-panel admin-workspace-form">
           <h2 style={{ marginTop: 0 }}>1. Diagnostic identity</h2>
-          <div style={{ display: 'grid', gridTemplateColumns: '120px 1fr', gap: 9 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'minmax(85px,120px) minmax(0,1fr)', gap: 9 }}>
             <label style={labelStyle}>Class<input style={inputStyle} type="number" min={1} max={12} value={classNumber} onChange={(e) => { setClassNumber(Number(e.target.value)); setConceptId(''); setSelected([]); setPrerequisites([]); }} /></label>
             <label style={labelStyle}>Canonical concept<select style={inputStyle} value={conceptId} onChange={(e) => { setConceptId(e.target.value); setSelected([]); setPrerequisites([]); }}><option value="">Select concept</option>{(conceptsQ.data || []).map((concept) => <option key={concept.id} value={concept.id}>{concept.code} — {concept.name}</option>)}</select></label>
           </div>
@@ -146,34 +145,34 @@ export default function DiagnosticBuilderPage() {
 
           <div style={{ marginTop: 14, padding: 12, borderRadius: 10, background: 'rgba(79,195,247,.06)', border: '1px solid rgba(79,195,247,.16)' }}>
             <strong>Evidence quality preview</strong>
-            <div style={{ color: 'rgba(255,255,255,.62)', fontSize: 12, lineHeight: 1.7, marginTop: 6 }}>
+            <div style={{ color: '#53627B', fontSize: 12, lineHeight: 1.7, marginTop: 6 }}>
               {selected.length} questions selected · {difficultyCount} difficulty levels · {skillCount} cognitive skills · {misconceptionCount} misconception-tagged items
             </div>
-            <div style={{ color: enoughDepth ? '#47d18c' : '#ffd166', fontSize: 12, marginTop: 5 }}>
+            <div style={{ color: enoughDepth ? '#166534' : '#92400E', fontSize: 12, marginTop: 5 }}>
               {enoughDepth ? '✓ Minimum governed diagnostic depth reached' : 'Select at least 10 published questions spanning 2+ difficulty levels and 2+ cognitive skills.'}
             </div>
           </div>
 
           <button className="btn-primary" style={{ marginTop: 13 }} disabled={createMutation.isPending || !conceptId || !title.trim() || !titleHi.trim() || !enoughDepth} onClick={() => createMutation.mutate()}>
-            {createMutation.isPending ? 'Saving…' : 'Save governed DRAFT diagnostic'}
+            {createMutation.isPending ? 'Saving…' : 'Save diagnostic draft'}
           </button>
-          <div style={{ color: 'rgba(255,255,255,.42)', fontSize: 11, marginTop: 8 }}>Saving never publishes. The normal academic, Hindi, licensing, accessibility and technical quality gates still apply before approval/publication.</div>
+          <div style={{ color: '#53627B', fontSize: 11, marginTop: 8 }}>Saving never publishes. The normal academic, Hindi, licensing, accessibility and technical quality gates still apply before approval/publication.</div>
         </section>
 
-        <section style={{ padding: 17, borderRadius: 14, border: '1px solid rgba(255,255,255,.1)', background: 'rgba(255,255,255,.035)' }}>
+        <section className="admin-panel admin-workspace-form">
           <h2 style={{ marginTop: 0 }}>2. Select reviewed evidence questions</h2>
-          {!conceptId ? <div style={{ color: 'rgba(255,255,255,.55)' }}>Choose a canonical concept first.</div> : questionsQ.isLoading ? <div>Loading Question Bank…</div> : eligible.length === 0 ? (
-            <div style={{ color: '#ffd166' }}>No published bilingual Question Bank items are currently eligible for this concept. Author and approve questions in Question Bank first.</div>
+          {!conceptId ? <div style={{ color: '#53627B' }}>Choose a canonical concept first.</div> : questionsQ.isLoading ? <div>Loading Question Bank…</div> : questionsQ.isError ? <p role="alert">Could not load questions. <button className="btn-secondary" onClick={() => questionsQ.refetch()}>Retry</button></p> : eligible.length === 0 ? (
+            <div style={{ color: '#92400E' }}>No published bilingual Question Bank items are currently eligible for this concept. Author and approve questions in Question Bank first.</div>
           ) : (
-            <div style={{ maxHeight: 620, overflowY: 'auto', border: '1px solid rgba(255,255,255,.08)', borderRadius: 10 }}>
+            <div style={{ maxHeight: 620, overflowY: 'auto', border: '1px solid #AEBBD0', borderRadius: 10 }}>
               {eligible.map((question) => (
-                <label key={question.id} style={{ display: 'flex', gap: 10, padding: 11, borderBottom: '1px solid rgba(255,255,255,.06)', cursor: 'pointer', background: selectedSet.has(question.id) ? 'rgba(71,209,140,.06)' : 'transparent' }}>
+                <label key={question.id} style={{ display: 'flex', gap: 10, padding: 11, borderBottom: '1px solid #AEBBD0', cursor: 'pointer', background: selectedSet.has(question.id) ? 'rgba(71,209,140,.06)' : 'transparent' }}>
                   <input type="checkbox" checked={selectedSet.has(question.id)} onChange={() => toggle(question.id)} />
                   <div style={{ minWidth: 0 }}>
-                    <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}><strong style={{ fontSize: 12 }}>{question.public_code}</strong><span style={{ fontSize: 10, color: '#b9e5ff' }}>{question.difficulty}</span><span style={{ fontSize: 10, color: '#b9e5ff' }}>{question.cognitive_skill || 'SKILL UNSET'}</span>{question.misconception_code ? <span style={{ fontSize: 10, color: '#ffc18b' }}>MISCONCEPTION</span> : null}</div>
-                    <div style={{ color: 'rgba(255,255,255,.76)', fontSize: 12, marginTop: 4 }}>{question.prompt}</div>
-                    <div style={{ color: 'rgba(255,255,255,.45)', fontSize: 11, marginTop: 3 }}>{question.prompt_hi}</div>
-                    {question.misconception_code ? <div style={{ color: '#ffc18b', fontSize: 10, marginTop: 4 }}>{question.misconception_code}</div> : null}
+                    <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}><strong style={{ fontSize: 12 }}>{question.public_code}</strong><span style={{ fontSize: 10, color: '#075985' }}>{question.difficulty}</span><span style={{ fontSize: 10, color: '#075985' }}>{question.cognitive_skill || 'SKILL UNSET'}</span>{question.misconception_code ? <span style={{ fontSize: 10, color: '#9A3412' }}>MISCONCEPTION</span> : null}</div>
+                    <div style={{ color: '#53627B', fontSize: 12, marginTop: 4 }}>{question.prompt}</div>
+                    <div style={{ color: '#53627B', fontSize: 11, marginTop: 3 }}>{question.prompt_hi}</div>
+                    {question.misconception_code ? <div style={{ color: '#9A3412', fontSize: 10, marginTop: 4 }}>{question.misconception_code}</div> : null}
                   </div>
                 </label>
               ))}
@@ -182,28 +181,28 @@ export default function DiagnosticBuilderPage() {
         </section>
       </div>
 
-      <section style={{ marginTop: 18, padding: 17, borderRadius: 14, border: '1px solid rgba(255,255,255,.1)' }}>
+      <section className="admin-panel admin-workspace-form" style={{ marginTop: 18 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, alignItems: 'start', flexWrap: 'wrap' }}>
           <div>
             <h2 style={{ margin: 0 }}>3. Govern prerequisite graph</h2>
-            <p style={{ color: 'rgba(255,255,255,.5)', fontSize: 12, marginBottom: 0 }}>Same-grade prerequisite links drive “repair the foundation first” recommendations. The API rejects self-links, duplicates, inactive concepts, cross-grade links and cycles.</p>
+            <p style={{ color: '#53627B', fontSize: 12, marginBottom: 0 }}>Same-grade prerequisite links drive “repair the foundation first” recommendations. The API rejects self-links, duplicates, inactive concepts, cross-grade links and cycles.</p>
           </div>
           <button className="btn-primary" disabled={!conceptId || prerequisiteMutation.isPending || prerequisitesQ.isLoading} onClick={() => prerequisiteMutation.mutate()}>
             {prerequisiteMutation.isPending ? 'Saving…' : 'Save prerequisite graph'}
           </button>
         </div>
 
-        {!conceptId ? <div style={{ color: 'rgba(255,255,255,.5)', marginTop: 14 }}>Select a canonical concept above to manage its prerequisites.</div> : prerequisitesQ.isError ? (
-          <div style={{ color: '#ff8e8e', marginTop: 14 }}>{apiErrorText(prerequisitesQ.error, 'Could not load prerequisite graph')}</div>
+        {!conceptId ? <div style={{ color: '#53627B', marginTop: 14 }}>Select a canonical concept above to manage its prerequisites.</div> : prerequisitesQ.isError ? (
+          <div style={{ color: '#B42318', marginTop: 14 }}>{apiErrorText(prerequisitesQ.error, 'Could not load prerequisite graph')}</div>
         ) : (
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2,minmax(0,1fr))', gap: 9, marginTop: 14 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,280px),1fr))', gap: 9, marginTop: 14 }}>
             {prerequisiteCandidates.map((candidate) => {
               const selectedPrerequisite = prerequisites.find((item) => item.conceptId === candidate.id);
               return (
-                <div key={candidate.id} style={{ border: `1px solid ${selectedPrerequisite ? 'rgba(71,209,140,.35)' : 'rgba(255,255,255,.08)'}`, borderRadius: 10, padding: 11, background: selectedPrerequisite ? 'rgba(71,209,140,.05)' : 'rgba(255,255,255,.025)' }}>
+                <div key={candidate.id} style={{ border: `1px solid ${selectedPrerequisite ? 'rgba(71,209,140,.35)' : '#AEBBD0'}`, borderRadius: 10, padding: 11, background: selectedPrerequisite ? 'rgba(71,209,140,.05)' : '#FFFFFF' }}>
                   <label style={{ display: 'flex', gap: 9, alignItems: 'start', cursor: 'pointer' }}>
                     <input type="checkbox" checked={prerequisiteSet.has(candidate.id)} onChange={() => togglePrerequisite(candidate.id)} />
-                    <div><strong>{candidate.code} — {candidate.name}</strong><div style={{ fontSize: 11, color: 'rgba(255,255,255,.45)', marginTop: 2 }}>{candidate.subject_name || candidate.subject_code}{candidate.chapter_title ? ` · ${candidate.chapter_title}` : ''}</div></div>
+                    <div><strong>{candidate.code} — {candidate.name}</strong><div style={{ fontSize: 11, color: '#53627B', marginTop: 2 }}>{candidate.subject_name || candidate.subject_code}{candidate.chapter_title ? ` · ${candidate.chapter_title}` : ''}</div></div>
                   </label>
                   {selectedPrerequisite ? (
                     <div style={{ display: 'grid', gridTemplateColumns: '130px 1fr', gap: 8, marginTop: 9 }}>
@@ -218,14 +217,14 @@ export default function DiagnosticBuilderPage() {
         )}
       </section>
 
-      <section style={{ marginTop: 18, padding: 17, borderRadius: 14, border: '1px solid rgba(255,255,255,.1)' }}>
+      <section className="admin-panel admin-workspace-form" style={{ marginTop: 18 }}>
         <h2 style={{ marginTop: 0 }}>Diagnostic review queue</h2>
-        {assessmentsQ.isError ? <div style={{ color: '#ff8e8e' }}>{apiErrorText(assessmentsQ.error, 'Could not load diagnostics')}</div> : (assessmentsQ.data || []).length === 0 ? <div style={{ color: 'rgba(255,255,255,.5)' }}>No diagnostics authored yet.</div> : (
+        {assessmentsQ.isError ? <div style={{ color: '#B42318' }}>{apiErrorText(assessmentsQ.error, 'Could not load diagnostics')}</div> : (assessmentsQ.data || []).length === 0 ? <div style={{ color: '#53627B' }}>No diagnostics authored yet.</div> : (
           <div style={{ display: 'grid', gap: 8 }}>
             {(assessmentsQ.data || []).map((assessment) => (
-              <div key={assessment.id} style={{ padding: 11, borderRadius: 9, background: 'rgba(255,255,255,.035)', display: 'flex', justifyContent: 'space-between', gap: 10 }}>
-                <div><strong>{assessment.title}</strong><div style={{ color: 'rgba(255,255,255,.45)', fontSize: 11, marginTop: 3 }}>{assessment.title_hi} · {assessment.question_count} questions · {assessment.published_question_count} published</div></div>
-                <span style={{ color: assessment.review_status === 'PUBLISHED' ? '#47d18c' : '#ffd166', fontSize: 11, fontWeight: 900 }}>{assessment.review_status.replaceAll('_', ' ')}</span>
+              <div key={assessment.id} style={{ padding: 11, borderRadius: 9, background: '#FFFFFF', display: 'flex', justifyContent: 'space-between', gap: 10 }}>
+                <div><strong>{assessment.title}</strong><div style={{ color: '#53627B', fontSize: 11, marginTop: 3 }}>{assessment.title_hi} · {assessment.question_count} questions · {assessment.published_question_count} published</div></div>
+                <span style={{ color: assessment.review_status === 'PUBLISHED' ? '#166534' : '#92400E', fontSize: 11, fontWeight: 900 }}>{assessment.review_status.replaceAll('_', ' ')}</span>
               </div>
             ))}
           </div>
@@ -234,3 +233,4 @@ export default function DiagnosticBuilderPage() {
     </div>
   );
 }
+
