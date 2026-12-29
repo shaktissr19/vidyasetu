@@ -85,13 +85,20 @@ export const materialiseLearningPipelineIntake = (intakeId: string) => api.post<
 
 export async function uploadLearningPipelineFile(file: File): Promise<LearningMediaUpload & { byteSize: number }> {
   if (file.size > 500 * 1024 * 1024) throw new Error('Learning media must be 500 MB or smaller');
+  if (!file.size) throw new Error('The selected file is empty');
+  const mimeByExtension:Record<string,string> = {mp4:'video/mp4',webm:'video/webm',mp3:'audio/mpeg',m4a:'audio/mp4',wav:'audio/wav',ogg:'audio/ogg',png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',webp:'image/webp',pdf:'application/pdf',docx:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',txt:'text/plain'};
+  const expectedMime = mimeByExtension[file.name.toLowerCase().split('.').pop() || ''];
+  if (!expectedMime) throw new Error('Unsupported media file extension');
+  const suppliedMime = file.type.toLowerCase();
+  const contentType = !suppliedMime || suppliedMime==='application/octet-stream' || (suppliedMime==='audio/x-wav'&&expectedMime==='audio/wav') || (suppliedMime==='audio/x-m4a'&&expectedMime==='audio/mp4') ? expectedMime : suppliedMime;
+  if (contentType!==expectedMime) throw new Error('The selected file type does not match its extension');
   const upload = await api.post<ApiEnvelope<LearningMediaUpload>>('/admin/learning/media/upload-url', {
     fileName: file.name,
-    contentType: file.type || 'application/octet-stream',
+    contentType,
   }).then((response) => response.data.data);
   const response = await fetch(upload.uploadUrl, {
     method: 'PUT',
-    headers: { 'Content-Type': file.type || 'application/octet-stream' },
+    headers: { 'Content-Type': upload.contentType },
     body: file,
   });
   if (!response.ok) throw new Error(`Media upload failed (${response.status})`);

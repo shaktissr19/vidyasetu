@@ -262,7 +262,7 @@ export default function LearningContentPipelinePage() {
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 16, flexWrap: 'wrap', marginBottom: 18 }}>
         <div>
           <h1 style={{ margin: '5px 0', fontSize: 34 }}>Prepare & verify content</h1>
-          <p className="admin-muted" style={{ maxWidth: 900, lineHeight: 1.65 }}>Create or upload content, or verify source rights before adding a Library draft.</p>
+          <p className="admin-muted" style={{ maxWidth: 900, lineHeight: 1.65 }}>Write a lesson, upload a file, or review source rights before adding a Library draft.</p>
         </div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}><Link href="/admin/learning/creator" style={secondary}>AI lesson &amp; question drafts</Link></div>
       </div>

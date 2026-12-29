@@ -150,7 +150,7 @@ const qualityGateSchema = z.object({
 
 const mediaUploadSchema = z.object({
   fileName: z.string().trim().min(1).max(240),
-  contentType: z.enum(['video/mp4','video/webm','audio/mpeg','audio/mp4','audio/wav','audio/ogg','application/pdf','image/png','image/jpeg','image/webp']),
+  contentType: z.enum(['video/mp4','video/webm','audio/mpeg','audio/mp4','audio/wav','audio/ogg','application/pdf','application/vnd.openxmlformats-officedocument.wordprocessingml.document','text/plain','image/png','image/jpeg','image/webp']),
 });
 
 const intakeSchema = z.object({
