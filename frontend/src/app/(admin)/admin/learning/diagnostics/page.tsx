@@ -124,19 +124,18 @@ export default function DiagnosticBuilderPage() {
     <div className="admin-page admin-practice" style={{ padding: 8, color: '#14213D' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', gap: 14, flexWrap: 'wrap' }}>
         <div>
-          <div style={{ color: '#9A3412', fontSize: 12, fontWeight: 900, letterSpacing: '.12em' }}>DIAGNOSTIC & ASSESSMENT INTELLIGENCE 2.0</div>
-          <h1 style={{ fontSize: 34, margin: '5px 0' }}>Governed Diagnostic Builder</h1>
+          <h1 style={{ fontSize: 34, margin: '5px 0' }}>Diagnostics</h1>
           <p style={{ color: '#53627B', maxWidth: 950, lineHeight: 1.65 }}>
             Build concept diagnostics only from reviewed bilingual Question Bank items, then govern the prerequisite graph that powers repair recommendations. Diagnostics measure evidence quality, misconceptions and confidence; they do not automatically award mastery.
           </p>
         </div>
-        <div style={{ display: 'flex', gap: 8 }}><Link href="/admin/learning/practice" className="btn-secondary">Question Bank</Link><Link href="/admin/learning" className="btn-secondary">Learning Studio</Link></div>
+        <div style={{ display: 'flex', gap: 8 }}><Link href="/admin/learning/practice" className="btn-secondary">Question Bank</Link><Link href="/admin/learning" className="btn-secondary">Content Library</Link></div>
       </div>
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,380px),1fr))', gap: 18, marginTop: 18, alignItems: 'start' }}>
-        <section style={{ padding: 17, borderRadius: 14, border: '1px solid #AEBBD0', background: '#FFFFFF' }}>
+        <section className="admin-panel admin-workspace-form">
           <h2 style={{ marginTop: 0 }}>1. Diagnostic identity</h2>
-          <div style={{ display: 'grid', gridTemplateColumns: '120px 1fr', gap: 9 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'minmax(85px,120px) minmax(0,1fr)', gap: 9 }}>
             <label style={labelStyle}>Class<input style={inputStyle} type="number" min={1} max={12} value={classNumber} onChange={(e) => { setClassNumber(Number(e.target.value)); setConceptId(''); setSelected([]); setPrerequisites([]); }} /></label>
             <label style={labelStyle}>Canonical concept<select style={inputStyle} value={conceptId} onChange={(e) => { setConceptId(e.target.value); setSelected([]); setPrerequisites([]); }}><option value="">Select concept</option>{(conceptsQ.data || []).map((concept) => <option key={concept.id} value={concept.id}>{concept.code} — {concept.name}</option>)}</select></label>
           </div>
@@ -155,12 +154,12 @@ export default function DiagnosticBuilderPage() {
           </div>
 
           <button className="btn-primary" style={{ marginTop: 13 }} disabled={createMutation.isPending || !conceptId || !title.trim() || !titleHi.trim() || !enoughDepth} onClick={() => createMutation.mutate()}>
-            {createMutation.isPending ? 'Saving…' : 'Save governed DRAFT diagnostic'}
+            {createMutation.isPending ? 'Saving…' : 'Save diagnostic draft'}
           </button>
           <div style={{ color: '#53627B', fontSize: 11, marginTop: 8 }}>Saving never publishes. The normal academic, Hindi, licensing, accessibility and technical quality gates still apply before approval/publication.</div>
         </section>
 
-        <section style={{ padding: 17, borderRadius: 14, border: '1px solid #AEBBD0', background: '#FFFFFF' }}>
+        <section className="admin-panel admin-workspace-form">
           <h2 style={{ marginTop: 0 }}>2. Select reviewed evidence questions</h2>
           {!conceptId ? <div style={{ color: '#53627B' }}>Choose a canonical concept first.</div> : questionsQ.isLoading ? <div>Loading Question Bank…</div> : questionsQ.isError ? <p role="alert">Could not load questions. <button className="btn-secondary" onClick={() => questionsQ.refetch()}>Retry</button></p> : eligible.length === 0 ? (
             <div style={{ color: '#92400E' }}>No published bilingual Question Bank items are currently eligible for this concept. Author and approve questions in Question Bank first.</div>
@@ -182,7 +181,7 @@ export default function DiagnosticBuilderPage() {
         </section>
       </div>
 
-      <section style={{ marginTop: 18, padding: 17, borderRadius: 14, border: '1px solid #AEBBD0' }}>
+      <section className="admin-panel admin-workspace-form" style={{ marginTop: 18 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, alignItems: 'start', flexWrap: 'wrap' }}>
           <div>
             <h2 style={{ margin: 0 }}>3. Govern prerequisite graph</h2>
@@ -196,7 +195,7 @@ export default function DiagnosticBuilderPage() {
         {!conceptId ? <div style={{ color: '#53627B', marginTop: 14 }}>Select a canonical concept above to manage its prerequisites.</div> : prerequisitesQ.isError ? (
           <div style={{ color: '#B42318', marginTop: 14 }}>{apiErrorText(prerequisitesQ.error, 'Could not load prerequisite graph')}</div>
         ) : (
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2,minmax(0,1fr))', gap: 9, marginTop: 14 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,280px),1fr))', gap: 9, marginTop: 14 }}>
             {prerequisiteCandidates.map((candidate) => {
               const selectedPrerequisite = prerequisites.find((item) => item.conceptId === candidate.id);
               return (
@@ -218,7 +217,7 @@ export default function DiagnosticBuilderPage() {
         )}
       </section>
 
-      <section style={{ marginTop: 18, padding: 17, borderRadius: 14, border: '1px solid #AEBBD0' }}>
+      <section className="admin-panel admin-workspace-form" style={{ marginTop: 18 }}>
         <h2 style={{ marginTop: 0 }}>Diagnostic review queue</h2>
         {assessmentsQ.isError ? <div style={{ color: '#B42318' }}>{apiErrorText(assessmentsQ.error, 'Could not load diagnostics')}</div> : (assessmentsQ.data || []).length === 0 ? <div style={{ color: '#53627B' }}>No diagnostics authored yet.</div> : (
           <div style={{ display: 'grid', gap: 8 }}>

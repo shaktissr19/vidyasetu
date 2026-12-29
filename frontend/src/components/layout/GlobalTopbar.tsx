@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { Bell, Menu, X } from 'lucide-react';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
@@ -50,12 +51,13 @@ function notificationPath(role?: UserRole): string {
 }
 
 interface GlobalTopbarProps {
+  adminWorkspace?: boolean;
   mobileMenuOpen?: boolean;
   mobileMenuControlsId?: string;
   onMobileMenuToggle?: () => void;
 }
 
-export default function GlobalTopbar({ mobileMenuOpen, mobileMenuControlsId, onMobileMenuToggle }: GlobalTopbarProps) {
+export default function GlobalTopbar({ adminWorkspace = false, mobileMenuOpen, mobileMenuControlsId, onMobileMenuToggle }: GlobalTopbarProps) {
   const pathname = usePathname();
   const router = useRouter();
   const { user, isLoggedIn, refreshToken, logout } = useAuthStore();
@@ -94,24 +96,25 @@ export default function GlobalTopbar({ mobileMenuOpen, mobileMenuControlsId, onM
   return (
     <>
       <header className={`global-topbar${pathname.startsWith('/admin') ? ' global-topbar-admin' : ''}`}>
-        <button className="global-topbar-control global-topbar-menu-toggle" type="button" aria-label={menuOpen ? 'Close navigation menu' : 'Open navigation menu'} aria-expanded={menuOpen} aria-controls={mobileMenuControlsId || (controlledMenu ? undefined : 'global-main-navigation')} onClick={toggleMenu}><span aria-hidden="true">{menuOpen ? '×' : '☰'}</span></button>
-        <Link href="/" className="global-topbar-brand">
+        <button className="global-topbar-control global-topbar-menu-toggle" type="button" aria-label={menuOpen ? 'Close navigation menu' : 'Open navigation menu'} aria-expanded={menuOpen} aria-controls={mobileMenuControlsId || (controlledMenu ? undefined : 'global-main-navigation')} onClick={toggleMenu}><span aria-hidden="true">{adminWorkspace ? (menuOpen ? <X size={20} /> : <Menu size={20} />) : (menuOpen ? '×' : '☰')}</span></button>
+        <Link href={adminWorkspace ? accountPath(user?.role) : "/"} className="global-topbar-brand">
           <div className="global-topbar-brand-icon">V</div>
           <div className="global-topbar-brand-name">
             Vidya<span>Setu</span>
           </div>
         </Link>
 
-        <nav id="global-main-navigation" className={`global-topbar-nav${menuOpen && !controlledMenu ? ' is-open' : ''}`} aria-label="Main navigation">
+        {adminWorkspace ? <div className="admin-topbar-context">Admin workspace</div> : <nav id="global-main-navigation" className={`global-topbar-nav${menuOpen && !controlledMenu ? ' is-open' : ''}`} aria-label="Main navigation">
           {navItems.map(([label, href]) => {
           const active = isActive(pathname, href);
           return (
             <Link key={href} href={href} className={`global-topbar-link${active ? ' active' : ''}`} aria-current={active ? 'page' : undefined} onClick={() => setSiteMenuOpen(false)}>{label}</Link>
           );
           })}
-        </nav>
+        </nav>}
 
         <div className="global-topbar-actions">
+        {adminWorkspace && <Link href="/" className="global-topbar-control admin-website-link">View website</Link>}
         <button className="global-topbar-control global-topbar-language" aria-label="Switch language" onClick={toggleLang}>
           {lang === 'hi' ? 'EN' : 'हिंदी'}
         </button>
@@ -123,13 +126,13 @@ export default function GlobalTopbar({ mobileMenuOpen, mobileMenuControlsId, onM
               title={unreadCount ? `${unreadCount} unread notification${unreadCount === 1 ? '' : 's'}` : 'Notifications'}
               aria-label={unreadCount ? `Notifications, ${unreadCount} unread` : 'Notifications'}
             >
-              🔔
+              {adminWorkspace ? <Bell size={20} aria-hidden="true" /> : "🔔"}
               {unreadCount > 0 && (
                 <span className="global-topbar-notification-count">{unreadCount > 99 ? '99+' : unreadCount}</span>
               )}
             </button>
             <button className="global-topbar-control global-topbar-dashboard" onClick={() => router.push(accountPath(user?.role))} title="Open your dashboard">
-              My Dashboard
+              {adminWorkspace ? "Dashboard" : "My Dashboard"}
             </button>
             <button className="global-topbar-control global-topbar-logout" onClick={handleLogout}>Logout</button>
           </>
@@ -141,7 +144,7 @@ export default function GlobalTopbar({ mobileMenuOpen, mobileMenuControlsId, onM
         )}
         </div>
       </header>
-      <nav className="mobile-bottom-nav" aria-label="Quick navigation">
+      {!adminWorkspace && <nav className="mobile-bottom-nav" aria-label="Quick navigation">
         <div className="mobile-bottom-nav-track">
           {mobileNavItems.map(([label, href, icon]) => {
             const active = isActive(pathname, href);
@@ -153,7 +156,8 @@ export default function GlobalTopbar({ mobileMenuOpen, mobileMenuControlsId, onM
             );
           })}
         </div>
-      </nav>
+      </nav>}
     </>
   );
 }
+

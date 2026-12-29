@@ -61,3 +61,38 @@ test('Library retains rights confirmation, advanced filters and archive protecti
   assert.match(library, /disabled=\{resource\.review_status==='ARCHIVED'\}/);
   assert.match(library, /resourcesQuery\.isSuccess && !filteredResources\.length/);
 });
+
+test('bulk import uses the admin theme and retains validation and commit gates', () => {
+  const imports = read(learning + 'imports/page.tsx');
+  assert.doesNotMatch(imports, /publicLearning\.module\.css/);
+  assert.match(imports, /admin-two-column/);
+  assert.match(imports, /stageLearningImport\(selected\)/);
+  assert.match(imports, /commitLearningImport\(batchId\)/);
+  assert.match(imports, /selectedBatch\.error_rows > 0/);
+  assert.match(imports, /batchesQuery\.isError/);
+});
+test('admin topbar is opt-in and public navigation is preserved elsewhere', () => {
+  const topbar = read('components/layout/GlobalTopbar.tsx');
+  assert.match(layout, /<GlobalTopbar adminWorkspace/);
+  assert.match(topbar, /adminWorkspace = false/);
+  assert.match(topbar, /!adminWorkspace && <nav/);
+  assert.match(topbar, /href="\/" className="global-topbar-control admin-website-link"/);
+});
+test('revenue and grievances no longer use dark cards and distinguish fetch errors', () => {
+  const revenue = read(admin + 'revenue/page.tsx');
+  const grievances = read(admin + 'admin/grievances/page.tsx');
+  assert.doesNotMatch(revenue, /<StatCard dark/);
+  assert.match(revenue, /if \(isError\)/);
+  assert.doesNotMatch(grievances, /background:'#0E1830'/);
+  assert.match(grievances, /detailError/);
+});
+test('primary text, muted text and orange action meet 4.5:1 contrast on their chosen surfaces', () => {
+  const luminance = hex => {
+    const rgb = hex.match(/.{2}/g).map(v => parseInt(v,16)/255).map(v => v <= .04045 ? v/12.92 : ((v+.055)/1.055)**2.4);
+    return .2126*rgb[0]+.7152*rgb[1]+.0722*rgb[2];
+  };
+  for (const [fg,bg] of [['14213D','FFFFFF'],['53627B','F3F6FA'],['14213D','FF8A3D'],['E3EAF5','10254B']]) {
+    const [a,b] = [luminance(fg),luminance(bg)].sort((x,y)=>y-x);
+    assert.ok((a+.05)/(b+.05)>=4.5, fg + '/' + bg);
+  }
+});

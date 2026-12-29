@@ -156,7 +156,7 @@ export default function AdminUsersPage() {
 
   return (
     <div className="animate-fade-up">
-      <SectionHeader title="👥 User Management" sub={`${meta?.total || 0} matching users`}>
+      <SectionHeader title="User management" sub={`${meta?.total || 0} matching users`}>
         <button className="btn-primary" onClick={downloadCsv} disabled={exporting}>{exporting ? 'Exporting…' : '📥 Export Users'}</button>
       </SectionHeader>
 
@@ -171,7 +171,7 @@ export default function AdminUsersPage() {
         ].map(([icon, label, count]) => (
           <div key={String(label)} className="card-navy py-4 text-center">
             <div className="text-xl">{icon}</div><div className="font-display font-extrabold text-xl text-white mt-1">{Number(count).toLocaleString('en-IN')}</div>
-            <div className="text-xs" style={{ color: 'rgba(255,255,255,0.4)' }}>{label}</div>
+            <div className="text-xs" style={{ color: '#53627B' }}>{label}</div>
           </div>
         ))}
       </div>
@@ -181,9 +181,9 @@ export default function AdminUsersPage() {
           <input value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }}
             placeholder="🔍 Search by name, mobile or email..."
             className="input flex-1 min-w-[180px]"
-            style={{ background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.1)', color: 'white' }} />
+            style={{ background: '#F8FAFD', border: '1px solid #C9D6E7', color: '#14213D' }} />
           <select value={role} onChange={(e) => { setRole(e.target.value); setPage(1); }}
-            className="input select" style={{ background: '#111a32', border: '1px solid rgba(255,255,255,0.1)', color: 'white', width: 'auto' }}>
+            className="input select" style={{ background: '#FFFFFF', border: '1px solid #C9D6E7', color: '#14213D', width: 'auto' }}>
             <option value="">All Roles</option>
             <option value="STUDENT">Student</option>
             <option value="TEACHER">Teacher</option>
@@ -193,7 +193,7 @@ export default function AdminUsersPage() {
             {isSuperAdmin && <option value="SUPER_ADMIN">Super Admin</option>}
           </select>
           <select value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }}
-            className="input select" style={{ background: '#111a32', border: '1px solid rgba(255,255,255,0.1)', color: 'white', width: 'auto' }}>
+            className="input select" style={{ background: '#FFFFFF', border: '1px solid #C9D6E7', color: '#14213D', width: 'auto' }}>
             <option value="">All Status</option><option value="ACTIVE">Active</option><option value="PENDING">Pending</option><option value="SUSPENDED">Suspended</option>
           </select>
         </div>
@@ -205,13 +205,13 @@ export default function AdminUsersPage() {
         ) : (
           <>
             <div className="overflow-x-auto">
-              <table className="tbl" style={{ color: 'rgba(255,255,255,0.7)' }}>
-                <thead><tr>{['Name','Mobile / Email','Role','Status','Last Login','Actions'].map((header) => <th key={header} style={{ color: 'rgba(255,255,255,0.4)', background: 'rgba(255,255,255,0.05)' }}>{header}</th>)}</tr></thead>
+              <table className="tbl" style={{ color: '#53627B' }}>
+                <thead><tr>{['Name','Mobile / Email','Role','Status','Last Login','Actions'].map((header) => <th key={header} style={{ color: '#53627B', background: '#F8FAFD' }}>{header}</th>)}</tr></thead>
                 <tbody>
                   {users.map((user) => (
                     <tr key={user.id} style={{ borderBottom: '1px solid rgba(255,255,255,0.06)' }}>
                       <td className="font-semibold text-white">{user.name || '—'}</td>
-                      <td><div className="font-mono text-sm">{user.mobile || '—'}</div>{user.email && <div className="text-xs" style={{ color: 'rgba(255,255,255,0.35)' }}>{user.email}</div>}</td>
+                      <td><div className="font-mono text-sm">{user.mobile || '—'}</div>{user.email && <div className="text-xs" style={{ color: '#53627B' }}>{user.email}</div>}</td>
                       <td><span className={`badge ${ROLE_COLORS[user.role] || 'badge-blue'}`}>{String(user.role).replaceAll('_', ' ')}</span></td>
                       <td><StatusBadge status={user.status} /></td>
                       <td className="text-sm">{user.last_login_at ? formatDate(user.last_login_at) : '—'}</td>
@@ -229,10 +229,10 @@ export default function AdminUsersPage() {
             </div>
             {(meta?.totalPages || 0) > 1 && (
               <div className="flex items-center justify-between mt-4 pt-4" style={{ borderTop: '1px solid rgba(255,255,255,0.08)' }}>
-                <p className="text-xs" style={{ color: 'rgba(255,255,255,0.4)' }}>Page {meta?.page} of {meta?.totalPages}</p>
+                <p className="text-xs" style={{ color: '#53627B' }}>Page {meta?.page} of {meta?.totalPages}</p>
                 <div className="flex gap-2">
-                  <button className="text-xs px-3 py-1 rounded-lg" style={{ background: 'rgba(255,255,255,0.08)', color: 'white' }} disabled={!meta?.hasPrev} onClick={() => setPage((p) => p - 1)}>‹ Prev</button>
-                  <button className="text-xs px-3 py-1 rounded-lg" style={{ background: 'rgba(255,255,255,0.08)', color: 'white' }} disabled={!meta?.hasNext} onClick={() => setPage((p) => p + 1)}>Next ›</button>
+                  <button className="text-xs px-3 py-1 rounded-lg" style={{ background: '#F8FAFD', color: '#14213D' }} disabled={!meta?.hasPrev} onClick={() => setPage((p) => p - 1)}>‹ Prev</button>
+                  <button className="text-xs px-3 py-1 rounded-lg" style={{ background: '#F8FAFD', color: '#14213D' }} disabled={!meta?.hasNext} onClick={() => setPage((p) => p + 1)}>Next ›</button>
                 </div>
               </div>
             )}
@@ -256,3 +256,4 @@ export default function AdminUsersPage() {
     </div>
   );
 }
+
