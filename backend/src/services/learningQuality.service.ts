@@ -308,6 +308,23 @@ export async function getAssessmentReadiness(assessmentId: UUID): Promise<Entity
   return buildReadiness('ASSESSMENT', assessmentId, checks, gates);
 }
 
+function conceptReadinessChecks(row: QueryResultRow): ReadinessCheck[] {
+  const checks: ReadinessCheck[] = [
+    { code: 'STRUCTURE_OUTCOME', label: 'Concept structure + bilingual outcomes', passed: truthyText(row.name) && truthyText(row.name_hi) && truthyText(row.learning_outcome) && truthyText(row.learning_outcome_hi), reason: 'Concept requires English/Hindi name and learning outcome.', weight: 10 },
+    { code: 'ENGLISH_LESSON', label: 'English learner lesson', passed: Number(row.published_resources) > 0, reason: 'At least one published learner lesson is required.', weight: 10 },
+    { code: 'HINDI_LESSON', label: 'Hindi learner lesson', passed: Number(row.bilingual_resources) > 0, reason: 'At least one published bilingual learner lesson is required.', weight: 10 },
+    { code: 'CONCEPT_VIDEO', label: 'Concept video', passed: Number(row.videos) > 0, reason: 'Final published concept video is missing.', weight: 10 },
+    { code: 'PRACTICAL_VISUAL', label: 'Practical / worked learning', passed: Number(row.practical_apply_resources) > 0, reason: 'A published DO/APPLY learning asset is required.', weight: 10 },
+    { code: 'PRACTICE_BANK', label: '10+ bilingual practice questions', passed: Number(row.published_questions) >= 10, reason: 'Concept requires at least 10 published bilingual questions.', weight: 15 },
+    { code: 'MISCONCEPTIONS', label: 'Misconception coverage', passed: Number(row.misconception_questions) >= 2, reason: 'At least two published misconception-diagnostic questions are required.', weight: 5 },
+    { code: 'APPLICATION', label: 'Real-life / transfer application', passed: Number(row.apply_resources) > 0, reason: 'A published APPLY-stage resource is required.', weight: 5 },
+    { code: 'REVISION', label: 'Revision resource', passed: Number(row.revision_resources) > 0, reason: 'A published REVISE-stage resource is required.', weight: 5 },
+    { code: 'METADATA', label: 'Curriculum + board metadata', passed: Boolean(row.grade_id && row.subject_code) && Number(row.board_mappings) > 0, reason: 'Concept requires grade, subject and mapped board metadata.', weight: 5 },
+    { code: 'MASTERY', label: 'Published assessment', passed: Number(row.published_assessments) > 0, reason: 'At least one published mapped assessment is required.', weight: 10 },
+  ];
+  return checks;
+}
+
 export async function getConceptReadiness(conceptId: UUID): Promise<EntityReadiness> {
   const { rows: [row] } = await query<QueryResultRow>(
     `SELECT lc.id,lc.code,lc.name,lc.name_hi,lc.description,lc.description_hi,lc.learning_outcome,lc.learning_outcome_hi,
@@ -335,22 +352,9 @@ export async function getConceptReadiness(conceptId: UUID): Promise<EntityReadin
     [conceptId],
   );
   if (!row) throw appError('Learning concept not found', 404);
-  const checks: ReadinessCheck[] = [
-    { code: 'STRUCTURE_OUTCOME', label: 'Concept structure + bilingual outcomes', passed: truthyText(row.name) && truthyText(row.name_hi) && truthyText(row.learning_outcome) && truthyText(row.learning_outcome_hi), reason: 'Concept requires English/Hindi name and learning outcome.', weight: 10 },
-    { code: 'ENGLISH_LESSON', label: 'English learner lesson', passed: Number(row.published_resources) > 0, reason: 'At least one published learner lesson is required.', weight: 10 },
-    { code: 'HINDI_LESSON', label: 'Hindi learner lesson', passed: Number(row.bilingual_resources) > 0, reason: 'At least one published bilingual learner lesson is required.', weight: 10 },
-    { code: 'CONCEPT_VIDEO', label: 'Concept video', passed: Number(row.videos) > 0, reason: 'Final published concept video is missing.', weight: 10 },
-    { code: 'PRACTICAL_VISUAL', label: 'Practical / worked learning', passed: Number(row.practical_apply_resources) > 0, reason: 'A published DO/APPLY learning asset is required.', weight: 10 },
-    { code: 'PRACTICE_BANK', label: '10+ bilingual practice questions', passed: Number(row.published_questions) >= 10, reason: 'Concept requires at least 10 published bilingual questions.', weight: 15 },
-    { code: 'MISCONCEPTIONS', label: 'Misconception coverage', passed: Number(row.misconception_questions) >= 2, reason: 'At least two published misconception-diagnostic questions are required.', weight: 5 },
-    { code: 'APPLICATION', label: 'Real-life / transfer application', passed: Number(row.apply_resources) > 0, reason: 'A published APPLY-stage resource is required.', weight: 5 },
-    { code: 'REVISION', label: 'Revision resource', passed: Number(row.revision_resources) > 0, reason: 'A published REVISE-stage resource is required.', weight: 5 },
-    { code: 'METADATA', label: 'Curriculum + board metadata', passed: Boolean(row.grade_id && row.subject_code) && Number(row.board_mappings) > 0, reason: 'Concept requires grade, subject and mapped board metadata.', weight: 5 },
-    { code: 'MASTERY', label: 'Published assessment', passed: Number(row.published_assessments) > 0, reason: 'At least one published mapped assessment is required.', weight: 10 },
-  ];
   const gateMap = await loadGateMap('CONCEPT', conceptId);
   const gates = manualGates(gateMap, ['ACADEMIC_ACCURACY','ENGLISH_QUALITY','HINDI_QUALITY','ACCESSIBILITY']);
-  return buildReadiness('CONCEPT', conceptId, checks, gates);
+  return buildReadiness('CONCEPT', conceptId, conceptReadinessChecks(row), gates);
 }
 
 export async function getEntityReadiness(entityTypeInput: string, entityId: UUID): Promise<EntityReadiness> {
@@ -400,28 +404,59 @@ export async function listConceptCoverage(filters: { classNumber?: number | null
     values.push(filters.subjectCode.toUpperCase());
     conditions.push(`lc.subject_code=$${values.length}`);
   }
-  const { rows } = await query<ConceptCoverageRow>(
+  // Aggregate each relation independently. Joining questions, resources and
+  // assessments together multiplies rows and made coverage unusable at scale.
+  const { rows } = await query<ConceptCoverageRow & QueryResultRow>(
     `SELECT lc.id,lc.code,lc.name,lc.name_hi,lc.node_type,lc.academic_year,lc.subject_code,lc.chapter_code,lc.chapter_title,
             lc.registry_status,lc.sequence,lc.learning_outcome,lc.learning_outcome_hi,
+            lc.description,lc.description_hi,lc.grade_id,lc.subject_id,
             egl.code AS grade_code,egl.name AS grade_name,egl.class_number,
-            COALESCE(sub.name,lc.subject_code) AS subject_name
+            COALESCE(sub.name,lc.subject_code) AS subject_name,
+            r.published_resources,r.bilingual_resources,r.videos,r.practical_apply_resources,
+            r.apply_resources,r.revision_resources,r.board_mappings,
+            q.published_questions,q.misconception_questions,a.published_assessments
      FROM learning_concepts lc
      JOIN education_grade_levels egl ON egl.id=lc.grade_id
      LEFT JOIN subjects sub ON sub.id=lc.subject_id
+     LEFT JOIN LATERAL (
+       SELECT COUNT(DISTINCT lrc.resource_id) FILTER(WHERE lr.review_status='PUBLISHED')::int AS published_resources,
+              COUNT(DISTINCT lrc.resource_id) FILTER(WHERE lr.review_status='PUBLISHED' AND NULLIF(BTRIM(lr.title_hi),'') IS NOT NULL)::int AS bilingual_resources,
+              COUNT(DISTINCT lrc.resource_id) FILTER(WHERE lr.review_status='PUBLISHED' AND lr.resource_type='VIDEO')::int AS videos,
+              COUNT(DISTINCT lrc.resource_id) FILTER(WHERE lr.review_status='PUBLISHED' AND lrc.journey_stage IN ('DO','APPLY'))::int AS practical_apply_resources,
+              COUNT(DISTINCT lrc.resource_id) FILTER(WHERE lr.review_status='PUBLISHED' AND lrc.journey_stage='APPLY')::int AS apply_resources,
+              COUNT(DISTINCT lrc.resource_id) FILTER(WHERE lr.review_status='PUBLISHED' AND lrc.journey_stage='REVISE')::int AS revision_resources,
+              COUNT(DISTINCT lrb.board_id)::int AS board_mappings
+       FROM learning_resource_concepts lrc JOIN learning_resources lr ON lr.id=lrc.resource_id
+       LEFT JOIN learning_resource_boards lrb ON lrb.resource_id=lr.id WHERE lrc.concept_id=lc.id
+     ) r ON TRUE
+     LEFT JOIN LATERAL (
+       SELECT COUNT(DISTINCT lqc.question_id) FILTER(WHERE lq.review_status='PUBLISHED')::int AS published_questions,
+              COUNT(DISTINCT lqc.question_id) FILTER(WHERE lq.review_status='PUBLISHED' AND lq.misconception_code IS NOT NULL)::int AS misconception_questions
+       FROM learning_question_concepts lqc JOIN learning_questions lq ON lq.id=lqc.question_id WHERE lqc.concept_id=lc.id
+     ) q ON TRUE
+     LEFT JOIN LATERAL (
+       SELECT COUNT(DISTINCT lac.assessment_id) FILTER(WHERE la.review_status='PUBLISHED')::int AS published_assessments
+       FROM learning_assessment_concepts lac JOIN learning_assessments la ON la.id=lac.assessment_id WHERE lac.concept_id=lc.id
+     ) a ON TRUE
      WHERE ${conditions.join(' AND ')}
      ORDER BY egl.sort_order,lc.subject_code,lc.sequence,lc.code
-     LIMIT 1000`,
-    values,
+     LIMIT 1000`, values,
   );
-  const result: ConceptCoverageItem[] = [];
-  for (const row of rows) {
-    const readiness = await getConceptReadiness(row.id);
-    result.push({ ...row, readiness: {
-      score: readiness.score,
-      learnerReady: readiness.readyForPublication && readiness.score >= 90,
-      blockers: readiness.blockers.slice(0, 6),
-    } });
+  const gateRows = rows.length ? (await query<GateRow & { entity_id: UUID }>(
+    `SELECT entity_id,gate_code,status,note,reviewer_id,reviewed_at FROM learning_quality_gate_reviews
+     WHERE entity_type='CONCEPT' AND entity_id=ANY($1::uuid[])`, [rows.map(row=>row.id)],
+  )).rows : [];
+  const gatesById = new Map<UUID,Map<QualityGateCode,GateReview>>();
+  for (const gate of gateRows) {
+    const map = gatesById.get(gate.entity_id) || new Map<QualityGateCode,GateReview>();
+    map.set(gate.gate_code,{gateCode:gate.gate_code,status:gate.status,note:gate.note,reviewerId:gate.reviewer_id,reviewedAt:gate.reviewed_at});
+    gatesById.set(gate.entity_id,map);
   }
+  const result: ConceptCoverageItem[] = rows.map(row=>{
+    const readiness = buildReadiness('CONCEPT',row.id,conceptReadinessChecks(row),
+      manualGates(gatesById.get(row.id) || new Map(),['ACADEMIC_ACCURACY','ENGLISH_QUALITY','HINDI_QUALITY','ACCESSIBILITY']));
+    return {...row,readiness:{score:readiness.score,learnerReady:readiness.readyForPublication && readiness.score>=90,blockers:readiness.blockers.slice(0,6)}};
+  });
   return result;
 }
 
@@ -434,3 +469,4 @@ export async function getCoverageSummary(filters: { classNumber?: number | null;
   const averageScore = total ? Math.round(concepts.reduce((sum, item) => sum + Number(item.readiness.score || 0), 0) / total) : 0;
   return { totalConcepts: total, learnerReadyConcepts: ready, reviewReadyConcepts: reviewReady, bilingualOutcomeConcepts: bilingualOutcome, averageCompletenessScore: averageScore, concepts };
 }
+

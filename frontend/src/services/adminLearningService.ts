@@ -44,6 +44,7 @@ export interface LearningStudioOptions {
 }
 
 export interface LearningStudioConcept {
+  subject_id?: string | null;
   id: string;
   code: string;
   name: string;
@@ -260,3 +261,4 @@ export interface LearningResourcePreview extends LearningStudioResource {
   content_url?: string | null; embed_url?: string | null; transcript?: string | null; alt_text?: string | null; rights_evidence_url?: string | null; licence_url?: string | null;
 }
 export const getLearningResourcePreview = (id: string) => api.get<ApiEnvelope<LearningResourcePreview>>(`/admin/learning/resources/${id}/preview`);
+

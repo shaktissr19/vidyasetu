@@ -77,18 +77,19 @@ export default function LearningCoveragePage() {
           <h1 style={{ fontSize: 34, margin: '5px 0' }}>Content Coverage & Quality</h1>
           <p className="admin-muted" style={{ maxWidth: 850, lineHeight: 1.65 }}>See what each class and subject is missing, then create the missing lesson, bilingual outcome, video, practice or assessment.</p>
         </div>
-        <Link href="/admin/learning/creator" className="btn-primary">Create Missing Content</Link>
+        <Link href="/admin/learning/factory" className="btn-primary">Find content</Link>
       </div>
 
       <section className="admin-panel" style={{ padding: 18, marginBottom: 16 }}>
-        <div style={{ display: 'grid', gridTemplateColumns: '200px 280px 1fr', gap: 12, alignItems: 'end' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(180px,1fr))', gap: 12, alignItems: 'end' }}>
           <label className="admin-label">Class<select className="admin-select" value={classNumber} onChange={(event) => { setClassNumber(Number(event.target.value)); setSubjectCode(''); setSelectedId(null); }}>{Array.from({ length: 12 }, (_, i) => i + 1).map((value) => <option key={value} value={value}>Class {value}</option>)}</select></label>
           <label className="admin-label">Subject<select className="admin-select" value={subjectCode} onChange={(event) => { setSubjectCode(event.target.value); setSelectedId(null); }}><option value="">All subjects</option>{subjects.map((item) => <option key={item.code} value={item.code}>{item.name}</option>)}</select></label>
-          <div style={{ color: '#667085', fontSize: 12, paddingBottom: 10 }}>Choose a real subject from the curriculum. This replaces the previous free-text field that looked selected even when it was only placeholder text.</div>
+          <div style={{ color: '#667085', fontSize: 13, paddingBottom: 10 }}>Coverage uses active canonical concepts for the selected class. Published resources and assessments count toward readiness.</div>
         </div>
       </section>
 
-      {data && <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5,minmax(135px,1fr))', gap: 10, marginBottom: 16 }}>
+      {data && data.totalConcepts >= 1000 && <p role="status">Showing up to 1,000 concepts. Select a subject to narrow the results.</p>}
+      {data && <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(130px,1fr))', gap: 10, marginBottom: 16 }}>
         {[
           ['Concepts', data.totalConcepts],
           ['Learner ready', data.learnerReadyConcepts],
@@ -98,11 +99,11 @@ export default function LearningCoveragePage() {
         ].map(([label,value]) => <div key={String(label)} className="admin-panel" style={{ padding: 15 }}><div style={{ fontSize: 25, fontWeight: 900, color: '#14213D' }}>{value}</div><div style={{ fontSize: 11, color: '#667085', marginTop: 3 }}>{label}</div></div>)}
       </div>}
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(360px,1.05fr) minmax(430px,.95fr)', gap: 16, alignItems: 'start' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,360px),1fr))', gap: 16, alignItems: 'start' }}>
         <section className="admin-panel" style={{ overflow: 'hidden' }}>
           <div style={{ padding: 14, borderBottom: '1px solid #D7E0EA', fontWeight: 900, background: '#F8FAFC' }}>Canonical concepts</div>
           {coverageQuery.isLoading && <div style={{ padding: 16, color: '#667085' }}>Loading coverage…</div>}
-          {coverageQuery.isError && <div style={{ padding: 16, color: '#B42318' }}>Coverage could not be loaded.</div>}
+          {coverageQuery.isError && <div role="alert" style={{ padding: 16, color: '#B42318' }}>Coverage could not be loaded. <button className="btn-secondary" onClick={()=>coverageQuery.refetch()}>Retry</button></div>}
           <div style={{ maxHeight: 680, overflowY: 'auto' }}>
             {(data?.concepts || []).map((concept) => {
               const tone = readinessTone(concept.readiness.score, concept.readiness.learnerReady);
@@ -112,14 +113,14 @@ export default function LearningCoveragePage() {
                 {concept.readiness.blockers.length > 0 && <div style={{ marginTop: 6, fontSize: 11, color: '#B42318' }}>{concept.readiness.blockers[0]}</div>}
               </button>;
             })}
-            {!coverageQuery.isLoading && !(data?.concepts || []).length && <div style={{ padding: 18, color: '#667085' }}>No concepts found for this class/subject.</div>}
+            {!coverageQuery.isLoading && !coverageQuery.isError && !(data?.concepts || []).length && <div style={{ padding: 18, color: '#667085' }}>No active canonical concepts exist for this selection. Check the syllabus mapping or choose another class. <Link href="/admin/learning/syllabus">Open Syllabus</Link></div>}
           </div>
         </section>
 
         <section>
           {!selected ? <div className="admin-panel" style={{ padding: 20, color: '#667085' }}>Select a concept to see exactly what is missing and update bilingual learning outcomes.</div> : <div style={{ display: 'grid', gap: 14 }}>
             <div className="admin-panel" style={{ padding: 18 }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, alignItems: 'start' }}><div><h2 style={{ marginTop: 0, marginBottom: 4 }}>{selected.name}</h2><div style={{ color: '#667085', fontSize: 12 }}>{selected.code} · {selected.grade_name} · {selected.subject_name}</div></div><Link href="/admin/learning/creator" style={{ color: '#C2410C', fontWeight: 900, textDecoration: 'none' }}>Create content →</Link></div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, alignItems: 'start' }}><div><h2 style={{ marginTop: 0, marginBottom: 4 }}>{selected.name}</h2><div style={{ color: '#667085', fontSize: 12 }}>{selected.code} · {selected.grade_name} · {selected.subject_name}</div></div><Link href={'/admin/learning/factory?'+new URLSearchParams({mode:'explore',grade:selected.grade_code,topic:selected.name,concept:selected.id,...(selected.subject_id?{subject:selected.subject_id}:{})}).toString()} className="btn-primary">Find content for this concept →</Link></div>
               {[
                 ['Hindi concept name','nameHi'],['English description','description'],['Hindi description','descriptionHi'],['English learning outcome','learningOutcome'],['Hindi learning outcome','learningOutcomeHi'],
               ].map(([label,key]) => <label key={key} className="admin-label" style={{ marginTop: 10 }}>{label}<textarea className="admin-textarea" style={{ minHeight: key.includes('Outcome') ? 82 : 62 }} value={String(draft[key as keyof UpdateLearningStudioConcept] || '')} onChange={(event) => setDraft((current) => ({ ...current, [key]: event.target.value }))} /></label>)}
@@ -132,3 +133,4 @@ export default function LearningCoveragePage() {
     </div>
   );
 }
+
