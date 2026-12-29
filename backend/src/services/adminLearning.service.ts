@@ -1,3 +1,4 @@
+import { adminListPage, ListFilters, listText, listEnum, listInteger, listUuid, type AdminListQuery } from '../utils/adminListPage';
 import { assertLearningRightsPolicy, assertOfficialEmbedUrl } from './learningDeliveryPolicy';
 import type { QueryResultRow } from 'pg';
 import type { UUID } from '@vidyasetu/contracts';
@@ -202,6 +203,19 @@ export async function listLearningConcepts(classNumber?: number | null, subjectC
   return rows;
 }
 
+export async function listLearningConceptsPage(input: AdminListQuery) {
+  const f=new ListFilters();
+  const grade=listInteger(input,'class',0,1,12); if(grade) f.add(grade,p=>`class_number=${p}::int`);
+  const subject=listText(input,'subject',64); if(subject) f.add(subject.toUpperCase(),p=>`subject_code=${p}`);
+  f.search(listText(input,'search'),"concat_ws(' ',code,name,name_hi,chapter_title,subject_name)");
+  return adminListPage(`SELECT egl.sort_order AS _sort,lc.id,lc.code,lc.name,lc.name_hi,lc.node_type,lc.academic_year,lc.subject_code,
+    lc.chapter_code,lc.chapter_title,lc.registry_status,lc.sequence,lc.learning_outcome,lc.learning_outcome_hi,
+    egl.code AS grade_code,egl.name AS grade_name,egl.class_number,COALESCE(sub.name,lc.subject_code) AS subject_name
+    FROM learning_concepts lc JOIN education_grade_levels egl ON egl.id=lc.grade_id
+    LEFT JOIN subjects sub ON sub.id=lc.subject_id WHERE lc.is_active=TRUE`,
+    '_sort, subject_code, sequence, code, id',f,input);
+}
+
 export async function listLearningResources() {
   const { rows } = await query(
     `SELECT lr.id, lr.public_slug, lr.title, lr.title_hi, lr.summary,lr.summary_hi,
@@ -237,6 +251,59 @@ export async function listLearningResources() {
      LIMIT 250`,
   );
   return rows;
+}
+
+export async function listLearningResourcesPage(input: AdminListQuery) {
+
+  const f = new ListFilters();
+  f.search(listText(input,'search'),"concat_ws(' ',title,title_hi,source_name,resource_type,review_status,difficulty,subject_label,chapter_label,topic_label)");
+  const id=listUuid(input,'id'); if(id) f.add(id,p=>`id=${p}::uuid`);
+  const workflow=listEnum(input,'workflow',['ACTIVE','ALL','DRAFT','IN_REVIEW','PUBLISHED','ARCHIVED']);
+  if(workflow==='ACTIVE') f.clauses.push("review_status<>'ARCHIVED'");
+  else if(workflow==='IN_REVIEW') f.clauses.push("review_status IN ('SUBMITTED','ACADEMIC_REVIEW','APPROVED')");
+  else if(workflow && workflow!=='ALL') f.add(workflow,p=>`review_status::text=${p}`);
+  const publication=listEnum(input,'publication',['ALL','PUBLISHED','NOT_PUBLISHED']);
+  if(publication==='PUBLISHED') f.clauses.push("review_status='PUBLISHED'");
+  if(publication==='NOT_PUBLISHED') f.clauses.push("review_status<>'PUBLISHED'");
+  const review=listEnum(input,'review',['ALL','REVIEWED','NOT_REVIEWED']);
+  const reviewed="(quality_review_complete OR review_status IN ('ACADEMIC_REVIEW','APPROVED','PUBLISHED'))";
+  if(review==='REVIEWED') f.clauses.push(reviewed);
+  if(review==='NOT_REVIEWED') f.clauses.push(`NOT ${reviewed}`);
+  const board=listText(input,'board',32); if(board) f.add(board,p=>`${p}::varchar=ANY(board_codes)`);
+  const grade=listInteger(input,'class',0,1,12);
+  if(grade) f.add(grade,p=>`(${p}::int BETWEEN class_min AND class_max OR ('CLASS_'||${p}::text)=ANY(grade_codes))`);
+  const subject=listText(input,'subject',250);
+  if(subject.startsWith('label:')) f.add(subject.slice(6),p=>`subject_id IS NULL AND lower(btrim(subject_label))=${p}`);
+  else if(subject) { listUuid(input,'subject'); f.add(subject,p=>`subject_id=${p}::uuid`); }
+  return adminListPage(`SELECT lr.updated_at AS _sort, lr.id, lr.public_slug, lr.title, lr.title_hi, lr.summary,lr.summary_hi,
+            to_jsonb(lr)->>'difficulty' AS difficulty,to_jsonb(lr)->>'transcript' AS transcript,to_jsonb(lr)->>'alt_text' AS alt_text,
+            lr.resource_type, lr.category, lr.visibility, lr.access_requirement, lr.review_status,
+            lr.language, lr.class_min, lr.class_max, lr.subject_id, sub.name AS subject_name,
+            lr.subject_label,lr.chapter_label,lr.topic_label,lr.licence,
+            lr.source_url, lr.external_url, lr.attribution_text,
+            lr.is_featured_public, lr.published_at, lr.created_at,
+            (SELECT COUNT(*)=6 FROM learning_quality_gate_reviews q WHERE q.entity_type='RESOURCE'::learning_quality_entity_type AND q.entity_id=lr.id
+              AND q.gate_code IN ('ACADEMIC_ACCURACY','AGE_APPROPRIATENESS','ACCESSIBILITY','SAFETY','COPYRIGHT_LICENSING','TECHNICAL_READINESS')
+              AND q.status IN ('PASS','NOT_APPLICABLE')) AS quality_review_complete,
+            lcs.code AS source_code, lcs.name AS source_name,
+            COALESCE(
+              ARRAY_AGG(DISTINCT eb.code) FILTER (WHERE eb.code IS NOT NULL),
+              ARRAY[]::varchar[]
+            ) AS board_codes,
+            COALESCE(
+              ARRAY_AGG(DISTINCT egl.code) FILTER (WHERE egl.code IS NOT NULL),
+              ARRAY[]::varchar[]
+            ) AS grade_codes,
+            COUNT(DISTINCT lrc.concept_id)::int AS concept_count
+     FROM learning_resources lr
+     JOIN learning_content_sources lcs ON lcs.id=lr.source_id
+     LEFT JOIN learning_resource_boards lrb ON lrb.resource_id=lr.id
+     LEFT JOIN education_boards eb ON eb.id=lrb.board_id
+     LEFT JOIN learning_resource_grades lrg ON lrg.resource_id=lr.id
+     LEFT JOIN education_grade_levels egl ON egl.id=lrg.grade_id
+     LEFT JOIN subjects sub ON sub.id=lr.subject_id
+     LEFT JOIN learning_resource_concepts lrc ON lrc.resource_id=lr.id
+     GROUP BY lr.id, lcs.id, sub.name`, "_sort DESC, id ASC", f, input);
 }
 
 export async function createLearningResource(input: SaveLearningResourceInput, createdBy: UUID) {
@@ -534,4 +601,21 @@ export async function getLearningResourcePreview(resourceId: UUID) {
   const contentUrl = row.file_key ? await getDownloadUrl(row.file_key,300) : null;
   const { file_key: _key,...safe } = row;
   return { ...safe,content_url: contentUrl,embed_url: embedUrl };
+}
+
+
+export async function learningResourceListSummary() {
+  const [counts, boards, subjects] = await Promise.all([
+    query(`SELECT count(*)::int AS total,
+      count(*) FILTER (WHERE review_status<>'ARCHIVED')::int AS active,
+      count(*) FILTER (WHERE review_status='DRAFT')::int AS drafts,
+      count(*) FILTER (WHERE review_status IN ('SUBMITTED','ACADEMIC_REVIEW','APPROVED'))::int AS in_review,
+      count(*) FILTER (WHERE review_status='PUBLISHED')::int AS published,
+      count(*) FILTER (WHERE review_status='ARCHIVED')::int AS archived FROM learning_resources`),
+    query(`SELECT DISTINCT eb.code FROM learning_resource_boards lrb JOIN education_boards eb ON eb.id=lrb.board_id ORDER BY eb.code`),
+    query(`SELECT DISTINCT COALESCE(lr.subject_id::text,'label:'||lower(btrim(lr.subject_label))) AS id,
+      COALESCE(sub.name,lr.subject_label) AS name FROM learning_resources lr LEFT JOIN subjects sub ON sub.id=lr.subject_id
+      WHERE COALESCE(sub.name,lr.subject_label,'')<>'' ORDER BY name,id`),
+  ]);
+  return { ...counts.rows[0], boards: boards.rows.map(row=>String(row.code)), subjects: subjects.rows.map(row=>({id:String(row.id),name:String(row.name)})) };
 }

@@ -160,13 +160,16 @@ jobs:
             048_learning_content_factory_foundation.sql \
             049_learning_source_library_handoff.sql \
             050_unified_registration_role_linking.sql \
-            051_learning_content_pipeline.sql; do
+            051_learning_content_pipeline.sql \
+            052_learning_content_integration.sql \
+            053_verified_syllabus_workspace.sql; do
               echo "Applying $migration for current backend compatibility"
               psql -h 127.0.0.1 -U postgres -d vidyasetu_db -v ON_ERROR_STOP=1 -f "database/migrations/$migration"
           done
           for migration in \
             057_curriculum_topic_assets.sql \
-            058_learning_asset_governance_analytics.sql; do
+            058_learning_asset_governance_analytics.sql \
+            059_syllabus_content_handoff.sql; do
               echo "Applying $migration for current backend compatibility"
               psql -h 127.0.0.1 -U postgres -d vidyasetu_db -v ON_ERROR_STOP=1 -f "database/migrations/$migration"
           done
@@ -243,6 +246,10 @@ jobs:
           done
           cat /tmp/vidyasetu-learning-api.log
           exit 1
+
+      - name: Admin list pagination unit regression
+        working-directory: backend
+        run: node --test tests/admin-list-pagination.test.cjs
 
       - name: Provision disposable password fixtures for E2E
         env:

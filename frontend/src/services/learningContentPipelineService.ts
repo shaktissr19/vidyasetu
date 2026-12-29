@@ -1,3 +1,4 @@
+import type { AdminListParams, AdminListEnvelope } from './adminListPaging';
 import api from './api';
 import type { ApiEnvelope } from '@/types/api';
 import type { LearningMediaUpload } from './learningMediaService';
@@ -76,7 +77,7 @@ export interface VerifyPipelineRightsPayload {
 
 const base = '/admin/learning/pipeline';
 export const getLearningPipelineOptions = () => api.get<ApiEnvelope<PipelineOptions>>(`${base}/options`);
-export const getLearningPipelineQueue = () => api.get<ApiEnvelope<PipelineQueueItem[]>>(`${base}/queue`);
+export const getLearningPipelineQueue = (params?: AdminListParams) => api.get<AdminListEnvelope<PipelineQueueItem[]>>(`${base}/queue`, { params });
 export const stageLearningPipelineContent = (payload: StagePipelinePayload) => api.post<ApiEnvelope<{ intakeId: string; assetId: string; status: string; message: string }>>(`${base}/stage`, payload);
 export const verifyLearningPipelineRights = (intakeId: string, payload: VerifyPipelineRightsPayload) => api.patch<ApiEnvelope<PipelineQueueItem>>(`${base}/intake/${intakeId}/rights`, payload);
 export const approveLearningPipelineIntake = (intakeId: string, note?: string | null) => api.post<ApiEnvelope<PipelineQueueItem>>(`${base}/intake/${intakeId}/approve`, { note });

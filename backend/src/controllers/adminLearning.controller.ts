@@ -1,3 +1,4 @@
+import { hasListPaging } from '../utils/adminListPage';
 import type { NextFunction, Request, Response } from 'express';
 import type { UUID } from '@vidyasetu/contracts';
 import * as learningService from '../services/adminLearning.service';
@@ -58,8 +59,11 @@ export async function setQualityGate(
   } catch (error: unknown) { next(error); }
 }
 
-export async function resources(_req: Request, res: Response, next: NextFunction): Promise<Response | void> {
-  try { return R.ok(res, await learningService.listLearningResources()); }
+export async function resources(req: Request, res: Response, next: NextFunction): Promise<Response | void> {
+  try {
+    if (hasListPaging(req.query)) { const result=await learningService.listLearningResourcesPage(req.query); return R.ok(res,result.data,result.meta); }
+    return R.ok(res, await learningService.listLearningResources());
+  }
   catch (error: unknown) { next(error); }
 }
 
@@ -138,8 +142,11 @@ export async function reviewAndPublish(req:Request<{resourceId:UUID}>,res:Respon
   } catch(error:unknown){next(error);}
 }
 
-export async function questions(_req: Request, res: Response, next: NextFunction): Promise<Response | void> {
-  try { return R.ok(res, await practiceService.listQuestions()); }
+export async function questions(req: Request, res: Response, next: NextFunction): Promise<Response | void> {
+  try {
+    if (hasListPaging(req.query)) { const result=await practiceService.listQuestionsPage(req.query); return R.ok(res,result.data,result.meta); }
+    return R.ok(res, await practiceService.listQuestions());
+  }
   catch (error: unknown) { next(error); }
 }
 
@@ -165,8 +172,11 @@ export async function updateQuestionStatus(
   } catch (error: unknown) { next(error); }
 }
 
-export async function assessments(_req: Request, res: Response, next: NextFunction): Promise<Response | void> {
-  try { return R.ok(res, await practiceService.listAssessments()); }
+export async function assessments(req: Request, res: Response, next: NextFunction): Promise<Response | void> {
+  try {
+    if (hasListPaging(req.query)) { const result=await practiceService.listAssessmentsPage(req.query); return R.ok(res,result.data,result.meta); }
+    return R.ok(res, await practiceService.listAssessments());
+  }
   catch (error: unknown) { next(error); }
 }
 
@@ -285,4 +295,10 @@ export async function commitImport(req: Request<{ batchId: UUID }>, res: Respons
 export async function resourcePreview(req: Request<{ resourceId: UUID }>, res: Response, next: NextFunction): Promise<Response | void> {
   try { return R.ok(res,await learningService.getLearningResourcePreview(req.params.resourceId)); }
   catch (error: unknown) { next(error); }
+}
+
+
+export async function resourceSummary(_req: Request, res: Response, next: NextFunction): Promise<Response | void> {
+  try { return R.ok(res, await learningService.learningResourceListSummary()); }
+  catch(error: unknown) { next(error); }
 }

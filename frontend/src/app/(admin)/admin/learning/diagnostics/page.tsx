@@ -7,11 +7,10 @@ import toast from 'react-hot-toast';
 import {
   createDiagnosticAssessment,
   getConceptPrerequisites,
-  getDiagnosticAssessments,
-  getDiagnosticConcepts,
-  getDiagnosticQuestions,
   replaceConceptPrerequisites,
 } from '@/services/diagnosticAdminService';
+import { getLearningStudioQuestions,getLearningStudioAssessments,getLearningStudioConcepts } from '@/services/adminLearningService';
+import { collectAdminPages } from '@/services/adminListPaging';
 import { apiErrorText } from '@/utils/errors';
 
 const inputStyle = { width: '100%', marginTop: 5, padding: '9px 10px', borderRadius: 8, background: '#FFFFFF', color: '#14213D', border: '1px solid #AEBBD0' } as const;
@@ -31,15 +30,16 @@ export default function DiagnosticBuilderPage() {
 
   const conceptsQ = useQuery({
     queryKey: ['diagnostic-admin-concepts', classNumber],
-    queryFn: () => getDiagnosticConcepts(classNumber).then((r) => r.data.data || []),
+    queryFn: () => collectAdminPages(getLearningStudioConcepts,{class:classNumber}),
   });
   const questionsQ = useQuery({
-    queryKey: ['diagnostic-admin-questions'],
-    queryFn: () => getDiagnosticQuestions().then((r) => r.data.data || []),
+    queryKey: ['diagnostic-admin-questions',conceptId,classNumber],
+    enabled:!!conceptId,
+    queryFn: () => collectAdminPages(getLearningStudioQuestions,{concept:conceptId,class:classNumber,status:'PUBLISHED'}),
   });
   const assessmentsQ = useQuery({
     queryKey: ['diagnostic-admin-assessments'],
-    queryFn: () => getDiagnosticAssessments().then((r) => (r.data.data || []).filter((item) => item.assessment_type === 'DIAGNOSTIC')),
+    queryFn: () => collectAdminPages(getLearningStudioAssessments,{type:'DIAGNOSTIC'}),
   });
   const prerequisitesQ = useQuery({
     queryKey: ['diagnostic-prerequisites', conceptId],

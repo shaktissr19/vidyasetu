@@ -178,6 +178,7 @@ router.get('/readiness/:entityType/:entityId', qualityCtrl.readiness);
 router.put('/quality/:entityType/:entityId/:gateCode', validate(qualityGateSchema), qualityCtrl.setQualityGate);
 router.post('/media/upload-url', validate(mediaUploadSchema), mediaCtrl.uploadUrl);
 
+router.get('/resources/summary', ctrl.resourceSummary);
 router.get('/resources', ctrl.resources);
 router.get('/resources/:resourceId/preview', ctrl.resourcePreview);
 router.get('/review-packs', ctrl.reviewPacks);

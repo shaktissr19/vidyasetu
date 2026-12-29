@@ -1,3 +1,4 @@
+import type { AdminListParams, AdminListEnvelope } from './adminListPaging';
 import api from './api';
 import type { ApiEnvelope } from '@/types/api';
 
@@ -5,7 +6,7 @@ export interface GovernanceAsset {asset_id:string;resource_id:string;title:strin
 export interface GovernanceTopic {topic_id:string;topic:string;board_code:string;academic_year:string;medium:string;class_name:string;subject:string;chapter:string;formats:Record<string,number>;}
 export interface TopicAnalytics {topic_id:string;topic:string;subject:string;starts:number;watch_time_secs:number;completion_rate:number|null;quiz_average:number|null;doubts:number;}
 const base='/admin/learning/governance';
-export const getGovernanceAssets=()=>api.get<ApiEnvelope<GovernanceAsset[]>>(`${base}/assets`);
+export const getGovernanceAssets=(params?: AdminListParams)=>api.get<AdminListEnvelope<GovernanceAsset[]>>(`${base}/assets`, { params });
 export const getGovernanceOptions=()=>api.get<ApiEnvelope<{subjects:Array<{id:string;code:string;name:string}>;reviewers:Array<{id:string;name:string|null}>}>>(`${base}/options`);
 export const getGovernanceCoverage=()=>api.get<ApiEnvelope<GovernanceTopic[]>>(`${base}/assets/coverage`);
 export const getTopicAnalytics=()=>api.get<ApiEnvelope<TopicAnalytics[]>>(`${base}/assets/analytics`);

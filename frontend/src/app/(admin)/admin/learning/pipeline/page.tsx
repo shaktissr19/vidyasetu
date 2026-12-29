@@ -1,4 +1,5 @@
 'use client';
+import AdminListPagination from '../AdminListPagination';
 
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
@@ -61,6 +62,7 @@ export default function LearningContentPipelinePage() {
   const [editingResourceId, setEditingResourceId] = useState('');
   const [resourceLoaded, setResourceLoaded] = useState(false);
   const [editingId, setEditingId] = useState('');
+  const [queuePage,setQueuePage]=useState(1);
   const [queueSearch, setQueueSearch] = useState('');
   const [assetUrl,setAssetUrl] = useState('');
   const [permissionConfirmed,setPermissionConfirmed] = useState(false);
@@ -87,9 +89,9 @@ export default function LearningContentPipelinePage() {
     setResourceLoaded(true);
   }, [resourceQuery.data,resourceLoaded]);
   const optionsQuery = useQuery({ queryKey: ['learning-pipeline-options'], queryFn: () => getLearningPipelineOptions().then((response) => response.data.data) });
-  const queueQuery = useQuery({ queryKey: ['learning-pipeline-queue'], queryFn: () => getLearningPipelineQueue().then((response) => response.data.data || []), refetchInterval: 30000 });
+  const queueQuery = useQuery({ queryKey: ['learning-pipeline-queue',queuePage,queueSearch], queryFn: () => getLearningPipelineQueue({page:queuePage,limit:25,search:queueSearch}).then(response=>response.data), refetchInterval: 30000 });
   const options = optionsQuery.data as PipelineOptions | undefined;
-  const queue = queueQuery.data || [];
+  const queue = queueQuery.data?.data || [];
 
   useEffect(() => {
     if (!form.file) { setPreviewUrl(null); return; }
@@ -221,11 +223,11 @@ export default function LearningContentPipelinePage() {
     document.querySelector('.admin-main')?.scrollTo({ top: 0, behavior: 'smooth' });
   }
   useEffect(() => {
-    if (openedFromSearch || !queue.length) return;
+    if (openedFromSearch) return;
     const intakeId = new URLSearchParams(window.location.search).get('intake');
-    const item = queue.find((entry) => entry.id === intakeId);
-    if (item && item.status !== 'IMPORTED') { configure(item); setOpenedFromSearch(true); }
-  }, [queue, openedFromSearch]);
+    if(!intakeId)return;
+    void getLearningPipelineQueue({page:1,limit:1,id:intakeId}).then(r=>{const item=r.data.data[0];if(item && item.status!=='IMPORTED'){configure(item);setOpenedFromSearch(true);}}).catch(error=>toast.error(apiErrorText(error,'Could not load intake')));
+  }, [openedFromSearch]);
   const topicMutation = useMutation({
     mutationFn: () => {
       if (!form.gradeCodes.length || !form.subjectId || !form.topicLabel?.trim()) throw new Error('Select a grade, subject and topic name first');
@@ -235,7 +237,7 @@ export default function LearningContentPipelinePage() {
     onError: error => toast.error(apiErrorText(error,'Could not add curriculum topic')),
   });
   const publicationBlockers = [!form.gradeCodes.length && 'Class',!form.boardCodes.length && 'Board',form.category === 'ACADEMIC' && !form.subjectId && 'Subject',form.category === 'ACADEMIC' && !form.topicLabel?.trim() && 'Topic',form.mediaKind === 'ARTICLE' && !form.bodyMarkdown?.trim() && !form.bodyMarkdownHi?.trim() && 'Learner text'].filter(Boolean);
-  const filteredQueue = queue.filter((item) => `${item.title} ${item.source_name} ${item.status}`.toLowerCase().includes(queueSearch.toLowerCase()));
+  const filteredQueue=queue;
 
   return (
     <div className="admin-page" style={{ padding: 8 }}>
@@ -247,7 +249,7 @@ export default function LearningContentPipelinePage() {
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}><Link href="/admin/learning/creator" style={secondary}>AI lesson &amp; question drafts</Link></div>
       </div>
 
-      {!editingResourceId && <div className="admin-section-tabs" role="group" aria-label="Content preparation sections"><button type="button" className="admin-chip" aria-pressed={view === 'author'} onClick={() => setView('author')}>Write or upload</button><button type="button" className="admin-chip" aria-pressed={view === 'review'} onClick={() => setView('review')}>Rights review queue{queueQuery.isSuccess ? ` (${queue.filter(item => item.status !== 'IMPORTED').length})` : ''}</button></div>}
+      {!editingResourceId && <div className="admin-section-tabs" role="group" aria-label="Content preparation sections"><button type="button" className="admin-chip" aria-pressed={view === 'author'} onClick={() => setView('author')}>Write or upload</button><button type="button" className="admin-chip" aria-pressed={view === 'review'} onClick={() => setView('review')}>Rights review queue</button></div>}
       {optionsQuery.isError && <p role="alert" className="admin-error-note">Could not load content options. <button className="btn-secondary" onClick={() => optionsQuery.refetch()}>Retry</button></p>}
       <div hidden={view !== 'author'}>
       <div className="admin-panel-muted" style={{padding:12,marginBottom:12}}><strong>Publication checklist:</strong> {publicationBlockers.length ? `Complete ${publicationBlockers.join(', ')}. You can save a draft first.` : 'Metadata complete. Library academic, language, safety, accessibility and rights reviews still apply.'}</div>
@@ -331,7 +333,8 @@ export default function LearningContentPipelinePage() {
       <section hidden={view !== 'review'} className="admin-panel" style={{ ...panel }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}><div><h2 style={{ margin: 0 }}>2. Rights review queue</h2><p className="admin-muted" style={{ margin: '5px 0 0' }}>Verify exact item-level evidence, approve the intake, then materialise a normal DRAFT in Content Library.</p></div><button type="button" style={secondary} onClick={() => queueQuery.refetch()}>Refresh</button></div>
         <div style={{ display: 'grid', gap: 12, marginTop: 14 }}>
-          <label className="admin-label">Search review queue<input className="admin-input" value={queueSearch} onChange={(event) => setQueueSearch(event.target.value)} placeholder="Title, provider or status" /></label>
+          <label className="admin-label">Search review queue<input className="admin-input" value={queueSearch} onChange={(event) => {setQueuePage(1);setQueueSearch(event.target.value);}} placeholder="Title, provider or status" /></label>
+          <AdminListPagination meta={queueQuery.data?.meta} onPage={setQueuePage}/>
           {filteredQueue.map((item) => {
             const rights = rightsFor(item);
             return <article key={item.id} className="admin-panel-muted" style={{ padding: 16, borderRadius: 12 }}>

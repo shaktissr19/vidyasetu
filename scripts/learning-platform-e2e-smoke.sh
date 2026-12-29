@@ -78,6 +78,21 @@ log "Authenticate disposable Super Admin with password"
 LOGIN="$(vidya_e2e_session "$ADMIN_MOBILE" SUPER_ADMIN)"
 TOKEN="$(jq -er '.data.accessToken' <<< "$LOGIN")"
 
+log "Admin list paging and summary contract"
+for endpoint in resources questions assessments concepts pipeline/queue governance/assets; do
+  page="$(curl -fsS "$API_BASE/admin/learning/$endpoint?page=1&limit=1" -H "Authorization: Bearer $TOKEN")"
+  jq -e '.success and (.data|length<=1) and (.meta.page==1) and (.meta.limit==1) and (.meta.total>=0) and (.meta.hasPrev==false)' <<< "$page" >/dev/null || fail "Paging contract failed for $endpoint"
+  code="$(curl -sS -o /dev/null -w '%{http_code}' "$API_BASE/admin/learning/$endpoint?page=1&limit=101" -H "Authorization: Bearer $TOKEN")"
+  [[ "$code" == "400" ]] || fail "Invalid page limit was not rejected for $endpoint"
+done
+summary="$(curl -fsS "$API_BASE/admin/learning/resources/summary" -H "Authorization: Bearer $TOKEN")"
+jq -e '.success and (.data.total == (.data.active + .data.archived))' <<< "$summary" >/dev/null || fail "Library summary count mismatch"
+active="$(curl -fsS "$API_BASE/admin/learning/resources?page=1&limit=1&workflow=ACTIVE" -H "Authorization: Bearer $TOKEN")"
+[[ "$(jq -r '.meta.total' <<< "$active")" == "$(jq -r '.data.active' <<< "$summary")" ]] || fail "Library active total mismatch"
+code="$(curl -sS -o /dev/null -w '%{http_code}' "$API_BASE/admin/learning/resources/summary")"
+[[ "$code" == "401" || "$code" == "403" ]] || fail "Unauthenticated summary allowed"
+
+
 log "Learning Studio options"
 OPTIONS="$(curl -fsS "$API_BASE/admin/learning/options" -H "Authorization: Bearer $TOKEN")"
 jq -e '.data.sources | any(.code=="VIDYASETU_ORIGINAL")' <<< "$OPTIONS" >/dev/null || fail "VidyaSetu Original source missing"
