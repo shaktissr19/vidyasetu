@@ -182,7 +182,7 @@ test('canonical curriculum, review, publication and subscriber access work toget
  await assert.rejects(learner.getCanonicalLearningResource(student.user_id,result.resourceId),/Subscriber/);
 });
 test('local discovery respects grade mappings and free-text subjects',async () => {
- const staged=await pipeline.stageContent({...base,title:'Unique UKG searchable counting',subjectLabel:'Mathematics'},adminId);await pipeline.approveIntake(staged.intakeId,adminId);
+ const staged=await pipeline.stageContent({...base,title:'Unique UKG searchable counting',subjectLabel:'Mathematics',language:'hi'},adminId);await pipeline.approveIntake(staged.intakeId,adminId);
  const result=await pipeline.materialiseIntake(staged.intakeId,adminId);await db.query("UPDATE learning_resources SET review_status='APPROVED' WHERE id=$1",[result.resourceId]);
  const matches=await discovery.discoverSources({provider:'LOCAL',query:'Unique UKG searchable',gradeCode:'UKG',boardCode:'COMMON',subject:'Mathematics'},adminId);
  assert.equal(matches.candidates.length,1);
@@ -438,3 +438,4 @@ test('public learning catalogue and filters execute against migrated PostgreSQL'
   try { await fn(); } catch (error) { throw new Error(name + ': ' + error.message); }
  }
 });
+
