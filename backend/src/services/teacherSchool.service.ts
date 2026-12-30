@@ -448,6 +448,8 @@ export async function getTeacherResultDetail(
   userId: UUID,
   examId: UUID,
   teacherId?: UUID | null,
+  className?: string,
+  section?: string,
 ) {
   const { teacher } = await getTeacherContext(schoolId, userId, teacherId);
   const { rows: [exam] } = await query<ExamRow>(
@@ -473,6 +475,7 @@ export async function getTeacherResultDetail(
      JOIN users u ON u.id=st.user_id
      JOIN school_classes sc ON sc.id=st.class_id
      WHERE ea.exam_id=$1 AND st.school_id=$2 AND st.school_link_status='APPROVED' AND ea.status='SCORED'
+       AND ($5::text IS NULL OR sc.class_name::text=$5) AND ($6::text IS NULL OR COALESCE(sc.section::text,'')=$6)
        AND EXISTS (
          SELECT 1 FROM teacher_assignments ta
          JOIN exams ex ON ex.id=$1
@@ -480,7 +483,7 @@ export async function getTeacherResultDetail(
            AND (COALESCE(cardinality(ex.subject_codes),0)=0 OR ta.subject_code=ANY(ex.subject_codes))
        )
      ORDER BY ea.total_marks DESC,ea.submitted_at`,
-    [examId, schoolId, teacher.id, maxMarks],
+    [examId, schoolId, teacher.id, maxMarks, className ?? null, section ?? null],
   );
   return { exam, students };
 }
