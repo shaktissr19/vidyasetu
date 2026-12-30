@@ -14,7 +14,7 @@ before(async () => {
  db = new PGlite();
  await db.exec(`
  CREATE TYPE user_role AS ENUM ('SUPER_ADMIN','PLATFORM_ADMIN','SCHOOL_ADMIN','TEACHER','STUDENT','PARENT');
- CREATE TABLE users(id uuid PRIMARY KEY,role user_role,status text,updated_at timestamptz,name text,username text,email text,mobile text,created_at timestamptz DEFAULT now());
+ CREATE TABLE users(id uuid PRIMARY KEY,role user_role,status text,updated_at timestamptz,name text,username text,email text,mobile text,password_changed_at timestamptz,created_at timestamptz DEFAULT now());
  CREATE TABLE schools(id uuid PRIMARY KEY,admin_user_id uuid,status text,updated_at timestamptz);
  CREATE TABLE platform_admin_permissions(user_id uuid,permission text);
  CREATE TABLE audit_log(actor_id uuid,actor_role user_role,school_id uuid,action text,entity_type text,entity_id uuid,old_value jsonb,new_value jsonb);
@@ -70,4 +70,16 @@ test('legacy content rejects cross-school, cross-grade and nonstudent access',as
  await request(app).get('/item/'+privateItem).set('Authorization',auth(owner,'SUPER_ADMIN')).expect(403);
  await request(app).get('/chapter/'+chapter).set('Authorization',other).expect(404);
  await request(app).get('/chapter/'+chapter).set('Authorization',own).expect(200);
+});
+
+
+test('password credential changes invalidate previously issued access tokens immediately',async()=>{
+ const claims={userId:student,role:'STUDENT',credentialChangedAt:0};
+ const old='Bearer '+signAccessToken(claims);
+ await request(app).get('/item/'+privateItem).set('Authorization',old).expect(200);
+ const changed=new Date();
+ await db.query('UPDATE users SET password_changed_at=$2 WHERE id=$1',[student,changed.toISOString()]);
+ await request(app).get('/item/'+privateItem).set('Authorization',old).expect(401);
+ const fresh='Bearer '+signAccessToken({...claims,credentialChangedAt:changed.getTime()});
+ await request(app).get('/item/'+privateItem).set('Authorization',fresh).expect(200);
 });

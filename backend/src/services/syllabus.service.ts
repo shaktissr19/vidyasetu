@@ -2,7 +2,7 @@ import type { PoolClient, QueryResultRow } from 'pg';
 import { createHash } from 'crypto';
 import { randomUUID } from 'crypto';
 import { query, transaction } from '../config/db';
-import { getStudentContext, canonicalGradeCode, resourceScopeSql } from './studentCanonicalLearning.service';
+import { getStudentContext, canonicalGradeCode, resourceScopeSql, getResourceGovernanceSql } from './studentCanonicalLearning.service';
 import { getLearningAccessContext, accessibleLearningAssessmentIds } from './learningEntitlement.service';
 const fail = (message:string,statusCode=400) => Object.assign(new Error(message),{statusCode});
 interface TopicRow extends QueryResultRow {is_retired:boolean;id:string;concept_id:string;grade_code:string;title:string;chapter:string;unit?:string;unit_id:string;chapter_id:string|null;subject_id:string;learning_outcome:string;}
@@ -128,7 +128,7 @@ export async function changeSyllabusStatus(id:string,status:'DRAFT'|'REVIEWED'|'
 export async function saveLearningPreference(userId:string,input:{boardCode:string;gradeCode:string;academicYear:string;language:string}) {
  await syllabusReady();
  const student=await getStudentContext(userId);
- if(student.school_id && (student.board_code!==input.boardCode || canonicalGradeCode(student)!==input.gradeCode)) throw fail('School-linked students use their school-assigned board and class',403);
+ if(student.school_id) throw fail('School-linked students use their school-assigned board and class',403);
  const {rows:[board]}=await query('SELECT id FROM education_boards WHERE code=$1 AND is_active=TRUE',[input.boardCode]);
  const {rows:[grade]}=await query('SELECT id FROM education_grade_levels WHERE code=$1 AND is_active=TRUE',[input.gradeCode]);
  if(!board || !grade) throw fail('Select an active board and class');
@@ -138,19 +138,18 @@ export async function saveLearningPreference(userId:string,input:{boardCode:stri
 export async function studentSyllabus(userId:string) {
  await syllabusReady();
  const [student,access]=await Promise.all([getStudentContext(userId),getLearningAccessContext(userId)]);
- const {rows:[preference]}=await query('SELECT academic_year,language FROM student_learning_preferences WHERE student_id=$1',[student.student_id]);
  const today=new Date();const start=today.getUTCMonth()<3?today.getUTCFullYear()-1:today.getUTCFullYear();
- const year=preference?.academic_year || `${start}-${String(start+1).slice(-2)}`;
+ const year=student.academic_year || `${start}-${String(start+1).slice(-2)}`;
  const grade=canonicalGradeCode(student);const board=student.board_code;
  const options=await syllabusOptions();
- const {rows:[version]}=await query("SELECT * FROM curriculum_versions WHERE board_id=(SELECT id FROM education_boards WHERE code=$1) AND academic_year=$2 AND medium=$3 AND publication_status='PUBLISHED' AND verified_at IS NOT NULL",[board,year,preference?.language || 'en']);
- const profile={boardCode:board,gradeCode:grade,academicYear:year,language:preference?.language || 'en',schoolLinked:Boolean(student.school_id)};
+ const {rows:[version]}=await query("SELECT * FROM curriculum_versions WHERE board_id=(SELECT id FROM education_boards WHERE code=$1) AND academic_year=$2 AND medium=$3 AND publication_status='PUBLISHED' AND verified_at IS NOT NULL",[board,year,(student.medium==='hi'?'hi':'en')]);
+ const profile={boardCode:board,gradeCode:grade,academicYear:year,language:(student.medium==='hi'?'hi':'en'),schoolLinked:Boolean(student.school_id)};
  const studentOptions={boards:options.boards,grades:options.grades,subjects:options.subjects,years:[...new Set([year,...options.versions.filter(v=>v.status==='ACTIVE'&&v.verified_at).map(v=>v.academic_year)])]};
  if(!version) return {profile,options:studentOptions,version:null,topics:[],summary:null};
  const detail=await syllabusDetail(version.id);
  const topics=detail.topics.filter(t=>t.grade_code===grade && !t.is_retired);
  const ids=topics.map(t=>t.concept_id).filter(Boolean);
- const {rows:resources}=ids.length?await query<ResourceRow>(`SELECT lrc.concept_id,lr.id,lr.title,lr.title_hi,lr.resource_type,to_jsonb(lr)->>'difficulty' AS difficulty,lr.access_requirement,COALESCE(p.is_completed,FALSE) AS completed FROM learning_resource_concepts lrc JOIN learning_resources lr ON lr.id=lrc.resource_id LEFT JOIN student_learning_resource_progress p ON p.resource_id=lr.id AND p.student_id=$1 WHERE lrc.concept_id=ANY($2::uuid[]) AND lr.review_status='PUBLISHED' AND lr.visibility IN('PUBLIC','REGISTERED','CLASS_ONLY') AND NOT EXISTS(SELECT 1 FROM learning_asset_moderation m WHERE m.asset_id=lr.asset_id AND m.state='TAKEN_DOWN') AND ${resourceScopeSql(3,4,5)}`,[student.student_id,ids,board,grade,/^CLASS_/.test(grade)?Number(grade.slice(6)):null]):{rows:[]};
+ const {rows:resources}=ids.length?await query<ResourceRow>(`SELECT lrc.concept_id,lr.id,lr.title,lr.title_hi,lr.resource_type,to_jsonb(lr)->>'difficulty' AS difficulty,lr.access_requirement,COALESCE(p.is_completed,FALSE) AS completed FROM learning_resource_concepts lrc JOIN learning_resources lr ON lr.id=lrc.resource_id LEFT JOIN student_learning_resource_progress p ON p.resource_id=lr.id AND p.student_id=$1 WHERE lrc.concept_id=ANY($2::uuid[]) AND lr.review_status='PUBLISHED' AND lr.visibility IN('PUBLIC','REGISTERED','CLASS_ONLY') AND ${await getResourceGovernanceSql(6,7,3,4)} AND ${resourceScopeSql(3,4,5)}`,[student.student_id,ids,board,grade,/^CLASS_/.test(grade)?Number(grade.slice(6)):null,student.medium,student.school_id]):{rows:[]};
  const {rows:mappedAssets}=topics.length?await query(`SELECT n.topic_id,a.id AS asset_id,lr.id,lr.title,lr.title_hi,lr.resource_type,
    a.asset_kind,a.language,a.duration_secs,a.difficulty,a.transcript,a.captions_url,a.ai_generated,a.version_number,
    a.rights_status,lr.access_requirement,lr.is_offline_ready,lr.source_url,lcs.name AS source_name,
@@ -165,7 +164,7 @@ export async function studentSyllabus(userId:string) {
      AND n.grade_code=$4 AND n.medium=$5 AND a.rights_status='VERIFIED'
      AND (n.visibility='PUBLIC' OR n.visibility='CLASS_RESTRICTED' OR (n.visibility='SCHOOL_PRIVATE' AND n.school_id=$6::uuid))
      AND COALESCE((SELECT state FROM learning_asset_moderation WHERE asset_id=a.id),'ACTIVE')='ACTIVE'
-   ORDER BY n.sort_order,lr.title`,[student.student_id,topics.map(t=>t.id),board,grade,preference?.language||'en',student.school_id,access.subscriberAccess]):{rows:[]};
+   ORDER BY n.sort_order,lr.title`,[student.student_id,topics.map(t=>t.id),board,grade,(student.medium==='hi'?'hi':'en'),student.school_id,access.subscriberAccess]):{rows:[]};
  const {rows:mastery}=ids.length?await query('SELECT concept_id,state,mastery_attempts,mastery_pct FROM student_concept_progress WHERE student_id=$1 AND concept_id=ANY($2::uuid[])',[student.student_id,ids]):{rows:[]};
  const {rows:topicProgress}=topics.length?await query('SELECT topic_id,student_status,updated_at FROM student_syllabus_progress WHERE student_id=$1::uuid AND topic_id=ANY($2::uuid[])',[student.student_id,topics.map(t=>t.id)]):{rows:[]};
  const {rows:teacherCoverage}=student.school_id&&topics.length?await query(`SELECT topic_id,CASE WHEN BOOL_OR(status='COVERED') THEN 'COVERED' WHEN BOOL_OR(status='IN_PROGRESS') THEN 'IN_PROGRESS' ELSE 'NOT_COVERED' END AS teacher_status,MAX(updated_at) AS teacher_updated_at

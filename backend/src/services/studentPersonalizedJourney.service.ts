@@ -1,6 +1,8 @@
 import type { QueryResultRow } from 'pg';
 import type { UUID } from '@vidyasetu/contracts';
 import { query, transaction } from '../config/db';
+import { getScopedResourceIds } from './studentCanonicalLearning.service';
+import { getScopedAssessmentIds } from './studentLearningHub.service';
 import { getStudentConceptMastery } from './studentConceptMastery.service';
 import { getAdaptiveLearningPlan, type AdaptiveLearningPlan } from './studentAdaptiveLearning.service';
 import {
@@ -97,8 +99,12 @@ async function preferencesByStudentId(studentId: UUID): Promise<{ dailyMinutes: 
 async function buildSourcePlan(userId: UUID): Promise<JourneyPlanSource> {
   const mastery = await getStudentConceptMastery(userId);
   const base = await getAdaptiveLearningPlan(userId, mastery);
-  if (!(await diagnosticIntelligenceAvailable())) return base;
-  return enrichAdaptivePlanWithDiagnostics(userId, base);
+  const plan = await diagnosticIntelligenceAvailable() ? await enrichAdaptivePlanWithDiagnostics(userId,base) : base;
+  const [resources,assessments] = await Promise.all([
+    getScopedResourceIds(userId,plan.actions.filter(a=>a.target.kind==='RESOURCE').map(a=>a.target.id)),
+    getScopedAssessmentIds(userId,plan.actions.filter(a=>a.target.kind==='ASSESSMENT').map(a=>a.target.id)),
+  ]);
+  return { ...plan, actions: plan.actions.filter(a=>a.target.kind==='RESOURCE'?resources.has(a.target.id):assessments.has(a.target.id)) } as JourneyPlanSource;
 }
 
 function urgencyWeight(urgency: JourneyAction['urgency']): number {
@@ -234,7 +240,13 @@ async function reconcilePlan(studentId: UUID, plan: PlanRow): Promise<void> {
   }
 }
 
-function serializePlan(plan: PlanRow, items: ItemRow[]) {
+async function serializePlan(userId: UUID, plan: PlanRow, items: ItemRow[]) {
+  const [resources,assessments]=await Promise.all([
+    getScopedResourceIds(userId,items.filter(item=>item.target_kind==='RESOURCE').map(item=>item.target_id)),
+    getScopedAssessmentIds(userId,items.filter(item=>item.target_kind==='ASSESSMENT').map(item=>item.target_id)),
+  ]);
+  items=items.filter(item=>item.target_kind==='RESOURCE'?resources.has(item.target_id):assessments.has(item.target_id));
+
   const completedMinutes = items
     .filter((item) => item.status === 'COMPLETED')
     .reduce((sum, item) => sum + Number(item.estimated_minutes || 0), 0);
@@ -244,14 +256,14 @@ function serializePlan(plan: PlanRow, items: ItemRow[]) {
   const closedItems = items.filter((item) => item.status !== 'PENDING').length;
   return {
     id: plan.id,
-    date: typeof plan.plan_date === 'string' ? plan.plan_date : plan.plan_date.toISOString().slice(0, 10),
+    date: typeof plan.plan_date === 'string' ? plan.plan_date : indiaDate(plan.plan_date),
     revision: Number(plan.revision),
     status: plan.status,
     dailyMinutes: Number(plan.daily_minutes),
     planStyle: plan.plan_style,
     headline: plan.headline,
     explanation: plan.explanation,
-    estimatedMinutes: Number(plan.estimated_minutes || 0),
+    estimatedMinutes: items.reduce((sum,item)=>sum+Number(item.estimated_minutes),0),
     completedMinutes,
     remainingMinutes,
     progressPct: items.length ? Math.round((closedItems / items.length) * 100) : 100,
@@ -300,7 +312,7 @@ async function persistNewPlan(
       `SELECT id,plan_date,revision,status,daily_minutes,plan_style,headline,explanation,
               estimated_minutes,source_generated_at,completed_at,created_at
        FROM student_daily_learning_plans
-       WHERE student_id=$1 AND plan_date=$2::date AND status='ACTIVE'
+       WHERE student_id=$1 AND plan_date=$2::date AND status IN ('ACTIVE','COMPLETED')
        ORDER BY revision DESC LIMIT 1`,
       [studentId, planDate],
     );
@@ -388,6 +400,8 @@ export async function updatePersonalizedPreferences(
 }
 
 export async function getTodayPersonalizedJourney(userId: UUID) {
+  const { rows:[schema] } = await query("SELECT to_regclass('public.student_daily_learning_plans') IS NOT NULL AND to_regclass('public.student_daily_learning_plan_items') IS NOT NULL AND to_regclass('public.student_adaptive_preferences') IS NOT NULL AS ready");
+  if (!schema?.ready) throw appError('Daily learning journeys are temporarily unavailable. Please contact support.',503);
   const studentId = await studentIdForUser(userId);
   const planDate = indiaDate();
   const preferences = await preferencesByStudentId(studentId);
@@ -399,7 +413,7 @@ export async function getTodayPersonalizedJourney(userId: UUID) {
     if (!plan) {
       const completed = await latestPlan(studentId, planDate);
       if (completed?.status === 'COMPLETED') {
-        return { preferences, journey: serializePlan(completed, await itemsForPlan(completed.id)) };
+        return { preferences, journey: await serializePlan(userId, completed, await itemsForPlan(completed.id)) };
       }
     }
   }
@@ -407,14 +421,14 @@ export async function getTodayPersonalizedJourney(userId: UUID) {
   if (!plan) {
     const latest = await latestPlan(studentId, planDate);
     if (latest?.status === 'COMPLETED') {
-      return { preferences, journey: serializePlan(latest, await itemsForPlan(latest.id)) };
+      return { preferences, journey: await serializePlan(userId, latest, await itemsForPlan(latest.id)) };
     }
     const sourcePlan = await buildSourcePlan(userId);
     plan = await persistNewPlan(studentId, planDate, preferences, sourcePlan);
   }
 
   const items = await itemsForPlan(plan.id);
-  return { preferences, journey: serializePlan(plan, items) };
+  return { preferences, journey: await serializePlan(userId, plan, items) };
 }
 
 export async function skipPersonalizedJourneyItem(userId: UUID, itemId: UUID) {

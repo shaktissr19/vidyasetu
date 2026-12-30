@@ -18,6 +18,7 @@ interface TeacherContextRow extends QueryResultRow {
 interface AccountStatusRow extends QueryResultRow {
   status: string;
   role: UserRole;
+  password_changed_at: string | null;
 }
 
 export async function authenticate(
@@ -40,10 +41,17 @@ export async function authenticate(
 
     const decoded = verifyAccessToken(token);
     const { rows: [account] } = await query<AccountStatusRow>(
-      'SELECT status,role FROM users WHERE id=$1 LIMIT 1',
+      `SELECT status,role,to_jsonb(users)->>'password_changed_at' AS password_changed_at FROM users WHERE id=$1 LIMIT 1`,
       [decoded.userId],
     );
     if (!account) return R.unauthorized(res, 'Account no longer exists');
+    const changedAt = account.password_changed_at ? new Date(account.password_changed_at).getTime() : 0;
+    // New JWTs bind to the exact credential version. Pre-release JWTs
+    // remain valid only when issued after the last password change.
+    if (decoded.credentialChangedAt !== undefined ? decoded.credentialChangedAt !== changedAt
+      : changedAt > (Number(decoded.iat || 0) + 1) * 1000) {
+      return R.unauthorized(res, 'Password changed; sign in again');
+    }
     if (account.role !== decoded.role) return R.unauthorized(res, 'Account role has changed');
     if (account.status === 'PENDING') {
       return R.forbidden(res, 'Account approval is pending');

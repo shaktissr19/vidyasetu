@@ -45,8 +45,8 @@ export default function HomeworkSection({ notify }: StudentSectionProps) {
   const [attachmentUrl, setAttachmentUrl] = useState('');
 
   const listQuery = useQuery<StudentHomeworkItem[]>({
-    queryKey: ['student-homework', filter],
-    queryFn: async () => (await getStudentHomework(filter === 'ALL' ? undefined : filter)).data.data || [],
+    queryKey: ['student-homework'],
+    queryFn: async () => (await getStudentHomework()).data.data || [],
     staleTime: 15_000,
   });
 
@@ -82,13 +82,14 @@ export default function HomeworkSection({ notify }: StudentSectionProps) {
     onError: (error: unknown) => notify(`⚠️ ${apiErrorText(error, 'Homework submission failed')}`),
   });
 
-  const items = listQuery.data || [];
+  const allItems = listQuery.data || [];
+  const items = allItems.filter(item => filter === 'ALL' || (filter === 'PENDING' && !item.submission_id) || (filter === 'SUBMITTED' && ['SUBMITTED','LATE'].includes(item.submission_status || '')) || (filter === 'REVIEWED' && ['REVIEWED','RETURNED'].includes(item.submission_status || '')));
   const selected = detailQuery.data;
   const summary = useMemo(() => ({
-    pending: items.filter(item => !item.submission_id).length,
-    submitted: items.filter(item => ['SUBMITTED', 'LATE'].includes(item.submission_status || '')).length,
-    reviewed: items.filter(item => ['REVIEWED', 'RETURNED'].includes(item.submission_status || '')).length,
-  }), [items]);
+    pending: allItems.filter(item => !item.submission_id).length,
+    submitted: allItems.filter(item => ['SUBMITTED', 'LATE'].includes(item.submission_status || '')).length,
+    reviewed: allItems.filter(item => ['REVIEWED', 'RETURNED'].includes(item.submission_status || '')).length,
+  }), [allItems]);
 
   return (
     <>
@@ -100,9 +101,9 @@ export default function HomeworkSection({ notify }: StudentSectionProps) {
       </div>
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(160px,1fr))', gap: 12, marginBottom: 16 }}>
-        <div className={styles.card}><b>{summary.pending}</b><div style={{ opacity: .65, fontSize: 13 }}>To do</div></div>
-        <div className={styles.card}><b>{summary.submitted}</b><div style={{ opacity: .65, fontSize: 13 }}>Submitted</div></div>
-        <div className={styles.card}><b>{summary.reviewed}</b><div style={{ opacity: .65, fontSize: 13 }}>Reviewed / returned</div></div>
+        <div className={styles.card}><b>{listQuery.isError || listQuery.isLoading ? '—' : summary.pending}</b><div style={{ opacity: .65, fontSize: 13 }}>To do</div></div>
+        <div className={styles.card}><b>{listQuery.isError || listQuery.isLoading ? '—' : summary.submitted}</b><div style={{ opacity: .65, fontSize: 13 }}>Submitted</div></div>
+        <div className={styles.card}><b>{listQuery.isError || listQuery.isLoading ? '—' : summary.reviewed}</b><div style={{ opacity: .65, fontSize: 13 }}>Reviewed / returned</div></div>
       </div>
 
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 14 }}>
@@ -120,7 +121,7 @@ export default function HomeworkSection({ notify }: StudentSectionProps) {
       {listQuery.isError && <div className={styles.error}>{apiErrorText(listQuery.error, 'Could not load homework')}</div>}
       {listQuery.isLoading && <div className={styles.loading}>Loading homework…</div>}
 
-      <div style={{ display: 'grid', gridTemplateColumns: selectedId ? 'minmax(260px,.85fr) minmax(320px,1.15fr)' : '1fr', gap: 16, alignItems: 'start' }}>
+      <div className={selectedId ? styles.homeworkSplit : styles.homeworkSingle}>
         <div className={styles.card}>
           <div className={styles.cardTitle}>Assigned work</div>
           {items.map(item => (
@@ -140,7 +141,7 @@ export default function HomeworkSection({ notify }: StudentSectionProps) {
               <div style={{ fontSize: 13, opacity: .78, marginTop: 9, lineHeight: 1.5 }}>{item.description.slice(0, 150)}{item.description.length > 150 ? '…' : ''}</div>
             </button>
           ))}
-          {!listQuery.isLoading && !items.length && <div className={styles.empty}>No homework matches this view.</div>}
+          {!listQuery.isLoading && !listQuery.isError && !items.length && <div className={styles.empty}>No homework matches this view.</div>}
         </div>
 
         {selectedId && (

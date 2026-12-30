@@ -8,6 +8,7 @@ export const metadata = {
 const SECTION_IDS = new Set<StudentSectionId>([
   'dashboard',
   'subjects',
+  'syllabus',
   'homework',
   'ai',
   'doubts',

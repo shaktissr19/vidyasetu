@@ -40,6 +40,7 @@ apply_if_missing() {
     "${PSQL[@]}" -f "database/migrations/$file"
   fi
 }
+apply_if_missing 039_personalized_adaptive_learning_v2.sql "SELECT to_regclass('public.student_adaptive_preferences') IS NOT NULL AND to_regclass('public.student_daily_learning_plans') IS NOT NULL AND to_regclass('public.student_daily_learning_plan_items') IS NOT NULL AND EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='student_daily_learning_plan_items' AND column_name='evidence_snapshot');"
 apply_if_missing 044_learning_entitlements_canonical_runtime.sql "SELECT to_regclass('public.learning_entitlements') IS NOT NULL AND (SELECT COUNT(*) FROM information_schema.columns WHERE table_schema='public' AND table_name IN ('learning_resources','learning_assessments') AND column_name='access_requirement')=2;"
 apply_if_missing 045_learning_ai_content_creator.sql "SELECT to_regclass('public.learning_creator_jobs') IS NOT NULL AND to_regclass('public.learning_creator_sources') IS NOT NULL AND to_regclass('public.learning_creator_outputs') IS NOT NULL;"
 apply_if_missing 046_learning_creator_source_discovery.sql "SELECT to_regclass('public.learning_source_discovery_candidates') IS NOT NULL AND EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='learning_creator_jobs' AND column_name='submitted_to_learning_at');"

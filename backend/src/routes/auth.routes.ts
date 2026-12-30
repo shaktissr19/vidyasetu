@@ -4,7 +4,7 @@ import * as ctrl from '../controllers/auth.controller';
 import * as registrationCtrl from '../controllers/registration.controller';
 import { validate } from '../middleware/validate.middleware';
 import { authenticate } from '../middleware/auth.middleware';
-import { otpLimiter, platformAdminLoginLimiter } from '../middleware/rateLimit.middleware';
+import { otpLimiter, platformAdminLoginLimiter, passwordChangeLimiter } from '../middleware/rateLimit.middleware';
 
 const router = Router();
 
@@ -31,13 +31,13 @@ const verifyOtpSchema = z.object({
 
 const loginSchema = z.object({
   identifier: z.string().trim().min(3).max(180),
-  password: passwordSchema,
+  password: z.string().min(1).max(256),
   deviceInfo: z.string().max(500).optional(),
 });
 
 const platformAdminLoginSchema = z.object({
   identifier: z.string().trim().min(3).max(180),
-  password: passwordSchema,
+  password: z.string().min(1).max(256),
   deviceInfo: z.string().max(500).optional(),
 });
 
@@ -118,9 +118,9 @@ const profileSchema = z.object({
   language: languageSchema.optional(),
   profilePhoto: z.string().url().optional(),
 });
-const setPasswordSchema = z.object({ currentPassword: z.string().max(128).nullable().optional(), newPassword: passwordSchema });
+const setPasswordSchema = z.object({ currentPassword: z.string().max(256).nullable().optional(), newPassword: z.string().min(8).max(256) });
 const forgotPasswordSchema = z.object({ identifier: z.string().trim().min(3).max(180) });
-const resetPasswordSchema = z.object({ identifier: z.string().trim().min(3).max(180), otp: z.string().length(6), newPassword: passwordSchema });
+const resetPasswordSchema = z.object({ identifier: z.string().trim().min(3).max(180), otp: z.string().length(6), newPassword: z.string().min(8).max(256) });
 
 router.get('/student-registration-options', ctrl.getStudentRegistrationOptions);
 router.post('/register/student', validate(registerStudentSchema), registrationCtrl.registerStudent);
@@ -136,7 +136,7 @@ router.post('/logout', validate(logoutSchema), ctrl.logout);
 router.get('/sessions', authenticate, ctrl.getSessions);
 router.post('/sessions/revoke-others', authenticate, validate(revokeOtherSessionsSchema), ctrl.revokeOtherSessions);
 router.patch('/profile', authenticate, validate(profileSchema), ctrl.updateProfile);
-router.post('/set-password', authenticate, validate(setPasswordSchema), ctrl.setPassword);
+router.post('/set-password', authenticate, passwordChangeLimiter, validate(setPasswordSchema), ctrl.setPassword);
 router.get('/me', authenticate, ctrl.getMe);
 
 export = router;

@@ -12,6 +12,7 @@ interface Props {
   data?: StudentPersonalizedJourney;
   loading: boolean;
   error: boolean;
+  offlineAllowed: boolean;
   busy: string;
   onRetry: () => void;
   onStartAssessment: (assessmentId: string) => void | Promise<void>;
@@ -35,6 +36,7 @@ export default function PersonalizedJourneyPanel({
   data,
   loading,
   error,
+  offlineAllowed,
   busy,
   onRetry,
   onStartAssessment,
@@ -53,11 +55,12 @@ export default function PersonalizedJourneyPanel({
       setCachedData(null);
       return;
     }
-    if (error) setCachedData(getPersonalizedJourneySnapshot(userId));
-  }, [data, error, userId]);
+    if (error && offlineAllowed) setCachedData(getPersonalizedJourneySnapshot(userId));
+    else setCachedData(null);
+  }, [data, error, offlineAllowed, userId]);
 
-  const effectiveData = data || cachedData || undefined;
-  const offlineFallback = !data && Boolean(cachedData);
+  const effectiveData = (!error ? data : undefined) || (offlineAllowed ? data || cachedData : undefined) || undefined;
+  const offlineFallback = error && offlineAllowed && Boolean(effectiveData);
 
   if (loading && !effectiveData) {
     return <div className={styles.card} style={{ marginBottom: 18 }}><div className={styles.loading}>{t('आज का निजी लर्निंग प्लान बन रहा है…', 'Building today’s personalized learning journey…')}</div></div>;

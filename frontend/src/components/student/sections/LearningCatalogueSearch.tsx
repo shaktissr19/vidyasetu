@@ -33,7 +33,7 @@ export default function LearningCatalogueSearch({notify}:{notify:(message:string
     try {
       if(item.bookmarked) await removeLearningResourceBookmark(item.id);
       else await bookmarkLearningResource(item.id);
-      await client.invalidateQueries({queryKey:['student-learning-search']});
+      await Promise.all([client.invalidateQueries({queryKey:['student-learning-search']}), client.invalidateQueries({queryKey:['student-learning-home']})]);
       notify(item.bookmarked?'Removed from My Learning':'Added to My Learning');
     } catch { notify('Could not update My Learning. Check your access and try again.'); }
     finally { setBusy(''); }
@@ -45,7 +45,7 @@ export default function LearningCatalogueSearch({notify}:{notify:(message:string
       <button className={saved?styles.primary:styles.secondary} aria-pressed={saved} onClick={()=>{setSaved(true);setOffset(0);}}>My Learning</button>
     </div>
     <form onSubmit={e=>{e.preventDefault();setQuery(draft.trim());setOffset(0);}} style={{marginTop:12}}>
-      <label>Search title, chapter or topic <input value={draft} maxLength={160} onChange={e=>setDraft(e.target.value)} /></label>
+      <label>Search title, chapter or topic <input className={styles.input} value={draft} maxLength={160} onChange={e=>setDraft(e.target.value)} /></label>
       <button className={styles.primary} type="submit">Search</button>
     </form>
     <details style={{marginTop:12}}><summary>Filter subjects and formats</summary>
@@ -54,7 +54,7 @@ export default function LearningCatalogueSearch({notify}:{notify:(message:string
           <input type="checkbox" checked={subjects.includes(subject.id)} onChange={e=>{setSubjects(old=>e.target.checked?[...old,subject.id]:old.filter(id=>id!==subject.id));setOffset(0);}}/>{subject.name}
         </label>)}
       </fieldset>
-      <label>Format <select value={type} onChange={e=>{setType(e.target.value);setOffset(0);}}>
+      <label>Format <select className={styles.select} value={type} onChange={e=>{setType(e.target.value);setOffset(0);}}>
         <option value="">All formats</option>{['ARTICLE','VIDEO','AUDIO','PDF','WORKSHEET','QUESTION_PAPER','QUIZ','IMAGE'].map(t=><option key={t} value={t}>{t.replaceAll('_',' ')}</option>)}
       </select></label>
     </details>

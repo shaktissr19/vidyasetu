@@ -1,17 +1,8 @@
 import type { QueryResultRow } from 'pg';
 import type { UUID } from '@vidyasetu/contracts';
 import { query, transaction } from '../config/db';
-
-interface StudentContextRow extends QueryResultRow {
-  student_id: UUID;
-  grade_level: string;
-  grade_code: string | null;
-  class_name: string | null;
-  school_id: UUID | null;
-  school_name: string | null;
-  board_code: string | null;
-  board_name: string | null;
-}
+import { getLearningAccessContext } from './learningEntitlement.service';
+import { getStudentContext, canonicalGradeCode, resourceScopeSql, PLAYABLE_RESOURCE_SQL, getResourceGovernanceSql, getAcademicLearningProgress } from './studentCanonicalLearning.service';
 
 interface AssessmentQuestionRow extends QueryResultRow {
   id: UUID;
@@ -31,21 +22,6 @@ function appError(message: string, statusCode: number): Error & { statusCode: nu
   return Object.assign(new Error(message), { statusCode });
 }
 
-function canonicalGradeCode(ctx: StudentContextRow): string {
-  if (ctx.grade_code) return ctx.grade_code;
-  const raw = String(ctx.class_name || ctx.grade_level || '').trim().toUpperCase().replace(/[\s-]+/g, '_');
-  if (['PN', 'PRENURSERY', 'PRE_NURSERY'].includes(raw)) return 'PRE_NURSERY';
-  if (raw === 'NURSERY') return 'NURSERY';
-  if (['LKG', 'LOWER_KG', 'LOWER_KINDERGARTEN'].includes(raw)) return 'LKG';
-  if (['UKG', 'UPPER_KG', 'UPPER_KINDERGARTEN'].includes(raw)) return 'UKG';
-  const numeric = raw.match(/^(?:CLASS_)?(\d{1,2})$/);
-  if (numeric) {
-    const value = Number.parseInt(numeric[1], 10);
-    if (value >= 1 && value <= 12) return `CLASS_${value}`;
-  }
-  throw appError('Student grade is not supported by the Learning catalogue', 409);
-}
-
 function gradeNumber(gradeCode: string): number | null {
   const match = gradeCode.match(/^CLASS_(\d{1,2})$/);
   if (!match) return null;
@@ -60,56 +36,6 @@ function gradeLabel(gradeCode: string): string {
   if (gradeCode === 'UKG') return 'UKG';
   const numeric = gradeNumber(gradeCode);
   return numeric ? `Class ${numeric}` : gradeCode.replaceAll('_', ' ');
-}
-
-const PLAYABLE_RESOURCE_SQL = `(
-  (lr.resource_type::text IN ('VIDEO','AUDIO','IMAGE','PDF','WORKSHEET','QUESTION_PAPER') AND NULLIF(BTRIM(lr.file_key),'') IS NOT NULL)
-  OR (lr.resource_type::text IN ('ARTICLE','QUIZ') AND (NULLIF(BTRIM(lr.body_markdown),'') IS NOT NULL OR NULLIF(BTRIM(lr.body_markdown_hi),'') IS NOT NULL))
-  OR (to_jsonb(lr)->>'delivery_mode'='OFFICIAL_EMBED' AND NULLIF(BTRIM(lr.external_url),'') IS NOT NULL)
-)`;
-
-async function getStudentContext(userId: UUID): Promise<StudentContextRow> {
-  const { rows: [student] } = await query<StudentContextRow>(
-    `SELECT s.id AS student_id, s.grade_level, s.grade_code, sc.class_name,
-            s.school_id, sch.name AS school_name,
-            eb.code AS board_code, eb.name AS board_name
-     FROM students s
-     LEFT JOIN school_classes sc ON sc.id=s.class_id
-     LEFT JOIN schools sch ON sch.id=s.school_id
-     LEFT JOIN education_boards eb ON eb.id=sch.board_id
-     WHERE s.user_id=$1 AND s.status='ACTIVE'`,
-    [userId],
-  );
-  if (!student) throw appError('Student profile not found', 404);
-  return student;
-}
-
-function resourceScopeSql(boardParam: number, gradeCodeParam: number, classParam: number): string {
-  return `
-    (
-      EXISTS (
-        SELECT 1
-        FROM learning_resource_grades lrg
-        JOIN education_grade_levels egl ON egl.id=lrg.grade_id
-        WHERE lrg.resource_id=lr.id AND egl.code=$${gradeCodeParam}
-      )
-      OR (
-        NOT EXISTS (SELECT 1 FROM learning_resource_grades lrg0 WHERE lrg0.resource_id=lr.id)
-        AND (
-          ($${classParam}::int IS NULL AND lr.class_min IS NULL AND lr.class_max IS NULL)
-          OR (
-            $${classParam}::int IS NOT NULL
-            AND (lr.class_min IS NULL OR lr.class_min <= $${classParam})
-            AND (lr.class_max IS NULL OR lr.class_max >= $${classParam})
-          )
-        )
-      )
-    )
-    AND EXISTS (
-      SELECT 1 FROM learning_resource_boards lrb
-      JOIN education_boards eb ON eb.id=lrb.board_id
-      WHERE lrb.resource_id=lr.id AND (eb.code='COMMON' OR eb.code=$${boardParam})
-    )`;
 }
 
 function assessmentScopeSql(boardParam: number, classParam: number): string {
@@ -146,9 +72,10 @@ export async function getLearningHome(userId: UUID) {
          AND lr.visibility IN ('PUBLIC','REGISTERED','CLASS_ONLY')
          AND ${PLAYABLE_RESOURCE_SQL}
          AND ${resourceScopeSql(2, 3, 4)}
+         AND ${await getResourceGovernanceSql()}
        ORDER BY slrp.last_accessed DESC NULLS LAST, lr.is_featured_public DESC, lr.sort_order, lr.published_at DESC NULLS LAST
        LIMIT 12`,
-      [student.student_id, board, gradeCode, grade],
+      [student.student_id, board, gradeCode, grade, student.medium, student.school_id],
     ),
     query(
       `SELECT la.id, la.public_slug, la.title, la.summary, la.assessment_type,
@@ -174,9 +101,12 @@ export async function getLearningHome(userId: UUID) {
       `SELECT lr.id, lr.public_slug, lr.title, lr.category, b.created_at
        FROM student_learning_bookmarks b
        JOIN learning_resources lr ON lr.id=b.resource_id
-       WHERE b.student_id=$1
+       WHERE b.student_id=$1 AND lr.review_status='PUBLISHED'
+         AND lr.visibility IN ('PUBLIC','REGISTERED','CLASS_ONLY')
+         AND ${PLAYABLE_RESOURCE_SQL} AND ${resourceScopeSql(2, 3, 4)}
+         AND ${await getResourceGovernanceSql()}
        ORDER BY b.created_at DESC LIMIT 8`,
-      [student.student_id],
+      [student.student_id, board, gradeCode, grade, student.medium, student.school_id],
     ),
     query(
       `SELECT sla.id, sla.assessment_id, la.title, sla.status, sla.percentage::float,
@@ -187,14 +117,7 @@ export async function getLearningHome(userId: UUID) {
        ORDER BY sla.started_at DESC LIMIT 6`,
       [student.student_id],
     ),
-    query(
-      `SELECT COUNT(*)::int AS started,
-              COUNT(*) FILTER (WHERE is_completed)::int AS completed,
-              COALESCE(AVG(progress_pct),0)::float AS average_progress
-       FROM student_learning_resource_progress
-       WHERE student_id=$1`,
-      [student.student_id],
-    ),
+    getAcademicLearningProgress(userId),
   ]);
 
   return {
@@ -207,7 +130,7 @@ export async function getLearningHome(userId: UUID) {
       boardCode: board,
       boardName: student.board_name || 'Cross-board / Common Learning',
     },
-    progress: progress.rows[0] || { started: 0, completed: 0, average_progress: 0 },
+    progress: { started: progress.started, completed: progress.completed, average_progress: progress.average_progress, total: progress.total },
     recommendedResources: resources.rows,
     assessments: assessments.rows,
     bookmarks: bookmarks.rows,
@@ -414,4 +337,16 @@ export async function submitAssessment(
 
     return { ...result, feedback };
   });
+}
+
+export async function getScopedAssessmentIds(userId: UUID, ids: string[]): Promise<Set<string>> {
+  if (!ids.length) return new Set();
+  const [student,access] = await Promise.all([getStudentContext(userId),getLearningAccessContext(userId)]);
+  const {rows}=await query(`SELECT la.id FROM learning_assessments la WHERE la.id=ANY($1::uuid[])
+    AND la.review_status='PUBLISHED' AND la.visibility IN ('PUBLIC','REGISTERED','CLASS_ONLY')
+    AND ${assessmentScopeSql(2,3)}
+    AND (COALESCE(to_jsonb(la)->>'access_requirement','REGISTERED') IN ('PUBLIC','REGISTERED')
+      OR (to_jsonb(la)->>'access_requirement'='SUBSCRIBER' AND $4::boolean))`,
+    [ids,student.board_code||'COMMON',gradeNumber(canonicalGradeCode(student)),access.subscriberAccess]);
+  return new Set(rows.map(row=>String(row.id)));
 }

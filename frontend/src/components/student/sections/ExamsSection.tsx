@@ -17,6 +17,7 @@ import type { StudentSectionProps } from '@/types/studentPortal';
 import styles from '../StudentPortal.module.css';
 
 type PortalExam = CompetitionExamV2 & {
+  type?: string;
   subject_codes?: string[] | null;
   max_marks?: string | number | null;
   marks_per_question?: string | number | null;
@@ -128,7 +129,7 @@ export default function ExamsSection({ notify, refreshDashboard }: StudentSectio
       await qc.invalidateQueries({ queryKey: ['my-exams'] });
       await refreshDashboard();
     },
-    onError: (error: unknown) => notify(`⚠️ ${apiErrorText(error, 'Competition request failed')}`),
+    onError: (error: unknown) => notify(`⚠️ ${apiErrorText(error, 'Exam request failed')}`),
   });
 
   const startMutation = useMutation({
@@ -139,7 +140,7 @@ export default function ExamsSection({ notify, refreshDashboard }: StudentSectio
       setResult(null);
       setNow(Date.now());
     },
-    onError: (error: unknown) => notify(`⚠️ ${apiErrorText(error, 'Competition request failed')}`),
+    onError: (error: unknown) => notify(`⚠️ ${apiErrorText(error, 'Exam request failed')}`),
   });
 
   const submitMutation = useMutation({
@@ -159,7 +160,7 @@ export default function ExamsSection({ notify, refreshDashboard }: StudentSectio
       await qc.invalidateQueries({ queryKey: ['my-exams'] });
       await refreshDashboard();
     },
-    onError: (error: unknown) => notify(`⚠️ ${apiErrorText(error, 'Competition request failed')}`),
+    onError: (error: unknown) => notify(`⚠️ ${apiErrorText(error, 'Exam request failed')}`),
   });
 
   const remaining = useMemo(() => {
@@ -174,16 +175,18 @@ export default function ExamsSection({ notify, refreshDashboard }: StudentSectio
     if (attempt && remaining === '0:00' && !result && !submitMutation.isPending) submitMutation.mutate();
   }, [remaining]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const exams = examsQuery.data || [];
+  const [examFilter,setExamFilter] = useState<'all'|'school'|'competition'>('school');
+  const exams = (examsQuery.data || []).filter(exam => examFilter === 'all' || (examFilter === 'school' ? exam.type === 'SCHOOL_TEST' : exam.type !== 'SCHOOL_TEST'));
 
   return (
     <>
       <div className={styles.sectionHeader}>
-        <div><h1 className={styles.title}>🏆 Competitions & Challenges</h1><div className={styles.subtitle}>Register for academic competitions, take live challenges and see official results after release.</div></div>
+        <div><h1 className={styles.title}>🏆 Exams & Competitions</h1><div className={styles.subtitle}>School tests and competitions are shown separately. Results appear after official release.</div></div>
       </div>
 
-      {examsQuery.isLoading && <div className={styles.loading}>Loading competitions…</div>}
-      {examsQuery.isError && <div className={styles.error}>{apiErrorText(examsQuery.error, 'Competition request failed')}</div>}
+      <nav className={styles.learningTabs} aria-label="Exam categories">{([["school","School tests"],["competition","Competitions"],["all","All"]] as const).map(([id,label])=><button key={id} aria-pressed={examFilter===id} className={examFilter===id?styles.primary:styles.secondary} onClick={()=>setExamFilter(id)}>{label}</button>)}</nav>
+      {examsQuery.isLoading && <div className={styles.loading}>Loading exams…</div>}
+      {examsQuery.isError && <div className={styles.error}>{apiErrorText(examsQuery.error, 'Exam request failed')}</div>}
       {exams.map(exam => {
         const maxMarks = Number(exam.max_marks || Number(exam.total_questions || 0) * Number(exam.marks_per_question || 0));
         const resultReleased = exam.status === 'COMPLETED' && exam.total_marks != null;
@@ -217,7 +220,7 @@ export default function ExamsSection({ notify, refreshDashboard }: StudentSectio
             <div className={styles.examActions}>
               {exam.status === 'REGISTRATION_OPEN' && !exam.registration_id && <button className={styles.primary} disabled={registerMutation.isPending} onClick={() => registerMutation.mutate(exam.id)}>Register</button>}
               {exam.status === 'REGISTRATION_OPEN' && exam.registration_id && <span className={styles.statusResolved}>✅ Registered</span>}
-              {exam.status === 'LIVE' && exam.attempt_status !== 'SCORED' && <button className={styles.primary} disabled={startMutation.isPending} onClick={() => startMutation.mutate(exam.id)}>{exam.attempt_status === 'IN_PROGRESS' ? 'Continue Challenge →' : 'Start Challenge →'}</button>}
+              {exam.status === 'LIVE' && exam.attempt_status !== 'SCORED' && <button className={styles.primary} disabled={startMutation.isPending} onClick={() => startMutation.mutate(exam.id)}>{exam.attempt_status === 'IN_PROGRESS' ? 'Continue exam' : 'Start exam'}</button>}
               {exam.status === 'COMPLETED' && !exam.attempt_id && <span className={styles.muted}>No attempt recorded</span>}
             </div>
           </div>

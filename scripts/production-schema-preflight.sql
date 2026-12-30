@@ -20,6 +20,13 @@ SELECT
     WHERE table_schema='public'
       AND table_name='learning_resources'
       AND column_name IN ('delivery_mode','rights_status','asset_id','difficulty','transcript','alt_text'))=6
+  AND to_regclass('public.learning_resource_grades') IS NOT NULL
+  AND to_regclass('public.student_daily_learning_plans') IS NOT NULL
+  AND to_regclass('public.student_daily_learning_plan_items') IS NOT NULL
+  AND to_regclass('public.student_adaptive_preferences') IS NOT NULL
+  AND EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='student_daily_learning_plan_items' AND column_name='evidence_snapshot')
+  AND to_regclass('public.learning_asset_nodes') IS NOT NULL
+  AND to_regclass('public.learning_asset_moderation') IS NOT NULL
   AND to_regclass('public.curriculum_topic_concepts') IS NOT NULL
   AND to_regclass('public.student_learning_preferences') IS NOT NULL
   AND EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='curriculum_versions' AND column_name='verified_at')

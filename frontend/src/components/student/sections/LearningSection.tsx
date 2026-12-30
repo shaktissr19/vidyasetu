@@ -19,9 +19,10 @@ import {
   type LearningHomeAssessment,
   type StudentLearningAssessmentDetail,
 } from '@/services/studentService';
-import { updateLearningProgressResilient } from '@/lib/offlineLearning';
+import { updateLearningProgressResilient, isNetworkOnlyFailure } from '@/lib/offlineLearning';
 import useAuthStore from '@/store/authStore';
 import type { StudentSectionProps } from '@/types/studentPortal';
+import ConceptMasteryPanel from './ConceptMasteryPanel';
 import SubjectsSection from './SubjectsSection';
 import LearningCatalogueSearch from './LearningCatalogueSearch';
 import AdaptiveLearningPanel from './AdaptiveLearningPanel';
@@ -32,6 +33,7 @@ import styles from '../StudentPortal.module.css';
 export default function LearningSection(props: StudentSectionProps) {
   const queryClient = useQueryClient();
   const user = useAuthStore((state) => state.user);
+  const [tab, setTab] = useState<'overview'|'catalogue'|'practice'|'growth'|'progress'|'legacy'>('overview');
   const [activeAssessment, setActiveAssessment] = useState<StudentLearningAssessmentDetail | null>(null);
   const [attemptId, setAttemptId] = useState('');
   const [answers, setAnswers] = useState<Record<string, string>>({});
@@ -67,6 +69,10 @@ export default function LearningSection(props: StudentSectionProps) {
   async function refreshHome(): Promise<void> {
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: ['student-learning-home'] }),
+      queryClient.invalidateQueries({ queryKey: ['student-dashboard'] }),
+      queryClient.invalidateQueries({ queryKey: ['student-canonical-catalogue'] }),
+      queryClient.invalidateQueries({ queryKey: ['canonical-learning-catalogue'] }),
+      queryClient.invalidateQueries({ queryKey: ['student-learning-search'] }),
       queryClient.invalidateQueries({ queryKey: ['student-diagnostic-profile'] }),
       queryClient.invalidateQueries({ queryKey: ['student-personalized-journey'] }),
     ]);
@@ -133,6 +139,7 @@ export default function LearningSection(props: StudentSectionProps) {
         getStudentLearningAssessment(assessment.id),
         startStudentLearningAssessment(assessment.id),
       ]);
+      setTab('practice');
       setActiveAssessment(detailResponse.data.data);
       setAttemptId(attemptResponse.data.data.id);
     } catch {
@@ -161,15 +168,18 @@ export default function LearningSection(props: StudentSectionProps) {
     <>
       <div className={styles.sectionHeader}>
         <div>
-          <h1 className={styles.title}>📚 Learning Home</h1>
-          <Link href="/syllabus" className={styles.secondary}>📋 My Syllabus & Progress</Link>
+          <h1 className={styles.title}>📚 My Learning</h1>
+
           <div className={styles.subtitle}>
             {home ? `Class ${home.learner.className} · ${home.learner.boardName}` : `Class ${props.student?.classLabel || props.student?.gradeLevel || '—'} · personalised learning, practice and growth`}
           </div>
         </div>
-        <Link href="/learn" target="_blank" className={styles.secondary}>Explore public Learning Library ↗</Link>
+        <Link href="/learn" target="_blank" className={styles.secondary}>Public Learning Library</Link>
       </div>
 
+      <nav className={styles.learningTabs} aria-label="Learning sections">
+        {([['overview','Overview'],['catalogue','Find & save content'],['practice','Practice'],['growth','Beyond school'],['progress','My progress'],['legacy','Classic lessons']] as const).map(([id,label]) => <button key={id} aria-pressed={tab===id} className={tab===id ? styles.primary : styles.secondary} onClick={()=>setTab(id)}>{label}</button>)}
+      </nav>
       {homeQuery.isLoading ? <div className={styles.loading}>Building your class and board learning path…</div> : homeQuery.isError ? (
         <div className={styles.card} style={{ marginBottom: 18 }}>
           <div className={styles.error}>Your personalised Learning Home could not be loaded.</div>
@@ -177,15 +187,15 @@ export default function LearningSection(props: StudentSectionProps) {
         </div>
       ) : home ? (
         <>
-          <div className={styles.card} style={{ marginBottom: 18, background: 'linear-gradient(135deg, rgba(28,112,255,.08), rgba(61,185,138,.08))' }}>
+          {tab === 'overview' && <><div className={styles.card} style={{ marginBottom: 18, background: 'linear-gradient(135deg, rgba(28,112,255,.08), rgba(61,185,138,.08))' }}>
             <div className={styles.cardTitle}>🎯 Your learning path</div>
             <p style={{ color: 'var(--muted)', marginTop: 4 }}>
               VidyaSetu is using your Class {home.learner.className}{home.learner.schoolName ? `, ${home.learner.schoolName}` : ''} and {home.learner.boardName} context. Common cross-board resources remain available alongside board-specific material.
             </p>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3,minmax(0,1fr))', gap: 10, marginTop: 14 }}>
-              <div className={styles.contentItem}><strong style={{ fontSize: 24 }}>{home.progress.started}</strong><div className={styles.contentMeta}>Resources started</div></div>
+              <div className={styles.contentItem}><strong style={{ fontSize: 24 }}>{home.progress.started}</strong><div className={styles.contentMeta}>Academic resources started</div></div>
               <div className={styles.contentItem}><strong style={{ fontSize: 24 }}>{home.progress.completed}</strong><div className={styles.contentMeta}>Completed</div></div>
-              <div className={styles.contentItem}><strong style={{ fontSize: 24 }}>{Math.round(Number(home.progress.average_progress || 0))}%</strong><div className={styles.contentMeta}>Average progress</div></div>
+              <div className={styles.contentItem}><strong style={{ fontSize: 24 }}>{Math.round(Number(home.progress.average_progress || 0))}%</strong><div className={styles.contentMeta}>Academic completion</div></div>
             </div>
           </div>
 
@@ -193,6 +203,7 @@ export default function LearningSection(props: StudentSectionProps) {
             data={journeyQuery.data}
             loading={journeyQuery.isLoading}
             error={journeyQuery.isError}
+            offlineAllowed={isNetworkOnlyFailure(journeyQuery.error)}
             busy={busy}
             onRetry={() => { void journeyQuery.refetch(); }}
             onStartAssessment={(assessmentId) => openAssessment({ id: assessmentId })}
@@ -200,7 +211,8 @@ export default function LearningSection(props: StudentSectionProps) {
             onSkip={skipJourneyItem}
           />
 
-          <AdaptiveLearningPanel
+          </>}
+          {tab === 'progress' && <><AdaptiveLearningPanel
             plan={home.adaptivePlan}
             busy={busy}
             onStartAssessment={(assessmentId) => openAssessment({ id: assessmentId })}
@@ -213,7 +225,8 @@ export default function LearningSection(props: StudentSectionProps) {
             onRetry={() => { void diagnosticQuery.refetch(); }}
           />
 
-          <div className={styles.card} style={{ marginBottom: 18 }}>
+          <ConceptMasteryPanel /></>}
+          {tab === 'practice' && <><div className={styles.card} style={{ marginBottom: 18 }}>
             <div className={styles.cardTitle}>📝 Practice, diagnostic & self-assessment</div>
             <p style={{ color: 'var(--muted)', marginTop: 0 }}>Practice builds skill; short diagnostics improve VidyaSetu&apos;s confidence about what you understand; mastery checks prove learning. None of these are competitions.</p>
             {home.assessments.length === 0 ? <div className={styles.empty}>Practice and diagnostic sets for your class and board are being added.</div> : (
@@ -283,7 +296,8 @@ export default function LearningSection(props: StudentSectionProps) {
             </div>
           )}
 
-          <div className={styles.card} style={{ marginBottom: 18 }}>
+          </>}
+          {tab === 'overview' && <div className={styles.card} style={{ marginBottom: 18 }}>
             <div className={styles.cardTitle}>📘 Recommended academic resources</div>
             {academic.length === 0 ? <div className={styles.empty}>Academic resources for your class are being expanded.</div> : (
               <div className={styles.contentGrid}>
@@ -294,7 +308,7 @@ export default function LearningSection(props: StudentSectionProps) {
                     <div className={styles.contentMeta}>{item.summary}</div>
                     {Number(item.progress_pct) > 0 && <div className={styles.contentMeta}>Progress: {Math.round(Number(item.progress_pct))}%</div>}
                     <div className={styles.contentActions}>
-                      {item.public_slug && <Link href={`/learn/resource/${item.public_slug}`} target="_blank" className={`${styles.miniBtn} ${styles.miniPrimary}`}>Open</Link>}
+                      {item.public_slug && <Link href={`/subjects/resource/${item.id}`} className={`${styles.miniBtn} ${styles.miniPrimary}`}>Open</Link>}
                       <button className={styles.miniBtn} disabled={busy === `bookmark-${item.id}`} onClick={() => toggleBookmark(item.id, item.bookmarked)}>{item.bookmarked ? '★ Saved' : '☆ Save'}</button>
                       {!item.is_completed && <button className={styles.miniBtn} disabled={busy === `progress-${item.id}`} onClick={() => markComplete(item.id)}>Mark complete</button>}
                     </div>
@@ -304,7 +318,8 @@ export default function LearningSection(props: StudentSectionProps) {
             )}
           </div>
 
-          <div className={styles.card} style={{ marginBottom: 18 }}>
+          }
+          {tab === 'growth' && <div className={styles.card} style={{ marginBottom: 18 }}>
             <div className={styles.cardTitle}>🌱 Beyond the syllabus</div>
             <p style={{ color: 'var(--muted)', marginTop: 0 }}>Motivation, study skills, work ethic, social responsibility, digital citizenship, well-being and career awareness are part of learning too.</p>
             {growth.length === 0 ? <div className={styles.empty}>Growth resources for your class are being added.</div> : (
@@ -315,19 +330,19 @@ export default function LearningSection(props: StudentSectionProps) {
                     <div className={styles.contentTitle}>{item.title}</div>
                     <div className={styles.contentMeta}>{item.summary}</div>
                     <div className={styles.contentActions}>
-                      {item.public_slug && <Link href={`/learn/resource/${item.public_slug}`} target="_blank" className={`${styles.miniBtn} ${styles.miniPrimary}`}>Read</Link>}
+                      {item.public_slug && <Link href={`/subjects/resource/${item.id}`} className={`${styles.miniBtn} ${styles.miniPrimary}`}>Read</Link>}
                       <button className={styles.miniBtn} onClick={() => toggleBookmark(item.id, item.bookmarked)}>{item.bookmarked ? '★ Saved' : '☆ Save'}</button>
                     </div>
                   </div>
                 ))}
               </div>
             )}
-          </div>
+          </div>}
         </>
       ) : null}
 
-      <LearningCatalogueSearch notify={props.notify} />
-      <SubjectsSection {...props} />
+      {tab === 'catalogue' && <LearningCatalogueSearch notify={props.notify} />}
+      {tab === 'legacy' && <><div className={styles.card}>Classic school lessons are tracked separately from the published academic resource catalogue.</div>{props.student ? <SubjectsSection {...props} dashboard={undefined} /> : <div className={styles.error}>Student class information is unavailable. Retry the dashboard before opening classic lessons.</div>}</>}
     </>
   );
 }

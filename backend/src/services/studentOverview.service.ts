@@ -1,6 +1,7 @@
 import type { QueryResultRow } from 'pg';
 import type { LanguageCode, UUID } from '@vidyasetu/contracts';
 import { query } from '../config/db';
+import { getAcademicLearningProgress } from './studentCanonicalLearning.service';
 import * as enrollmentService from './enrollment.service';
 
 export interface StudentOverviewRow extends QueryResultRow {
@@ -157,28 +158,42 @@ async function getAcademicRank(
   const { rows: [row] } = await query<AcademicRankRow>(
     `WITH student_scores AS (
        SELECT s2.id AS student_id,
-              AVG(
-                CASE WHEN e.total_questions > 0 AND e.marks_per_question > 0
-                  THEN (ea.total_marks / (e.total_questions * e.marks_per_question)) * 100
-                  ELSE NULL END
-              ) AS avg_pct
+              SUM(ea.total_marks)::numeric / NULLIF(SUM(e.total_questions * e.marks_per_question),0) * 100 AS avg_pct
        FROM students s2
        JOIN exam_attempts ea ON ea.student_id = s2.id AND ea.status = 'SCORED'
        JOIN exams e ON e.id = ea.exam_id AND e.type = 'SCHOOL_TEST'
        WHERE ${scopePredicate}
          AND s2.status = 'ACTIVE'
          AND s2.school_link_status = 'APPROVED'
+         AND s2.grade_level=$3 AND s2.academic_year=$4
+         AND e.status='COMPLETED'
+         AND e.start_time >= make_date(split_part($4,'-',1)::int,4,1)
+         AND e.start_time < make_date(split_part($4,'-',1)::int+1,4,1)
        GROUP BY s2.id
      ), ranked AS (
        SELECT student_id, avg_pct,
-              RANK() OVER (ORDER BY avg_pct DESC NULLS LAST, student_id) AS rank
+              RANK() OVER (ORDER BY avg_pct DESC NULLS LAST) AS rank
        FROM student_scores
      )
      SELECT rank, ROUND(avg_pct::numeric, 1) AS average
      FROM ranked WHERE student_id = $2`,
-    [scopeValue, student.id],
+    [scopeValue, student.id, student.grade_level, student.academic_year],
   );
   return row ? { rank: Number(row.rank), average: Number(row.average || 0) } : null;
+}
+
+async function getOverviewSubjectProgress(userId: UUID, student: StudentOverviewRow, grade: string) {
+  const {rows:[schema]} = await query("SELECT to_regclass('public.learning_resource_grades') IS NOT NULL AS ready");
+  if (schema?.ready) return { rows: (await getAcademicLearningProgress(userId)).subjects };
+  // Compatibility with pre-catalogue deployments. Production preflight now
+  // requires canonical learning tables; do not silently fall back on API errors.
+  return query<SubjectProgressRow>(`SELECT sub.id AS subject_id,sub.name,sub.name_hi,sub.code,sub.color_hex,
+      COUNT(ci.id)::int AS total_items,COUNT(scp.id) FILTER (WHERE scp.is_completed)::int AS completed_items,
+      ROUND(100.0*COUNT(scp.id) FILTER(WHERE scp.is_completed)/NULLIF(COUNT(ci.id),0)) AS progress_pct
+    FROM subjects sub JOIN chapters ch ON ch.subject_id=sub.id AND ch.class_name=$2 AND ch.is_active
+    JOIN content_items ci ON ci.chapter_id=ch.id AND ci.status='PUBLISHED'
+    LEFT JOIN student_content_progress scp ON scp.content_item_id=ci.id AND scp.student_id=$1
+    WHERE sub.is_active GROUP BY sub.id ORDER BY sub.sort_order,sub.name`,[student.id,grade]);
 }
 
 export async function getDashboard(userId: UUID): Promise<{
@@ -236,6 +251,8 @@ export async function getDashboard(userId: UUID): Promise<{
     classAcademicRank,
     schoolAcademicRank,
     linkSummary,
+    annualTests,
+    unreadResult,
   ] = await Promise.all([
     approvedSchool
       ? query<AttendanceSummaryRow>(
@@ -247,31 +264,16 @@ export async function getDashboard(userId: UUID): Promise<{
           [student.id],
         )
       : Promise.resolve(emptyRows<AttendanceSummaryRow>()),
-    query<SubjectProgressRow>(
-      `SELECT sub.id AS subject_id, sub.name, sub.name_hi, sub.code, sub.color_hex,
-              COUNT(ci.id) AS total_items,
-              COUNT(scp.id) FILTER (WHERE scp.is_completed = TRUE) AS completed_items,
-              ROUND(
-                COUNT(scp.id) FILTER (WHERE scp.is_completed = TRUE)::DECIMAL
-                / NULLIF(COUNT(ci.id), 0) * 100,
-                0
-              ) AS progress_pct
-       FROM subjects sub
-       JOIN chapters ch ON ch.subject_id = sub.id AND ch.class_name = $2 AND ch.is_active = TRUE
-       JOIN content_items ci ON ci.chapter_id = ch.id AND ci.status = 'PUBLISHED'
-       LEFT JOIN student_content_progress scp ON scp.content_item_id = ci.id AND scp.student_id = $1
-       WHERE sub.is_active = TRUE
-       GROUP BY sub.id, sub.name, sub.name_hi, sub.code, sub.color_hex
-       ORDER BY sub.sort_order, sub.name`,
-      [student.id, grade],
-    ),
+    getOverviewSubjectProgress(userId,student,grade),
     query<UpcomingExamRow>(
       `SELECT e.id, e.title, e.title_hi, e.type, e.status, e.start_time, e.end_time,
               e.duration_mins, e.prize_pool, e.subject_codes,
               (er.id IS NOT NULL) AS registered
        FROM exams e
        LEFT JOIN exam_registrations er ON er.exam_id = e.id AND er.student_id = $1
-       WHERE e.status IN ('REGISTRATION_OPEN', 'LIVE')
+       WHERE e.status IN ('REGISTRATION_OPEN', 'REGISTRATION_CLOSED', 'LIVE')
+         AND e.end_time > NOW()
+         AND (e.start_time > NOW() OR e.status='LIVE')
          AND ($2 = ANY(e.class_names) OR cardinality(e.class_names) = 0)
          AND (e.school_id IS NULL OR ($3::uuid IS NOT NULL AND e.school_id = $3::uuid))
        ORDER BY e.start_time ASC
@@ -292,7 +294,7 @@ export async function getDashboard(userId: UUID): Promise<{
               ) AS percentage
        FROM exam_attempts ea
        JOIN exams e ON e.id = ea.exam_id
-       WHERE ea.student_id = $1 AND ea.status = 'SCORED'
+       WHERE ea.student_id = $1 AND ea.status = 'SCORED' AND e.status='COMPLETED'
        ORDER BY ea.submitted_at DESC
        LIMIT 8`,
       [student.id],
@@ -323,6 +325,7 @@ export async function getDashboard(userId: UUID): Promise<{
           `SELECT a.id, a.title, a.body, a.is_pinned, a.published_at, a.expires_at
            FROM announcements a
            WHERE a.school_id = $1
+             AND a.published_at <= NOW()
              AND (a.expires_at IS NULL OR a.expires_at > NOW())
              AND ('STUDENT' = ANY(a.target_roles))
              AND (cardinality(a.target_classes) = 0 OR $2 = ANY(a.target_classes))
@@ -334,18 +337,18 @@ export async function getDashboard(userId: UUID): Promise<{
     getAcademicRank(student, 'class'),
     getAcademicRank(student, 'school'),
     enrollmentService.getStudentLinkSummary(userId),
+    approvedSchool ? query(`SELECT COUNT(*)::int AS count,
+      ROUND(SUM(ea.total_marks)::numeric / NULLIF(SUM(e.total_questions * e.marks_per_question),0) * 100,1) AS average
+      FROM exam_attempts ea JOIN exams e ON e.id=ea.exam_id
+      WHERE ea.student_id=$1 AND ea.status='SCORED' AND e.type='SCHOOL_TEST' AND e.status='COMPLETED'
+        AND e.start_time >= make_date(split_part($2,'-',1)::int,4,1)
+        AND e.start_time < make_date(split_part($2,'-',1)::int+1,4,1)`,[student.id,student.academic_year]) : Promise.resolve({ rows: [] }),
+    query(`SELECT COUNT(*)::int AS count FROM notifications WHERE user_id=$1 AND NOT is_read`,[userId]),
   ]);
 
   const recentResults = recentResultsResult.rows;
-  const schoolTests = recentResults.filter((row) => row.type === 'SCHOOL_TEST');
-  const academicAverage = schoolTests.length
-    ? Number(
-        (
-          schoolTests.reduce((sum, row) => sum + Number(row.percentage || 0), 0)
-          / schoolTests.length
-        ).toFixed(1),
-      )
-    : null;
+  const annual = annualTests.rows[0];
+  const academicAverage = annual?.average == null ? null : Number(annual.average);
 
   return {
     student: {
@@ -378,11 +381,11 @@ export async function getDashboard(userId: UUID): Promise<{
       average: academicAverage,
       classRank: classAcademicRank?.rank || null,
       schoolRank: schoolAcademicRank?.rank || null,
-      scoredSchoolTests: schoolTests.length,
+      scoredSchoolTests: Number(annual?.count || 0),
     },
     timetable: timetableResult.rows,
     announcements: announcementResult.rows,
     notifications: notificationResult.rows,
-    unreadNotifications: notificationResult.rows.filter((row) => !row.is_read).length,
+    unreadNotifications: Number(unreadResult.rows[0]?.count || 0),
   };
 }

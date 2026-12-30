@@ -28,3 +28,60 @@
   border-color: var(--surface-border, #D5DFEA);
   box-shadow: var(--surface-shadow, 0 4px 16px rgba(13,27,62,.06));
 }
+
+/* Student workspace theme: semantic surfaces and readable navigation. */
+.shell { background:#E1EAF3; color:#14213D; --student-muted:#475569; }
+.sidebar { background:#243B63; color:#F6F9FF; scrollbar-color:#758DAC #243B63; }
+.profile { padding:20px 18px 16px; }
+.avatar { background:#DCEAF9; color:#243B63; font-weight:800; font-size:20px; width:46px; height:46px; }
+.profileName { color:#fff; }
+.profileMeta { color:#E1EAF6; opacity:1; }
+.sideNav { padding:8px 10px 16px; }
+.navGroup { padding:5px 0 9px; }
+.navLabel { padding:8px 12px 4px; font-size:11px; letter-spacing:.07em; text-transform:uppercase; font-weight:800; color:#D4E1F3; }
+.sideButton { color:#F4F7FC; opacity:1; min-height:42px; padding:10px 12px; border-radius:8px; font-weight:600; font-size:14px; text-align:left; }
+.sideIcon { opacity:1; }
+.sideButton:hover { background:#36557F; color:#fff; }
+.sideButtonActive,.sideButtonActive:hover { background:#FFB477; color:#14213D; border-left-color:#FF8A3D; font-weight:800; }
+.card,.examCard,.doubt,.chat,.subjectCard { background:#FCFDFF; color:#14213D; border:1px solid #B9C9DB; box-shadow:0 3px 10px #243B6310; }
+.contentItem,.chapter,.downloadRow { background:#EDF3FA; border:1px solid #B9C9DB; color:#14213D; }
+.stat { background:#EDF6FF; border:1px solid #AEC5DF; border-left:4px solid var(--accent,#243B63); }
+.stat:nth-child(2) { background:#E8F5EE; border-color:#A5CCB6; border-left-color:var(--accent,#237C51); }
+.stat:nth-child(3) { background:#F2ECFA; border-color:#C9B9DF; border-left-color:var(--accent,#6C4098); }
+.stat:nth-child(4) { background:#FFF1E3; border-color:#DAB999; border-left-color:var(--accent,#BD5600); }
+.statLabel,.statSub,.muted,.subtitle,.contentMeta,.activityMeta,.doubtMeta,.examMeta,.downloadMeta,.infoLabel,.calNum { color:#475569; }
+.subjectPct,.tag,.contentType,.statusRegistration { color:#9C4000; }
+.primary { color:#14213D; background:#FF9B55; border:1px solid #BA570B; font-weight:800; }
+.primary:hover:not(:disabled) { background:#FFB477; color:#14213D; }
+.secondary { background:#F8FAFC; color:#243B63; border:1px solid #9EB3CC; }
+.miniPrimary { color:#873500; border-color:#AE6A36; }
+.empty { background:#EBF1F7; color:#475569; border:1px dashed #9BADBF; box-shadow:none; }
+.input,.textarea,.select { background:#fff; border:1px solid #899EB6; color:#14213D; }
+.input::placeholder,.textarea::placeholder { color:#64748B; }
+.shell :is(button,a,input,select,textarea,summary):focus-visible { outline:3px solid #1356A2; outline-offset:3px; }
+.sidebar :is(button,a):focus-visible { outline-color:#FEE2B8; }
+.learningTabs { display:flex; gap:9px; flex-wrap:wrap; margin:0 0 20px; }
+.homeworkSplit { display:grid; grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr); gap:16px; align-items:start; }
+.homeworkSingle { display:grid; grid-template-columns:minmax(0,1fr); gap:16px; }
+.report { background:#FCFDFF; border:2px solid #243B63; max-width:1050px; }
+.reportHead { background:#243B63; border-radius:10px; color:#fff; padding:18px; border:0; }
+.reportHead .muted { color:#E3EBF6; }
+.studentInfo { background:#E9F0F8; border:1px solid #BFCDDC; padding:14px; border-radius:10px; }
+.table th { background:#243B63; color:#fff; }
+.table tbody tr:nth-child(even) { background:#EAF1F8; }
+.report .card { background:#E8F2FC; border-color:#A8BFD7; }
+.report .card:nth-child(2) { background:#E8F5EE; border-color:#A5CCB6; }
+@media(max-width:760px) {
+  .homeworkSplit { grid-template-columns:minmax(0,1fr); }
+  .sectionHeader { flex-wrap:wrap; }
+  .report { padding:14px; }
+  .learningTabs > button { flex:1 1 130px; }
+}
+@media print {
+  .shell :global(.global-topbar),.shell :global(.mobile-bottom-nav),.sidebar,.sectionHeader,.toast { display:none!important; }
+  .shell,.layout,.main { background:white!important; margin:0!important; padding:0!important; min-height:0; }
+  .report,.reportHead,.report .card,.studentInfo,.table th,.table tbody tr:nth-child(even) { background:white!important; color:#111!important; box-shadow:none!important; }
+  .reportHead .muted { color:#333!important; }
+  .report { max-width:none; border:1px solid #333; }
+  .table tr { break-inside:avoid; }
+}

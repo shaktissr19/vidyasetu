@@ -119,6 +119,7 @@ jobs:
             027_student_concept_mastery_runtime.sql \
             028_grounded_ai_doubt_resolution.sql \
             036_learning_content_quality_governance.sql \
+            039_personalized_adaptive_learning_v2.sql \
             044_learning_entitlements_canonical_runtime.sql \
             045_learning_ai_content_creator.sql \
             046_learning_creator_source_discovery.sql \

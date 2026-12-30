@@ -119,6 +119,7 @@ export async function register(
     throw Object.assign(new Error('This exam is not available for your class'), { statusCode: 403 });
   }
   const now = new Date();
+  if (now >= new Date(exam.end_time)) throw Object.assign(new Error('This exam has ended'), { statusCode: 409 });
   if (exam.registration_start && now < new Date(exam.registration_start)) {
     throw Object.assign(new Error('Registration has not opened yet'), { statusCode: 400 });
   }
@@ -176,7 +177,7 @@ export async function startAttempt(
     throw Object.assign(new Error('This exam is not available for your class'), { statusCode: 403 });
   }
   const now = new Date();
-  if (v2 && exam.type === 'OLYMPIAD' && (now < new Date(exam.start_time) || now >= new Date(exam.end_time))) {
+  if (now < new Date(exam.start_time) || now >= new Date(exam.end_time)) {
     throw Object.assign(new Error('Competition attempt can start only inside the scheduled competition window'), { statusCode: 409 });
   }
 

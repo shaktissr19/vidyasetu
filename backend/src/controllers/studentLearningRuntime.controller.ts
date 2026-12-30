@@ -53,8 +53,8 @@ export async function getLearningHome(req: Request, res: Response, next: NextFun
       .filter((action) => action.target.kind === 'ASSESSMENT')
       .map((action) => action.target.id);
     const [allowedPlanResources, allowedPlanAssessments] = await Promise.all([
-      accessibleLearningResourceIds(planResourceIds, access),
-      accessibleLearningAssessmentIds(planAssessmentIds, access),
+      studentCanonicalLearningService.getScopedResourceIds(user.userId,planResourceIds),
+      studentLearningHubService.getScopedAssessmentIds(user.userId,planAssessmentIds),
     ]);
     const entitlementSafeActions = adaptivePlan.actions.filter((action) => (
       action.target.kind === 'RESOURCE'
@@ -98,8 +98,8 @@ export async function getAdaptiveLearningPlan(req: Request, res: Response, next:
     const resourceIds = adaptivePlan.actions.filter((action) => action.target.kind === 'RESOURCE').map((action) => action.target.id);
     const assessmentIds = adaptivePlan.actions.filter((action) => action.target.kind === 'ASSESSMENT').map((action) => action.target.id);
     const [allowedResources, allowedAssessments] = await Promise.all([
-      accessibleLearningResourceIds(resourceIds, access),
-      accessibleLearningAssessmentIds(assessmentIds, access),
+      studentCanonicalLearningService.getScopedResourceIds(user.userId,resourceIds),
+      studentLearningHubService.getScopedAssessmentIds(user.userId,assessmentIds),
     ]);
     const actions = adaptivePlan.actions.filter((action) => (
       action.target.kind === 'RESOURCE'

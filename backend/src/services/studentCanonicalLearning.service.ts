@@ -18,6 +18,8 @@ interface StudentContextRow extends QueryResultRow {
   board_code: string | null;
   board_name: string | null;
   language: string;
+  academic_year: string | null;
+  medium: string;
 }
 
 interface ResourceAccessRow extends QueryResultRow {
@@ -62,7 +64,7 @@ function gradeLabel(gradeCode: string): string {
 
 // Learner catalogues only expose resources that the VidyaSetu player can render.
 // `source_url` is provenance, never a learner playback fallback.
-const PLAYABLE_RESOURCE_SQL = `(
+export const PLAYABLE_RESOURCE_SQL = `(
   (lr.resource_type::text IN ('VIDEO','AUDIO','IMAGE','PDF','WORKSHEET','QUESTION_PAPER')
     AND NULLIF(BTRIM(lr.file_key),'') IS NOT NULL)
   OR (lr.resource_type::text IN ('ARTICLE','QUIZ')
@@ -73,12 +75,13 @@ const PLAYABLE_RESOURCE_SQL = `(
 export async function getStudentContext(userId: UUID): Promise<StudentContextRow> {
   const { rows: [student] } = await query<StudentContextRow>(
     `SELECT s.id AS student_id, s.grade_level, to_jsonb(s)->>'grade_code' AS grade_code, sc.class_name,
-            s.school_id, sch.name AS school_name,u.language,
+            CASE WHEN COALESCE(to_jsonb(s)->>'school_link_status','APPROVED')='APPROVED' THEN s.school_id END AS school_id, sch.name AS school_name,u.language,to_jsonb(s)->>'academic_year' AS academic_year,
+            COALESCE(NULLIF(to_jsonb(sch)->>'medium',''),NULLIF(to_jsonb(sch)->'settings'->>'medium',''),'en') AS medium,
             eb.board_code, eb.board_name
      FROM students s
      JOIN users u ON u.id=s.user_id
-     LEFT JOIN school_classes sc ON sc.id=s.class_id
-     LEFT JOIN schools sch ON sch.id=s.school_id
+     LEFT JOIN school_classes sc ON sc.id=s.class_id AND COALESCE(to_jsonb(s)->>'school_link_status','APPROVED')='APPROVED'
+     LEFT JOIN schools sch ON sch.id=s.school_id AND COALESCE(to_jsonb(s)->>'school_link_status','APPROVED')='APPROVED'
      LEFT JOIN LATERAL (
        SELECT candidate.code AS board_code, candidate.name AS board_name
        FROM education_boards candidate
@@ -101,7 +104,7 @@ export async function getStudentContext(userId: UUID): Promise<StudentContextRow
   if (!student.school_id) {
     const schema = await query("SELECT to_regclass('public.student_learning_preferences') IS NOT NULL AS ready");
     if (schema.rows[0]?.ready) {
-      const { rows:[preference] } = await query(`SELECT eb.code AS board_code,eb.name AS board_name,egl.code AS grade_code,p.language FROM student_learning_preferences p JOIN education_boards eb ON eb.id=p.board_id JOIN education_grade_levels egl ON egl.id=p.grade_id WHERE p.student_id=$1 AND eb.is_active=TRUE AND egl.is_active=TRUE`,[student.student_id]);
+      const { rows:[preference] } = await query(`SELECT eb.code AS board_code,eb.name AS board_name,egl.code AS grade_code,p.language AS medium,p.academic_year FROM student_learning_preferences p JOIN education_boards eb ON eb.id=p.board_id JOIN education_grade_levels egl ON egl.id=p.grade_id WHERE p.student_id=$1 AND eb.is_active=TRUE AND egl.is_active=TRUE`,[student.student_id]);
       if (preference) Object.assign(student,preference);
     }
   }
@@ -147,6 +150,18 @@ function accessSummary(access: LearningAccessContext) {
   };
 }
 
+interface CanonicalCatalogueRow extends QueryResultRow {
+  id: UUID;
+  code: string;
+  name: string;
+  name_hi: string | null;
+  color_hex: string | null;
+  resource_count: number;
+  accessible_resource_count: number;
+  completed_resource_count: number;
+  started_resource_count: number;
+}
+
 export async function getCanonicalLearningCatalogue(userId: UUID) {
   const [student, access] = await Promise.all([
     getStudentContext(userId),
@@ -156,25 +171,26 @@ export async function getCanonicalLearningCatalogue(userId: UUID) {
   const grade = gradeNumber(gradeCode);
   const board = student.board_code || 'COMMON';
 
-  const { rows } = await query(
+  const { rows } = await query<CanonicalCatalogueRow>(
     `SELECT sub.id,
             sub.code,
             sub.name,
-            sub.name_hi,
+            sub.name_hi, sub.color_hex,
             COUNT(DISTINCT lr.id)::int AS resource_count,
             COUNT(DISTINCT lr.id) FILTER (
-              WHERE lr.access_requirement IN ('PUBLIC','REGISTERED')
-                 OR (lr.access_requirement='SUBSCRIBER' AND $4::boolean)
+              WHERE COALESCE(to_jsonb(lr)->>'access_requirement','REGISTERED') IN ('PUBLIC','REGISTERED')
+                 OR (to_jsonb(lr)->>'access_requirement'='SUBSCRIBER' AND $4::boolean)
             )::int AS accessible_resource_count,
             COUNT(DISTINCT lr.id) FILTER (
               WHERE slrp.is_completed=TRUE
-                AND (lr.access_requirement IN ('PUBLIC','REGISTERED')
-                     OR (lr.access_requirement='SUBSCRIBER' AND $4::boolean))
+                AND (COALESCE(to_jsonb(lr)->>'access_requirement','REGISTERED') IN ('PUBLIC','REGISTERED')
+                     OR (to_jsonb(lr)->>'access_requirement'='SUBSCRIBER' AND $4::boolean))
             )::int AS completed_resource_count,
-            COALESCE(AVG(slrp.progress_pct) FILTER (
-              WHERE lr.access_requirement IN ('PUBLIC','REGISTERED')
-                 OR (lr.access_requirement='SUBSCRIBER' AND $4::boolean)
-            ),0)::float AS progress_pct
+            COUNT(DISTINCT lr.id) FILTER (
+              WHERE slrp.resource_id IS NOT NULL
+                AND (COALESCE(to_jsonb(lr)->>'access_requirement','REGISTERED') IN ('PUBLIC','REGISTERED')
+                     OR (to_jsonb(lr)->>'access_requirement'='SUBSCRIBER' AND $4::boolean))
+            )::int AS started_resource_count
      FROM learning_resources lr
      JOIN subjects sub ON sub.id=lr.subject_id
      LEFT JOIN student_learning_resource_progress slrp
@@ -184,9 +200,10 @@ export async function getCanonicalLearningCatalogue(userId: UUID) {
        AND lr.visibility IN ('PUBLIC','REGISTERED','CLASS_ONLY')
        AND ${PLAYABLE_RESOURCE_SQL}
        AND ${resourceScopeSql(2, 3, 5)}
-     GROUP BY sub.id
+       AND ${await getResourceGovernanceSql(6, 7)}
+     GROUP BY sub.id,sub.code,sub.name,sub.name_hi,sub.color_hex
      ORDER BY sub.name`,
-    [student.student_id, board, gradeCode, access.subscriberAccess, grade],
+    [student.student_id, board, gradeCode, access.subscriberAccess, grade, student.medium, student.school_id],
   );
 
   return {
@@ -200,7 +217,7 @@ export async function getCanonicalLearningCatalogue(userId: UUID) {
       boardName: student.board_name || 'Cross-board / Common Learning',
     },
     access: accessSummary(access),
-    subjects: rows,
+    subjects: rows.map(row => ({ ...row, progress_pct: row.accessible_resource_count ? Math.round(100 * row.completed_resource_count / row.accessible_resource_count) : 0 })),
   };
 }
 
@@ -222,7 +239,7 @@ export async function getCanonicalSubjectResources(userId: UUID, subjectId: UUID
   const { rows } = await query(
     `SELECT lr.id, lr.public_slug, lr.title, lr.title_hi, lr.summary, lr.summary_hi,
             to_jsonb(lr)->>'difficulty' AS difficulty,to_jsonb(lr)->>'transcript' AS transcript,to_jsonb(lr)->>'alt_text' AS alt_text,
-            lr.resource_type, lr.category, lr.visibility, lr.access_requirement,
+            lr.resource_type, lr.category, lr.visibility, COALESCE(to_jsonb(lr)->>'access_requirement','REGISTERED') AS access_requirement,
             lr.thumbnail_url, lr.duration_secs, lr.is_offline_ready, lr.is_featured_public,
             lcs.code AS source_code, lcs.name AS source_name,
             COALESCE(slrp.progress_pct,0)::float AS progress_pct,
@@ -236,8 +253,8 @@ export async function getCanonicalSubjectResources(userId: UUID, subjectId: UUID
               ARRAY[]::varchar[]
             ) AS concept_names,
             CASE
-              WHEN lr.access_requirement IN ('PUBLIC','REGISTERED') THEN TRUE
-              WHEN lr.access_requirement='SUBSCRIBER' AND $4::boolean THEN TRUE
+              WHEN COALESCE(to_jsonb(lr)->>'access_requirement','REGISTERED') IN ('PUBLIC','REGISTERED') THEN TRUE
+              WHEN to_jsonb(lr)->>'access_requirement'='SUBSCRIBER' AND $4::boolean THEN TRUE
               ELSE FALSE
             END AS is_accessible
      FROM learning_resources lr
@@ -252,6 +269,7 @@ export async function getCanonicalSubjectResources(userId: UUID, subjectId: UUID
        AND lr.visibility IN ('PUBLIC','REGISTERED','CLASS_ONLY')
        AND ${PLAYABLE_RESOURCE_SQL}
        AND ${resourceScopeSql(2, 3, 5)}
+       AND ${await getResourceGovernanceSql(7, 8)}
      GROUP BY lr.id, lcs.id, slrp.student_id, slrp.resource_id
      ORDER BY
        CASE WHEN COALESCE(slrp.is_completed,FALSE) THEN 2
@@ -259,7 +277,7 @@ export async function getCanonicalSubjectResources(userId: UUID, subjectId: UUID
        lr.is_featured_public DESC,
        lr.sort_order,
        lr.published_at DESC NULLS LAST`,
-    [student.student_id, board, gradeCode, access.subscriberAccess, grade, subjectId],
+    [student.student_id, board, gradeCode, access.subscriberAccess, grade, subjectId, student.medium, student.school_id],
   );
 
   return {
@@ -276,7 +294,7 @@ export async function getCanonicalSubjectResources(userId: UUID, subjectId: UUID
 
 // Shared by discovery and direct access. Parameters $2/$3/$5/$6 are
 // the learner board, grade, language and school respectively.
-function assetScopeSql(): string {
+function assetScopeSql(languageParam = 5, schoolParam = 6, boardParam = 2, gradeParam = 3): string {
   return `       (
          NOT EXISTS (SELECT 1 FROM learning_asset_nodes scoped_node JOIN learning_content_assets scoped_asset ON scoped_asset.id=scoped_node.asset_id WHERE scoped_asset.resource_id=lr.id)
          OR EXISTS (
@@ -284,17 +302,29 @@ function assetScopeSql(): string {
            JOIN learning_content_assets scoped_asset ON scoped_asset.id=scoped_node.asset_id
            WHERE scoped_asset.resource_id=lr.id AND (
              scoped_node.visibility='PUBLIC'
-             OR (scoped_node.board_id=(SELECT id FROM education_boards WHERE code=$2)
-                 AND scoped_node.grade_code=$3
-                 AND scoped_node.medium=CASE WHEN $5='hi' THEN 'hi' ELSE 'en' END
+             OR (scoped_node.board_id=(SELECT id FROM education_boards WHERE code=$${boardParam})
+                 AND scoped_node.grade_code=$${gradeParam}
+                 AND scoped_node.medium=CASE WHEN $${languageParam}='hi' THEN 'hi' ELSE 'en' END
                  AND scoped_node.visibility='CLASS_RESTRICTED')
-             OR (scoped_node.board_id=(SELECT id FROM education_boards WHERE code=$2)
-                 AND scoped_node.grade_code=$3
-                 AND scoped_node.medium=CASE WHEN $5='hi' THEN 'hi' ELSE 'en' END
-                 AND scoped_node.visibility='SCHOOL_PRIVATE' AND scoped_node.school_id=$6::uuid)
+             OR (scoped_node.board_id=(SELECT id FROM education_boards WHERE code=$${boardParam})
+                 AND scoped_node.grade_code=$${gradeParam}
+                 AND scoped_node.medium=CASE WHEN $${languageParam}='hi' THEN 'hi' ELSE 'en' END
+                 AND scoped_node.visibility='SCHOOL_PRIVATE' AND scoped_node.school_id=$${schoolParam}::uuid)
            )
          )
        )`;
+}
+
+export async function getResourceGovernanceSql(languageParam = 5, schoolParam = 6, boardParam = 2, gradeParam = 3): Promise<string> {
+  const { rows: [schema] } = await query(`SELECT to_regclass('public.learning_asset_nodes') IS NOT NULL
+    AND to_regclass('public.learning_content_assets') IS NOT NULL AS scoped,
+    to_regclass('public.learning_asset_moderation') IS NOT NULL AS moderated`);
+  const scope = schema?.scoped ? assetScopeSql(languageParam,schoolParam,boardParam,gradeParam)
+    : `($${languageParam}::text IS NULL OR $${languageParam}::text IS NOT NULL) AND ($${schoolParam}::uuid IS NULL OR $${schoolParam}::uuid IS NOT NULL)`;
+  const moderation = schema?.moderated
+    ? "NOT EXISTS (SELECT 1 FROM learning_asset_moderation m WHERE m.asset_id=lr.asset_id AND m.state='TAKEN_DOWN')"
+    : 'TRUE';
+  return `(${scope}) AND (${moderation})`;
 }
 
 async function assertResourceForLearner(userId: UUID, resourceId: UUID) {
@@ -319,12 +349,11 @@ async function assertResourceForLearner(userId: UUID, resourceId: UUID) {
      FROM learning_resources lr
      WHERE lr.id=$1::uuid
        AND lr.review_status='PUBLISHED'
-       AND NOT EXISTS (SELECT 1 FROM learning_asset_moderation m WHERE m.asset_id=lr.asset_id AND m.state='TAKEN_DOWN')
        AND lr.visibility IN ('PUBLIC','REGISTERED','CLASS_ONLY')
        AND ${PLAYABLE_RESOURCE_SQL}
        AND ${resourceScopeSql(2, 3, 4)}
-       AND ${assetScopeSql()}`,
-    [resourceId, board, gradeCode, grade, student.language, student.school_id],
+       AND ${await getResourceGovernanceSql()}`,
+    [resourceId, board, gradeCode, grade, student.medium, student.school_id],
   );
   if (!resource) throw appError('Learning resource not found for this learner', 404);
   if (!canAccessLearningRequirement(resource.access_requirement, access)) {
@@ -339,7 +368,7 @@ export async function getCanonicalLearningResource(userId: UUID, resourceId: UUI
     `SELECT lr.id, lr.public_slug, lr.title, lr.title_hi, lr.summary, lr.summary_hi,
             lr.body_markdown, lr.body_markdown_hi, to_jsonb(lr)->>'difficulty' AS difficulty,to_jsonb(lr)->>'transcript' AS transcript,to_jsonb(lr)->>'alt_text' AS alt_text,
             lr.resource_type, lr.category,
-            lr.visibility, lr.access_requirement, lr.language,
+            lr.visibility, COALESCE(to_jsonb(lr)->>'access_requirement','REGISTERED') AS access_requirement, lr.language,
             lr.class_min, lr.class_max, lr.thumbnail_url, lr.duration_secs,
             lr.external_url, lr.source_url, lr.file_key, lr.licence, lr.licence_url,
             lr.attribution_text, lr.is_offline_ready, lr.published_at,
@@ -368,7 +397,6 @@ export async function getCanonicalLearningResource(userId: UUID, resourceId: UUI
      LEFT JOIN learning_resource_concepts lrc ON lrc.resource_id=lr.id
      LEFT JOIN learning_concepts lc ON lc.id=lrc.concept_id
      WHERE lr.id=$1::uuid
-       AND NOT EXISTS (SELECT 1 FROM learning_asset_moderation m WHERE m.asset_id=lr.asset_id AND m.state='TAKEN_DOWN')
      GROUP BY lr.id, sub.id, lcs.id, slrp.student_id, slrp.resource_id`,
     [resourceId, student.student_id],
   );
@@ -447,17 +475,16 @@ export async function searchStudentLearning(userId: UUID, filters: StudentCatalo
      LEFT JOIN student_learning_resource_progress p ON p.resource_id=lr.id AND p.student_id=$1::uuid
      WHERE lr.review_status='PUBLISHED'
        AND lr.visibility IN ('PUBLIC','REGISTERED','CLASS_ONLY')
-       AND NOT EXISTS (SELECT 1 FROM learning_asset_moderation m WHERE m.asset_id=lr.asset_id AND m.state='TAKEN_DOWN')
        AND ${PLAYABLE_RESOURCE_SQL}
        AND ${resourceScopeSql(2,3,4)}
-       AND ${assetScopeSql()}
+       AND ${await getResourceGovernanceSql()}
        AND ($8::text='' OR strpos(lower(concat_ws(' ',lr.title,lr.title_hi,lr.summary,lr.subject_label,lr.chapter_label,lr.topic_label,sub.name)),lower($8))>0)
        AND ($9::uuid[] IS NULL OR lr.subject_id=ANY($9))
        AND ($10::text IS NULL OR lr.resource_type::text=$10)
        AND (NOT $11::boolean OR EXISTS(SELECT 1 FROM student_learning_bookmarks b WHERE b.student_id=$1::uuid AND b.resource_id=lr.id))
      ORDER BY lr.published_at DESC NULLS LAST,lr.id
      LIMIT 30 OFFSET $12::int`,
-    [student.student_id,board,gradeCode,grade,student.language,student.school_id,
+    [student.student_id,board,gradeCode,grade,student.medium,student.school_id,
       access.subscriberAccess,filters.q || '',subjects,filters.type || null,Boolean(filters.saved),offset],
   );
   // Locked items may be discoverable within the learner's scope. No media URL
@@ -465,4 +492,33 @@ export async function searchStudentLearning(userId: UUID, filters: StudentCatalo
   return { items: rows.map(({ total_count, ...row }) => ({
     ...row, lock_reason: row.is_accessible ? null : learningAccessLockReason(row.access_requirement, access),
   })), total: Number(rows[0]?.total_count || 0), offset, limit: 30 };
+}
+
+/** Academic resource completion is the same metric everywhere in the Student portal. */
+export async function getAcademicLearningProgress(userId: UUID) {
+  const catalogue = await getCanonicalLearningCatalogue(userId);
+  const subjects = catalogue.subjects.map(row => ({
+    subject_id: row.id as UUID, name: String(row.name), name_hi: row.name_hi as string | null,
+    code: String(row.code), color_hex: row.color_hex as string | null,
+    total_items: Number(row.accessible_resource_count), completed_items: Number(row.completed_resource_count),
+    progress_pct: Number(row.progress_pct), started_items: Number(row.started_resource_count),
+  })).filter(row => row.total_items > 0);
+  const total = subjects.reduce((n, row) => n + row.total_items, 0);
+  const completed = subjects.reduce((n, row) => n + row.completed_items, 0);
+  return { subjects, total, completed, started: subjects.reduce((n, row) => n + row.started_items, 0),
+    average_progress: total ? Math.round(100 * completed / total) : 0 };
+}
+
+export async function getScopedResourceIds(userId: UUID, ids: string[]): Promise<Set<string>> {
+  if (!ids.length) return new Set();
+  const [student, access] = await Promise.all([getStudentContext(userId),getLearningAccessContext(userId)]);
+  const gradeCode = canonicalGradeCode(student);
+  const { rows } = await query(`SELECT lr.id FROM learning_resources lr WHERE lr.id=ANY($1::uuid[])
+    AND lr.review_status='PUBLISHED' AND lr.visibility IN ('PUBLIC','REGISTERED','CLASS_ONLY')
+    AND ${PLAYABLE_RESOURCE_SQL} AND ${resourceScopeSql(2,3,4)}
+    AND ${await getResourceGovernanceSql()}
+    AND (COALESCE(to_jsonb(lr)->>'access_requirement','REGISTERED') IN ('PUBLIC','REGISTERED')
+         OR (to_jsonb(lr)->>'access_requirement'='SUBSCRIBER' AND $7::boolean))`,
+    [ids,student.board_code || 'COMMON',gradeCode,gradeNumber(gradeCode),student.medium,student.school_id,access.subscriberAccess]);
+  return new Set(rows.map(row => String(row.id)));
 }

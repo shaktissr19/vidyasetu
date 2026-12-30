@@ -91,7 +91,7 @@ CI_MOBILE=9399999999 \
 CI_EMAIL=ci.student@vidyasetu.test \
 CI_USERNAME=ci.student \
 CI_PASSWORD=Student12345 \
-CI_RESET_PASSWORD=Student54321 \
+CI_RESET_PASSWORD="Student passphrase reset 54321" \
 bash scripts/student-e2e-smoke.sh
 
 log "Certify global session logout and refresh revocation"

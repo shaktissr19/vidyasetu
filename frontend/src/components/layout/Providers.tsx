@@ -1,7 +1,8 @@
 'use client';
 
 import type { ReactNode } from 'react';
-import { useState } from 'react';
+import { useMemo } from 'react';
+import useAuthStore from '@/store/authStore';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Toaster } from 'react-hot-toast';
 import PwaRuntime from './PwaRuntime';
@@ -12,7 +13,8 @@ interface ProvidersProps {
 }
 
 export default function Providers({ children }: ProvidersProps) {
-  const [queryClient] = useState(() => new QueryClient({
+  const identity = useAuthStore(state => state.user?.id || null);
+  const queryClient = useMemo(() => new QueryClient({
     defaultOptions: {
       queries: {
         staleTime: 60 * 1000,
@@ -20,10 +22,10 @@ export default function Providers({ children }: ProvidersProps) {
         refetchOnWindowFocus: false,
       },
     },
-  }));
+  }), [identity]);
 
   return (
-    <QueryClientProvider client={queryClient}>
+    <QueryClientProvider key={identity || 'anonymous'} client={queryClient}>
       <SessionGuard />
       <PwaRuntime />
       {children}
