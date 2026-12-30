@@ -163,7 +163,7 @@ export default function AITutorSection({ student, notify, goSection }: StudentSe
       <div className={styles.card} style={{ marginBottom: 16 }}>
         <div className={styles.cardTitle}>Learning context</div>
         <p style={{ color: 'var(--muted)', marginTop: 4 }}>
-          Choose a concept when you know what you are studying, or leave Auto-detect selected. VidyaBot never labels an answer as grounded unless it found a published VidyaSetu resource for that concept.
+          Type any learning question in the chat below. Choosing a concept is optional; Auto-detect works from your question. VidyaBot never labels an answer as grounded unless it found a published VidyaSetu resource for that concept.
         </p>
         <select className={styles.select} value={selectedConcept} onChange={(event) => setSelectedConcept(event.target.value)}>
           <option value="">Auto-detect from my question</option>
@@ -180,7 +180,7 @@ export default function AITutorSection({ student, notify, goSection }: StudentSe
           <div className={styles.botAvatar}>🤖</div>
           <div>
             <b>VidyaBot</b>
-            <div style={{ opacity: .62, fontSize: 12 }}>● Online · VidyaSetu learning assistant</div>
+            <div style={{ opacity: .62, fontSize: 12 }}>VidyaSetu learning assistant</div>
           </div>
         </div>
         <div className={styles.chatMessages}>
@@ -240,16 +240,24 @@ export default function AITutorSection({ student, notify, goSection }: StudentSe
           ))}
           {sending && <div className={styles.msgAI}>Checking your learning context and thinking…</div>}
         </div>
-        <div className={styles.chatInput}>
-          <input
-            className={styles.input}
+        <form className={styles.chatInput} onSubmit={(event) => { event.preventDefault(); void send(); }}>
+          <label className="sr-only" htmlFor="tutor-question">Your learning question</label>
+          <textarea
+            id="tutor-question"
+            className={styles.textarea}
             value={input}
+            maxLength={2000}
             onChange={(event) => setInput(event.target.value)}
-            onKeyDown={(event) => { if (event.key === 'Enter') void send(); }}
-            placeholder="Ask your doubt in Hindi or English…"
+            onKeyDown={(event) => {
+              if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
+                event.preventDefault();
+                void send();
+              }
+            }}
+            placeholder="Type your question in Hindi or English…"
           />
-          <button className={styles.primary} disabled={sending} onClick={() => void send()}>{sending ? '…' : 'Send ↗'}</button>
-        </div>
+          <button type="submit" className={styles.primary} disabled={sending || !input.trim()}>{sending ? 'Sending…' : 'Send'}</button>
+        </form>
       </div>
 
       <div className={styles.quickRow} style={{ marginTop: 12 }}>
