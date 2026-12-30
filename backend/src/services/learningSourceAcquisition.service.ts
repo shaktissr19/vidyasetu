@@ -126,7 +126,13 @@ export async function acquireContent(input: pipeline.StagePipelineInput & { asse
   const asset = await downloadLicensedAsset(input.assetUrl,input.mediaKind);
   await scanImportedAsset(asset.bytes);
   const key = `learning/imported/${randomUUID()}`;
-  await s3.putObject({Bucket:BUCKET,Key:key,Body:asset.bytes,ContentType:asset.mime,Metadata:{sha256:asset.checksum}}).promise();
+  try {
+    await s3.putObject({Bucket:BUCKET,Key:key,Body:asset.bytes,ContentType:asset.mime,Metadata:{sha256:asset.checksum}}).promise();
+  } catch {
+    throw Object.assign(new Error('The source file was downloaded but could not be stored. Check learning media bucket access and credentials, then retry.'), {
+      statusCode: 503, apiCode: 'LEARNING_MEDIA_STORAGE_UNAVAILABLE',
+    });
+  }
   try {
     // The reviewed URL and checksum remain in metadata and the existing STAGED audit record.
     const result = await pipeline.stageContent({...input,storageKey:key,mimeType:asset.mime,byteSize:asset.bytes.length,checksumSha256:asset.checksum},adminId,{url:input.assetUrl,actorId:adminId,acquiredAt:new Date().toISOString(),permissionConfirmed:true});

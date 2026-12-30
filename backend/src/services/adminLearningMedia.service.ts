@@ -1,5 +1,5 @@
 import { randomUUID } from 'crypto';
-import { getUploadUrl } from '../config/s3';
+import { getUploadUrl, verifyS3Credentials } from '../config/s3';
 
 const ALLOWED_CONTENT_TYPES = new Set([
   'video/mp4',
@@ -33,6 +33,15 @@ export async function createLearningUploadUrl(fileName: string, contentType: str
   const now = new Date();
   const folder = `${now.getUTCFullYear()}/${String(now.getUTCMonth() + 1).padStart(2, '0')}`;
   const key = `learning/${folder}/${randomUUID()}${extension}`;
-  const uploadUrl = await getUploadUrl(key, contentType);
+  // Signing alone can succeed with a stale or invalid key pair.
+  await verifyS3Credentials();
+  let uploadUrl: string;
+  try {
+    uploadUrl = await getUploadUrl(key, contentType);
+  } catch {
+    throw Object.assign(new Error('Learning media upload is unavailable. Check storage credentials and bucket configuration, then retry.'), {
+      statusCode: 503, apiCode: 'LEARNING_MEDIA_STORAGE_UNAVAILABLE',
+    });
+  }
   return { uploadUrl, key, contentType, maxRecommendedBytes: 500 * 1024 * 1024 };
 }
