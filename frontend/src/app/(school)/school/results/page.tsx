@@ -23,7 +23,7 @@ export default function SchoolResultsPage() {
   const [sectionFilter, setSectionFilter] = useState('');
   const [selectedScope, setSelectedScope] = useState<{ className: string; section: string }>({ className: '', section: '' });
   const resultsQ = useQuery({ queryKey: ['school-results'], queryFn: () => getResults().then((r) => r.data.data || []) });
-  const detailQ = useQuery({ queryKey: ['school-result-detail', selectedExamId], queryFn: () => getResultDetail(selectedExamId).then((r) => r.data.data), enabled: !!selectedExamId });
+  const detailQ = useQuery({ queryKey: ['school-result-detail', selectedExamId, selectedScope.className, selectedScope.section], queryFn: () => getResultDetail(selectedExamId, selectedScope).then((r) => r.data.data), enabled: !!selectedExamId });
 
   const allResults = resultsQ.data || [];
   const classes = [...new Set(allResults.map(row => String(row.class_name ?? '')))].filter(Boolean);
