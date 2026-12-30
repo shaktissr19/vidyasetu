@@ -458,10 +458,11 @@ export async function createExam(data: CreateExamInput, createdBy: UUID) {
   return exam;
 }
 
-export async function addQuestions(examId: UUID, questions: ExamQuestionInput[] = []) {
+export async function addQuestions(examId: UUID, questions: ExamQuestionInput[] = [], schoolId?: UUID) {
   return transaction(async (client) => {
-    const { rows: [exam] } = await client.query<IdRow>('SELECT id FROM exams WHERE id = $1 FOR UPDATE', [examId]);
+    const { rows: [exam] } = await client.query('SELECT id,school_id,status FROM exams WHERE id = $1 FOR UPDATE', [examId]);
     if (!exam) throw Object.assign(new Error('Exam not found'), { statusCode: 404 });
+    if(schoolId && (exam.school_id !== schoolId || exam.status !== 'DRAFT')) throw Object.assign(new Error('Questions can only be changed on a school draft exam'),{statusCode:409});
     const {rows:[existing]} = await client.query('SELECT COALESCE(MAX(sort_order),0)::int AS last_order FROM exam_questions WHERE exam_id=$1',[examId]);
     for (let i = 0; i < questions.length; i += 1) {
       const q = questions[i];

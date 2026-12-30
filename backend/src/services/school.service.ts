@@ -394,6 +394,7 @@ async function ensureClass(
   classId: UUID,
   activeOnly = true,
 ): Promise<SchoolClassRow> {
+  await client.query('SELECT id FROM schools WHERE id=$1 FOR SHARE',[schoolId]);
   const { rows: [schoolClass] } = await client.query<SchoolClassRow>(
     `SELECT id, school_id, class_name, section, academic_year, room_number,
             COALESCE(is_active, TRUE) AS is_active
@@ -471,17 +472,13 @@ export async function getOverview(schoolId: UUID) {
   const [[stats], [feeStats], classSummary, pendingRows, upcomingRows, announcements] = await Promise.all([
     query<OverviewStatsRow>(`
       SELECT
-        COUNT(DISTINCT st.id) FILTER (WHERE st.status='ACTIVE' AND st.school_link_status='APPROVED') AS total_students,
-        COUNT(DISTINCT t.id) FILTER (WHERE t.status='ACTIVE') AS total_teachers,
-        COUNT(DISTINCT sc.id) FILTER (WHERE COALESCE(sc.is_active,TRUE)=TRUE AND sc.academic_year=$2) AS total_classes,
-        COUNT(DISTINCT a.student_id) FILTER (WHERE st.status='ACTIVE' AND st.school_link_status='APPROVED' AND a.status IN ('PRESENT','LATE','HALF_DAY')) AS attended_today,
-        COUNT(DISTINCT st.id) FILTER (WHERE st.status='ACTIVE' AND st.school_link_status='APPROVED') AS attendance_denominator
-      FROM schools s
-      LEFT JOIN students st ON st.school_id=s.id
-      LEFT JOIN teachers t ON t.school_id=s.id
-      LEFT JOIN school_classes sc ON sc.school_id=s.id
-      LEFT JOIN attendance a ON a.student_id=st.id AND a.date=CURRENT_DATE
-      WHERE s.id=$1`, [schoolId, year]).then((r) => r.rows),
+        (SELECT COUNT(*) FROM students st WHERE st.school_id=$1 AND st.status='ACTIVE' AND st.school_link_status='APPROVED') AS total_students,
+        (SELECT COUNT(*) FROM teachers t WHERE t.school_id=$1 AND t.status='ACTIVE') AS total_teachers,
+        (SELECT COUNT(*) FROM school_classes sc WHERE sc.school_id=$1 AND COALESCE(sc.is_active,TRUE)=TRUE AND sc.academic_year=$2) AS total_classes,
+        (SELECT COUNT(*) FROM attendance a JOIN students st ON st.id=a.student_id AND st.school_id=a.school_id AND st.class_id=a.class_id
+         WHERE a.school_id=$1 AND a.date=CURRENT_DATE AND st.status='ACTIVE' AND st.school_link_status='APPROVED' AND a.status IN ('PRESENT','LATE','HALF_DAY')) AS attended_today,
+        (SELECT COUNT(*) FROM students st WHERE st.school_id=$1 AND st.status='ACTIVE' AND st.school_link_status='APPROVED') AS attendance_denominator
+      `, [schoolId, year]).then((r) => r.rows),
     query<FeeStatsRow>(`
       SELECT COALESCE(SUM(amount_paid),0) AS collected,
              COALESCE(SUM(GREATEST(amount_due-amount_paid-amount_waived,0)),0) AS pending,
@@ -495,7 +492,7 @@ export async function getOverview(schoolId: UUID) {
              COUNT(a.id) FILTER (WHERE st.status='ACTIVE' AND st.school_link_status='APPROVED' AND a.status='ABSENT') AS absent
       FROM school_classes sc
       LEFT JOIN students st ON st.class_id=sc.id
-      LEFT JOIN attendance a ON a.student_id=st.id AND a.date=CURRENT_DATE
+      LEFT JOIN attendance a ON a.student_id=st.id AND a.school_id=sc.school_id AND a.class_id=sc.id AND a.date=CURRENT_DATE
       WHERE sc.school_id=$1 AND sc.academic_year=$2 AND COALESCE(sc.is_active,TRUE)=TRUE
       GROUP BY sc.id ORDER BY NULLIF(regexp_replace(sc.class_name,'[^0-9]','','g'),'')::INT NULLS LAST, sc.class_name, sc.section`,
       [schoolId, year]).then((r) => r.rows),
@@ -958,16 +955,16 @@ export async function getAttendanceSummary(schoolId: UUID, date: string) {
 export async function getFeeOverview(schoolId: UUID, academicYear?: string) {
   const school = await getSchoolMeta(schoolId);
   const year = academicYear || school.academic_year;
-  await query("UPDATE fee_invoices SET status='OVERDUE',updated_at=NOW() WHERE school_id=$1 AND academic_year=$2 AND due_date<CURRENT_DATE AND status IN ('PENDING','PARTIAL')", [schoolId, year]);
   const { rows: invoices } = await query<FeeInvoiceOverviewRow>(
-    `SELECT fi.id,st.id AS student_id,st.student_code,u.name,sc.class_name,sc.section,
+    `SELECT fi.id,st.id AS student_id,st.student_code,u.name,COALESCE(sc.class_name,h.class_name) AS class_name,COALESCE(sc.section,h.section) AS section,
             fi.term,fi.invoice_number,fi.amount_due,fi.amount_paid,fi.amount_waived,
             GREATEST(fi.amount_due-fi.amount_paid-fi.amount_waived,0) AS outstanding,
-            fi.status,fi.due_date
+            CASE WHEN fi.due_date<CURRENT_DATE AND fi.status IN ('PENDING','PARTIAL') THEN 'OVERDUE' ELSE fi.status::text END AS status,fi.due_date
      FROM fee_invoices fi JOIN students st ON st.id=fi.student_id JOIN users u ON u.id=st.user_id
-     LEFT JOIN school_classes sc ON sc.id=st.class_id
-     WHERE fi.school_id=$1 AND fi.academic_year=$2 AND st.school_link_status='APPROVED'
-     ORDER BY CASE fi.status WHEN 'OVERDUE' THEN 0 WHEN 'PENDING' THEN 1 WHEN 'PARTIAL' THEN 2 ELSE 3 END,fi.due_date,u.name`,
+     LEFT JOIN school_classes sc ON sc.id=st.class_id AND sc.school_id=fi.school_id AND sc.academic_year=fi.academic_year
+     LEFT JOIN LATERAL (SELECT class_name,section FROM school_enrollment_history WHERE school_id=fi.school_id AND student_id=st.id AND academic_year=fi.academic_year ORDER BY ended_at DESC LIMIT 1) h ON TRUE
+     WHERE fi.school_id=$1 AND fi.academic_year=$2
+     ORDER BY CASE (CASE WHEN fi.due_date<CURRENT_DATE AND fi.status IN ('PENDING','PARTIAL') THEN 'OVERDUE' ELSE fi.status::text END) WHEN 'OVERDUE' THEN 0 WHEN 'PENDING' THEN 1 WHEN 'PARTIAL' THEN 2 ELSE 3 END,fi.due_date,u.name`,
     [schoolId, year],
   );
   const summary: Record<string, number> = {
@@ -1007,6 +1004,7 @@ export async function generateFeeInvoices(schoolId: UUID, data: GenerateInvoices
   const year = data.academicYear || school.academic_year;
   return transaction(async (client) => {
     const schoolClass = await ensureClass(client, schoolId, data.classId);
+    if(year!==schoolClass.academic_year) throw Object.assign(new Error('Choose the current class academic year for invoice generation'),{statusCode:400});
     const { rows: [total] } = await client.query<FeeTotalRow>(
       `SELECT COALESCE(SUM(amount),0) AS amount,MAX(due_date) AS default_due FROM fee_structures
        WHERE school_id=$1 AND class_name=$2 AND academic_year=$3 AND term=$4 AND is_optional=FALSE`,
@@ -1183,43 +1181,42 @@ export async function createSchoolExam(schoolId: UUID, userId: UUID, data: Schoo
     throw Object.assign(new Error('Exam end time must be after a valid start time'), { statusCode: 400 });
   }
   const requestedStatus = data.status || 'DRAFT';
+  if (!['DRAFT','CANCELLED','REGISTRATION_OPEN'].includes(requestedStatus)) throw Object.assign(new Error('Create the exam as draft or open registration first'),{statusCode:400});
   if (requestedStatus !== 'DRAFT' && requestedStatus !== 'CANCELLED' && !data.questions?.length) {
     throw Object.assign(new Error('Add questions before publishing an exam'), { statusCode: 400 });
   }
   const exam = await competitionService.createExam({ ...data, status: 'DRAFT', schoolId, type: 'SCHOOL_TEST' }, userId);
   if (!exam || typeof exam.id !== 'string') throw new Error('School exam insert returned no id');
-  if (data.questions?.length) await competitionService.addQuestions(exam.id, data.questions);
+  if (data.questions?.length) await competitionService.addQuestions(exam.id, data.questions, schoolId);
   if (requestedStatus !== 'DRAFT') await updateExamStatus(schoolId, exam.id, requestedStatus);
   return getExamDetail(schoolId, exam.id);
 }
 
 export async function addExamQuestions(schoolId: UUID, examId: UUID, questions: ExamQuestionInput[]) {
   await getExamDetail(schoolId, examId);
-  await competitionService.addQuestions(examId, questions);
+  await competitionService.addQuestions(examId, questions, schoolId);
   return getExamDetail(schoolId, examId);
 }
 
 export async function updateExamStatus(schoolId: UUID, examId: UUID, status: string) {
-  if (['REGISTRATION_OPEN', 'REGISTRATION_CLOSED', 'LIVE'].includes(status)) {
-    const exam = await getExamDetail(schoolId, examId);
-    if (!Number(exam.total_questions) || exam.questions.length !== Number(exam.total_questions)) {
-      throw Object.assign(new Error('Add all required questions before opening the exam'), { statusCode: 409 });
+  return transaction(async client => {
+    const {rows:[exam]} = await client.query('SELECT id,title,status,start_time,end_time,total_questions FROM exams WHERE id=$1 AND school_id=$2 FOR UPDATE',[examId,schoolId]);
+    if(!exam) throw Object.assign(new Error('School exam not found'),{statusCode:404});
+    const allowed: Record<string,string[]> = {DRAFT:['REGISTRATION_OPEN','CANCELLED'],REGISTRATION_OPEN:['REGISTRATION_CLOSED','LIVE','CANCELLED'],REGISTRATION_CLOSED:['LIVE','CANCELLED'],LIVE:['SCORING','COMPLETED','CANCELLED'],SCORING:['COMPLETED','CANCELLED'],COMPLETED:[],CANCELLED:[]};
+    if(exam.status===status) return {id:exam.id,title:exam.title,status};
+    if(!allowed[exam.status]?.includes(status)) throw Object.assign(new Error('Invalid exam status transition'),{statusCode:409});
+    if(['REGISTRATION_OPEN','REGISTRATION_CLOSED','LIVE'].includes(status)) {
+      const {rows:[counts]}=await client.query('SELECT COUNT(*)::int AS count FROM exam_questions WHERE exam_id=$1',[examId]);
+      if(!counts.count || counts.count!==Number(exam.total_questions)) throw Object.assign(new Error('Add all required questions before opening the exam'),{statusCode:409});
+      if(new Date(exam.end_time)<=new Date() || new Date(exam.end_time)<=new Date(exam.start_time)) throw Object.assign(new Error('Exam schedule is invalid or has ended'),{statusCode:409});
     }
-    if (new Date(String(exam.end_time)).getTime() <= Date.now()) {
-      throw Object.assign(new Error('Exam has already ended; reschedule before opening it'), { statusCode: 409 });
+    if(status==='COMPLETED') {
+      const {rows:[pending]}=await client.query("SELECT COUNT(*)::int AS count FROM exam_attempts WHERE exam_id=$1 AND status IN ('IN_PROGRESS','SUBMITTED')",[examId]);
+      if(pending.count) throw Object.assign(new Error('Finish and score outstanding attempts before completing the exam'),{statusCode:409});
     }
-  }
-  const { rows: [row] } = await query(
-    `UPDATE exams SET status=$3,updated_at=NOW() WHERE id=$1 AND school_id=$2
-       AND ($3::text IN ('DRAFT','CANCELLED') OR (end_time > start_time AND EXISTS (SELECT 1 FROM exam_questions q WHERE q.exam_id=exams.id))) RETURNING id,title,status`,
-    [examId, schoolId, status],
-  );
-  if (!row) {
-    const existing = await query('SELECT id FROM exams WHERE id=$1 AND school_id=$2', [examId, schoolId]);
-    if (!existing.rows.length) throw Object.assign(new Error('School exam not found'), { statusCode: 404 });
-    throw Object.assign(new Error('Exam requires questions and a valid schedule before publication'), { statusCode: 400 });
-  }
-  return row;
+    const {rows:[updated]}=await client.query('UPDATE exams SET status=$3,updated_at=NOW() WHERE id=$1 AND school_id=$2 RETURNING id,title,status',[examId,schoolId,status]);
+    return updated;
+  });
 }
 
 export async function getResults(schoolId: UUID) {

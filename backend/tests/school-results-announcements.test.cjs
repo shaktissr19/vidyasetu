@@ -14,13 +14,16 @@ before(async () => {
   await db.exec(`
     CREATE FUNCTION uuid_generate_v4() RETURNS uuid LANGUAGE sql AS $$ SELECT gen_random_uuid() $$;
     CREATE TABLE users(id uuid PRIMARY KEY,name text);
-    CREATE TABLE schools(id uuid PRIMARY KEY,academic_year text,name text,total_students int,logo_url text,status text);
+    CREATE TABLE schools(id uuid PRIMARY KEY,academic_year text,name text,total_students int,logo_url text,status text,udise_code text);
     CREATE TABLE audit_log(id uuid DEFAULT gen_random_uuid(),actor_id uuid,actor_role text,school_id uuid,action text,entity_type text,entity_id uuid,new_value jsonb,created_at timestamptz DEFAULT now());
     CREATE TABLE education_grade_levels(id uuid,code text);
     CREATE TABLE student_learning_preferences(student_id uuid,grade_id uuid,academic_year text,updated_at timestamptz);
     CREATE TABLE school_classes(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),school_id uuid,class_name text,section text,academic_year text,is_active boolean,room_number text,UNIQUE(school_id,class_name,section,academic_year));
     CREATE TABLE students(id uuid PRIMARY KEY,user_id uuid,school_id uuid,class_id uuid,school_link_status text,student_code text,roll_number text,academic_year text,grade_level text,grade_code text,status text);
-    CREATE TABLE exams(id uuid PRIMARY KEY,school_id uuid,title text,total_questions int,marks_per_question numeric,start_time timestamptz,end_time timestamptz,status text,subject_codes text[],class_names text[]);
+    CREATE TYPE exam_status AS ENUM ('DRAFT','REGISTRATION_OPEN','REGISTRATION_CLOSED','LIVE','SCORING','COMPLETED','CANCELLED');
+    CREATE TABLE exams(id uuid PRIMARY KEY,school_id uuid,title text,total_questions int,marks_per_question numeric,start_time timestamptz,end_time timestamptz,status exam_status,subject_codes text[],class_names text[],updated_at timestamptz DEFAULT now());
+    CREATE TABLE exam_questions(id uuid DEFAULT gen_random_uuid(),exam_id uuid,sort_order int);
+    CREATE TABLE fee_invoices(id uuid PRIMARY KEY,student_id uuid,school_id uuid,academic_year text,term int,invoice_number text,amount_due numeric,amount_paid numeric,amount_waived numeric,status text,due_date date);
     CREATE TABLE exam_attempts(id uuid PRIMARY KEY,exam_id uuid,student_id uuid,school_id uuid,status text,total_marks numeric,correct_count int,wrong_count int,skipped_count int,rank_school int,submitted_at timestamptz);
     CREATE TABLE teachers(id uuid,user_id uuid,school_id uuid,status text,employee_id text,designation text);
     CREATE TABLE teacher_assignments(id uuid,teacher_id uuid,school_id uuid,class_id uuid,subject_code text,academic_year text,is_class_teacher boolean);
@@ -28,10 +31,10 @@ before(async () => {
     CREATE TABLE announcements(id uuid,school_id uuid,created_by uuid,target_roles text[],target_classes text[],published_at timestamptz,expires_at timestamptz,is_pinned boolean,title text,body text);
     CREATE TABLE notifications(reference_id uuid,type text);
   `);
-  await db.query("INSERT INTO schools VALUES($1,'2026-27','First',3,NULL,'ACTIVE'),($2,'2026-27','Second',1,NULL,'ACTIVE')",[id(1),id(2)]);
+  await db.query("INSERT INTO schools VALUES($1,'2026-27','First',3,NULL,'ACTIVE',NULL),($2,'2026-27','Second',1,NULL,'ACTIVE',NULL)",[id(1),id(2)]);
   await db.exec("INSERT INTO subjects VALUES('MATH','Mathematics','Math')");
   await db.exec(fs.readFileSync(path.join(__dirname,'../../database/migrations/066_school_academic_operations.sql'),'utf8'));
-  await db.query("INSERT INTO exams VALUES($1,$2,'Test',10,10,NOW(),NOW()+interval '1 hour','COMPLETED',ARRAY['MATH'],ARRAY['8'])",[id(100),id(1)]);
+  await db.query("INSERT INTO exams(id,school_id,title,total_questions,marks_per_question,start_time,end_time,status,subject_codes,class_names) VALUES($1,$2,'Test',10,10,NOW(),NOW()+interval '1 hour','COMPLETED',ARRAY['MATH'],ARRAY['8'])",[id(100),id(1)]);
   for (const [n,school,grade,section,year] of [[11,1,'8','A','2026-27'],[12,1,'8','B','2026-27'],[13,2,'8','A','2026-27'],[14,1,'8','A','2025-26']]) {
     await db.query('INSERT INTO school_classes VALUES($1,$2,$3,$4,$5,true,NULL)', [id(n),id(school),grade,section,year]);
     await db.query("INSERT INTO users VALUES($1,'Student')",[id(n+10)]);
@@ -65,6 +68,7 @@ test('teacher results and student detail are limited to assigned class and subje
   assert.deepEqual(rows.map(r=>r.class_id),[id(11)]);
   const detail = await teacherService.getTeacherResultDetail(id(1),id(50),id(100));
   assert.deepEqual(detail.students.map(r=>r.class_id),[id(11)]);
+  assert.equal((await teacherService.getTeacherResultDetail(id(1),id(50),id(100),undefined,undefined,undefined,id(12))).students.length,0);
 });
 test('teacher announcement feed excludes parent-only, other classes, expired and other school notices',async()=>{
   const rows=await service.getAnnouncements(id(1),['8']);
@@ -102,4 +106,23 @@ test('rollover preserves historical class and rejects incomplete roster',async()
  assert.equal((await academic.getAcademicSetup(id(1))).currentYear,'2027-28');
  assert.equal((await service.getResultDetail(id(1),id(100),undefined,undefined,id(11))).students.length,1);
  assert.equal((await db.query('SELECT * FROM school_enrollment_history WHERE student_id=$1',[id(31)])).rows.length,1);
+});
+
+test('fee history stays associated with original session and GET does not mutate invoice status',async()=>{
+ await db.query("INSERT INTO fee_invoices VALUES($1,$2,$3,'2026-27',1,'INV-1',1000,100,0,'PARTIAL',CURRENT_DATE-1)",[id(301),id(31),id(1)]);
+ const overview=await service.getFeeOverview(id(1),'2026-27');
+ assert.equal(overview.invoices[0].class_name,'8');assert.equal(overview.invoices[0].section,'A');
+ assert.equal(overview.invoices[0].status,'OVERDUE');assert.equal(overview.summary.outstanding,900);
+ assert.equal((await db.query('SELECT status FROM fee_invoices WHERE id=$1',[id(301)])).rows[0].status,'PARTIAL');
+});
+test('exam state machine requires questions, rejects invalid transitions and locks completed exams',async()=>{
+ await db.query("INSERT INTO exams(id,school_id,title,total_questions,marks_per_question,start_time,end_time,status,subject_codes,class_names) VALUES($1,$2,'New exam',1,1,NOW(),NOW()+interval '1 hour','DRAFT',ARRAY['MATH'],ARRAY['8'])",[id(302),id(1)]);
+ await assert.rejects(service.updateExamStatus(id(1),id(302),'COMPLETED'),/transition/);
+ await assert.rejects(service.updateExamStatus(id(1),id(302),'REGISTRATION_OPEN'),/questions/);
+ await db.query('INSERT INTO exam_questions(exam_id,sort_order) VALUES($1,1)',[id(302)]);
+ assert.equal((await service.updateExamStatus(id(1),id(302),'REGISTRATION_OPEN')).status,'REGISTRATION_OPEN');
+ assert.equal((await service.updateExamStatus(id(1),id(302),'LIVE')).status,'LIVE');
+ assert.equal((await service.updateExamStatus(id(1),id(302),'COMPLETED')).status,'COMPLETED');
+ await assert.rejects(service.updateExamStatus(id(1),id(302),'DRAFT'),/transition/);
+ await assert.rejects(service.updateExamStatus(id(2),id(302),'DRAFT'),/not found/);
 });

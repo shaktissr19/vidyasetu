@@ -159,6 +159,7 @@ export async function getResultDetail(req: Request, res: Response, next: NextFun
       current.teacherId,
       typeof req.query.className === 'string' ? req.query.className : undefined,
       typeof req.query.section === 'string' ? req.query.section : undefined,
+      typeof req.query.classId === 'string' ? req.query.classId : undefined,
     ));
   } catch (error: unknown) { next(error); }
 }
