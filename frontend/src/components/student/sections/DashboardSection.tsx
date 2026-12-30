@@ -99,7 +99,7 @@ export default function DashboardSection({ dashboard, student, greeting, goSecti
             </button>
           ))}
           {weakest && Number(weakest.progress_pct || 0) < 100 && (
-            <div className={styles.activityLink} type="button" onClick={() => goSection('subjects')}>
+            <button className={styles.activityLink} type="button" onClick={() => goSection('subjects')}>
               <span className={styles.activityDot} style={{ background: '#1976d2' }} />
               <div><div className={styles.activityText}>Continue {weakest.name} — {Number(weakest.progress_pct || 0)}% complete</div><div className={styles.activityMeta}>{Number(weakest.completed_items || 0)} of {Number(weakest.total_items || 0)} learning items completed</div></div>
             </button>
