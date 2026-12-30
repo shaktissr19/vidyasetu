@@ -1226,12 +1226,15 @@ export async function getAnnouncements(schoolId: UUID) {
 }
 
 export async function publishAnnouncement(schoolId: UUID, createdBy: UUID, data: AnnouncementInput) {
+  if (data.expiresAt && (!Number.isFinite(Date.parse(data.expiresAt)) || Date.parse(data.expiresAt) <= Date.now())) {
+    throw Object.assign(new Error('Announcement expiry must be a valid future date'), { statusCode: 400 });
+  }
   const roles = audienceToRoles(data.audience || 'ALL');
   const targetClasses = data.targetClass ? [data.targetClass] : [];
   const { rows: [announcement] } = await query<AnnouncementRow>(
     `INSERT INTO announcements(school_id,created_by,title,body,target_classes,target_roles,is_pinned,send_whatsapp,published_at,expires_at)
      VALUES($1,$2,$3,$4,$5,$6,$7,$8,NOW(),$9) RETURNING *`,
-    [schoolId, createdBy, data.title, data.body, targetClasses, roles, Boolean(data.isPinned), data.sendWhatsapp !== false, data.expiresAt || null],
+    [schoolId, createdBy, data.title, data.body, targetClasses, roles, Boolean(data.isPinned), data.sendWhatsapp === true, data.expiresAt || null],
   );
   if (!announcement) throw new Error('Announcement insert returned no row');
   notifyAnnouncementRecipients(announcement).catch((error: unknown) => logger.error('Announcement notification error:', error));
@@ -1256,6 +1259,7 @@ async function notifyAnnouncementRecipients(announcement: AnnouncementRow): Prom
        UNION ALL
        SELECT u.id,u.mobile,u.role::text FROM teachers t JOIN users u ON u.id=t.user_id
        WHERE t.school_id=$1 AND t.status='ACTIVE' AND 'TEACHER'=ANY($2::text[])
+         AND (cardinality($3::text[])=0 OR EXISTS (SELECT 1 FROM teacher_assignments ta JOIN school_classes sc ON sc.id=ta.class_id AND sc.school_id=ta.school_id WHERE ta.teacher_id=t.id AND ta.school_id=$1 AND sc.class_name=ANY($3::text[])))
      ) x`,
     [announcement.school_id, announcement.target_roles, announcement.target_classes],
   );
