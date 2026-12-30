@@ -10,27 +10,27 @@ type Translate = (hi: string, en?: string) => string;
 
 const ADMIN_MENU = (t: Translate) => [
   { href: '/school/overview', icon: '🏠', label: t('ओवरव्यू', 'Overview'), exact: true },
-  { href: '/school/enrollments', icon: '✅', label: t('नामांकन अनुरोध', 'Enrollment Requests') },
+  { section: 'People & Enrollment', href: '/school/enrollments', icon: '✅', label: t('नामांकन अनुरोध', 'Enrollment Requests') },
   { href: '/school/students', icon: '👨‍🎓', label: t('छात्र', 'Students') },
   { href: '/school/classes', icon: '🏷️', label: t('कक्षाएँ और सेक्शन', 'Classes & Sections') },
   { href: '/school/teachers', icon: '👩‍🏫', label: t('शिक्षक', 'Teachers') },
-  { href: '/school/staff', icon: '🧑‍💼', label: t('स्टाफ उपस्थिति और छुट्टी', 'Staff Attendance & Leave') },
-  { href: '/school/transport', icon: '🚌', label: t('परिवहन और सुरक्षा', 'Transport & Safety') },
-  { href: '/school/documents', icon: '📁', label: t('रिकॉर्ड और प्रमाणपत्र', 'Records & Certificates') },
-  { href: '/school/academic-workspace', icon: '🎯', label: t('अकादमिक वर्कस्पेस', 'Academic Workspace') },
+  { section: 'Academics', href: '/school/academic-workspace', icon: '🎯', label: t('अकादमिक वर्कस्पेस', 'Academic Workspace') },
   { href: '/school/learning-insights', icon: '🧭', label: t('लर्निंग इनसाइट्स', 'Learning Insights') },
-  { href: '/school/ptm', icon: '📅', label: t('PTM और हस्तक्षेप', 'PTM & Interventions') },
-  { href: '/school/attendance', icon: '📅', label: t('उपस्थिति', 'Attendance') },
-  { href: '/school/absence', icon: '🩺', label: t('छुट्टी और कैलेंडर', 'Leave & Calendar') },
-  { href: '/school/fees', icon: '💰', label: t('फीस', 'Fees') },
   { href: '/school/timetable', icon: '🗓️', label: t('टाइमटेबल', 'Timetable') },
   { href: '/school/homework', icon: '📝', label: t('होमवर्क', 'Homework') },
   { href: '/school/exams', icon: '📝', label: t('परीक्षाएँ', 'Exams') },
   { href: '/school/results', icon: '📊', label: t('परिणाम', 'Results') },
+  { section: 'Operations', href: '/school/attendance', icon: '📅', label: t('उपस्थिति', 'Attendance') },
+  { href: '/school/staff', icon: '🧑‍💼', label: t('स्टाफ उपस्थिति और छुट्टी', 'Staff Attendance & Leave') },
+  { href: '/school/absence', icon: '🩺', label: t('छुट्टी और कैलेंडर', 'Leave & Calendar') },
+  { href: '/school/fees', icon: '💰', label: t('फीस', 'Fees') },
+  { href: '/school/transport', icon: '🚌', label: t('परिवहन और सुरक्षा', 'Transport & Safety') },
+  { href: '/school/documents', icon: '📁', label: t('रिकॉर्ड और प्रमाणपत्र', 'Records & Certificates') },
+  { section: 'Communication', href: '/school/ptm', icon: '📅', label: t('PTM और हस्तक्षेप', 'PTM & Interventions') },
   { href: '/school/announcements', icon: '📢', label: t('घोषणाएँ', 'Announcements') },
   { href: '/school/grievances', icon: '🛡️', label: t('अभिभावक शिकायतें', 'Parent Concerns') },
   { href: '/school/groups', icon: '🤝', label: t('शिक्षा समुदाय', 'Communities') },
-  { href: '/school/profile', icon: '🏫', label: t('स्कूल प्रोफ़ाइल', 'School Profile') },
+  { section: 'Settings', href: '/school/profile', icon: '🏫', label: t('स्कूल प्रोफ़ाइल', 'School Profile') },
 ];
 
 const TEACHER_MENU = (t: Translate) => [
@@ -63,7 +63,8 @@ export default function SchoolLayout({ children }: { children: ReactNode }) {
   const isTeacher = user?.role === 'TEACHER';
   return <ResponsiveDashboardShell
     accentColor="var(--saffron)"
-    profile={{ avatar: isTeacher ? '👩‍🏫' : '🏫', name: user?.name || (isTeacher ? 'Teacher' : 'School Admin'), subtitle: isTeacher ? 'Teacher' : 'School Administrator', badge: isTeacher ? '📚 Staff' : '✅ Verified' }}
+    showVersion={isTeacher}
+    profile={{ avatar: isTeacher ? '👩‍🏫' : '🏫', name: user?.name || (isTeacher ? 'Teacher' : 'School Admin'), subtitle: isTeacher ? 'Teacher' : 'School Administrator', badge: isTeacher ? '📚 Staff' : undefined }}
     menuItems={(isTeacher ? TEACHER_MENU : ADMIN_MENU)(t)}
     menuLabel={isTeacher ? 'Teacher menu' : 'School menu'}
   >{children}</ResponsiveDashboardShell>;
