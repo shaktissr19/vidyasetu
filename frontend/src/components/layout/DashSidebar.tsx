@@ -37,7 +37,7 @@ export default function DashSidebar({
   id,
   className = '',
   onNavigate,
-  showVersion = true,
+  showVersion = false,
 }: DashSidebarProps) {
   const { user } = useAuthStore();
   const pathname = usePathname();

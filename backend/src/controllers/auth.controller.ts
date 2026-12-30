@@ -343,6 +343,9 @@ export async function updateProfile(
   try {
     const user = req.user;
     if (!user) return R.unauthorized(res);
+    if (user.role === 'SCHOOL_ADMIN' && req.body.name !== undefined) {
+      return R.badRequest(res, 'Edit the administrator name from School Profile');
+    }
     const updated = await authService.updateProfile(user.userId, req.body);
     return R.ok(res, updated);
   } catch (err: unknown) {

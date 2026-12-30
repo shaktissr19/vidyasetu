@@ -1,3 +1,4 @@
+import type { ManualResult, TermReport } from './schoolAcademicService';
 import api from './api';
 import type { ApiEnvelope } from '@/types/api';
 
@@ -180,6 +181,8 @@ export interface ParentReportCardData {
   };
   academicYear: string;
   requestedTerm?: string | null;
+  manualResults?: ManualResult[];
+  termReports?: TermReport[];
   results: ParentReportCardResult[];
   attendance: ParentAttendanceSummary | null;
 }

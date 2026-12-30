@@ -15,7 +15,7 @@ interface StatCardProps {
 export function StatCard({ label, value, sub, accent = 'var(--saffron)', icon, onClick, dark = false }: StatCardProps) {
   return (
     <div
-      className={dark ? 'card-navy stat-card-dark' : 'card'}
+      className={dark ? 'card-navy stat-card-dark' : 'card stat-card'}
       onClick={onClick}
       style={{ cursor: onClick ? 'pointer' : 'default', borderTop: `3px solid ${accent}`, minWidth: 0 }}
     >

@@ -78,12 +78,12 @@ function usernameBase(name: unknown): string {
   return normalizeUsername(parts.length === 1 ? parts[0] : `${parts[0]}.${parts[parts.length - 1]}`) || 'user';
 }
 
-async function allocateUsername(client: PoolClient, name: string, requested?: string): Promise<string> {
+async function allocateUsername(client: PoolClient, name: string, requested?: string, generatedBase?: string): Promise<string> {
   const preferred = requested ? normalizeUsername(requested) : '';
   if (requested && preferred.length < 3) {
     throw Object.assign(new Error('Username must be at least 3 characters'), { statusCode: 400 });
   }
-  const base = preferred || usernameBase(name);
+  const base = preferred || generatedBase || usernameBase(name);
   const exists = async (candidate: string): Promise<boolean> =>
     (await client.query('SELECT 1 FROM users WHERE LOWER(username)=LOWER($1) LIMIT 1', [candidate])).rows.length > 0;
 
@@ -118,7 +118,12 @@ async function createUser(client: PoolClient, data: PublicRegistrationInput): Pr
   const mobile = String(data.mobile || '').trim();
   const email = data.email ? String(data.email).trim().toLowerCase() : null;
   await assertIdentityAvailable(client, mobile, email);
-  const username = await allocateUsername(client, data.name, data.username);
+  const institutionalBase = data.role === 'SCHOOL_ADMIN'
+    ? (normalizeUsername(data.schoolName || '').replaceAll('.', '').slice(0, 43) || 'school') + '.vidyasetu'
+    : '';
+  const username = institutionalBase && !data.username
+    ? await allocateUsername(client, institutionalBase, undefined, institutionalBase)
+    : await allocateUsername(client, data.name, data.username);
   const passwordHash = await hashPassword(data.password);
   const status = data.role === 'PARENT' ? 'ACTIVE' : 'PENDING';
 

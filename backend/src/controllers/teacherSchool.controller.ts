@@ -157,6 +157,9 @@ export async function getResultDetail(req: Request, res: Response, next: NextFun
       current.userId,
       req.params.examId as UUID,
       current.teacherId,
+      typeof req.query.className === 'string' ? req.query.className : undefined,
+      typeof req.query.section === 'string' ? req.query.section : undefined,
+      typeof req.query.classId === 'string' ? req.query.classId : undefined,
     ));
   } catch (error: unknown) { next(error); }
 }
@@ -164,6 +167,8 @@ export async function getResultDetail(req: Request, res: Response, next: NextFun
 export async function getAnnouncements(req: Request, res: Response, next: NextFunction): Promise<Response | void> {
   try {
     const current = actor(req, res); if (!current) return;
-    return R.ok(res, await schoolService.getAnnouncements(current.schoolId));
+    const { assignments } = await teacherService.getTeacherContext(current.schoolId, current.userId, current.teacherId);
+    const rows = await schoolService.getAnnouncements(current.schoolId, [...new Set(assignments.map(a => a.class_name))]);
+    return R.ok(res, rows.map(({ sent_count, send_whatsapp, ...row }) => row));
   } catch (error: unknown) { next(error); }
 }

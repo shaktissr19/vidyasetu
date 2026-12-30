@@ -1,4 +1,6 @@
 'use client';
+import { useState } from 'react';
+import { ReleasedManualResults } from '@/components/school/PublishedTermReport';
 import { useQuery } from '@tanstack/react-query';
 import { getChildReportCard } from '@/services/parentService';
 import ParentChildSwitcher from '@/components/parent/ParentChildSwitcher';
@@ -12,13 +14,15 @@ const SUBJECT_NAMES: Record<string, string> = {
 
 export default function ParentReportCardPage() {
   const { t } = useLanguageStore();
+  const [year,setYear]=useState('');
+  const requestedYear=/^20\d{2}-\d{2}$/.test(year)?year:undefined;
   const { children, selectedChildId, setSelectedChildId } = useParentChildContext();
 
   const { data: report, isLoading } = useQuery({
-    queryKey: ['parent-report-card', selectedChildId],
+    queryKey: ['parent-report-card', selectedChildId, requestedYear],
     queryFn: async () => {
       if (!selectedChildId) throw new Error('No child selected');
-      return getChildReportCard(selectedChildId).then((r) => r.data.data);
+      return getChildReportCard(selectedChildId, requestedYear).then((r) => r.data.data);
     },
     enabled: !!selectedChildId,
   });
@@ -38,6 +42,7 @@ export default function ParentReportCardPage() {
         <button className="btn-green" onClick={() => window.print()}>📥 {t('PDF डाउनलोड करें', 'Download PDF')}</button>
       </div>
 
+      <div className="mb-3"><label htmlFor="report-year" className="text-sm font-semibold">Academic session (optional)</label><input id="report-year" className="input max-w-xs block" value={year} onChange={e=>setYear(e.target.value)} placeholder="2026-27"/></div>
       <ParentChildSwitcher
         children={children}
         selectedChildId={selectedChildId}
@@ -115,6 +120,7 @@ export default function ParentReportCardPage() {
       ) : (
         <div className="card text-center py-12" style={{ color: 'var(--slate)' }}>{t('कोई रिपोर्ट उपलब्ध नहीं', 'No report available')}</div>
       )}
+      {report&&<ReleasedManualResults results={report.manualResults} reports={report.termReports}/>}
     </div>
   );
 }

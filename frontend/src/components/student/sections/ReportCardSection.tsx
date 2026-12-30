@@ -1,5 +1,8 @@
 'use client';
 
+import { useState } from 'react';
+import { ReleasedManualResults } from '@/components/school/PublishedTermReport';
+import type { ManualResult, TermReport } from '@/services/schoolAcademicService';
 import { useQuery } from '@tanstack/react-query';
 import { getReportCard } from '@/services/studentService';
 import { apiErrorText } from '@/utils/errors';
@@ -20,6 +23,8 @@ interface PortalReportResult {
 
 interface PortalReport {
   academicYear?: string | null;
+  manualResults?: ManualResult[];
+  termReports?: TermReport[];
   student: {
     name?: string | null;
     school_name?: string | null;
@@ -51,9 +56,11 @@ function grade(percent: number): string {
 }
 
 export default function ReportCardSection({ student }: StudentSectionProps) {
+  const [selectedYear,setSelectedYear]=useState('');
+  const year=/^20\d{2}-\d{2}$/.test(selectedYear)?selectedYear:student?.academicYear;
   const reportQuery = useQuery<PortalReport>({
-    queryKey: ['student-report-card', student?.academicYear],
-    queryFn: async () => (await getReportCard(null, student?.academicYear)).data.data as PortalReport,
+    queryKey: ['student-report-card', year],
+    queryFn: async () => (await getReportCard(null, year)).data.data as PortalReport,
     enabled: true,
   });
 
@@ -67,7 +74,7 @@ export default function ReportCardSection({ student }: StudentSectionProps) {
     <>
       <div className={styles.sectionHeader}>
         <div><h1 className={styles.title}>📄 Report Card</h1><div className={styles.subtitle}>Released school-test scores and academic-year attendance.</div></div>
-        <button className={styles.primary} disabled={!report || reportQuery.isError} onClick={() => window.print()}>📥 Print / Save PDF</button>
+        <div className="flex gap-2 items-center"><input aria-label="Academic year" className="input" placeholder={student?.academicYear || "2026-27"} value={selectedYear} onChange={e=>setSelectedYear(e.target.value)} onBlur={()=>{if(selectedYear&&!/^20\d{2}-\d{2}$/.test(selectedYear))setSelectedYear('');}}/><button className={styles.primary} disabled={!report || reportQuery.isError} onClick={() => window.print()}>📥 Print / Save PDF</button></div>
       </div>
 
       {reportQuery.isLoading && <div className={styles.loading}>Preparing report card…</div>}
@@ -108,6 +115,7 @@ export default function ReportCardSection({ student }: StudentSectionProps) {
           </div>
         </div>
       )}
+      {report&&<ReleasedManualResults results={report.manualResults} reports={report.termReports}/>}
     </>
   );
 }

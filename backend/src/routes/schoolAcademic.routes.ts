@@ -1,0 +1,31 @@
+import { Router, type Request, type RequestHandler } from 'express';
+import multer from 'multer';
+import { z } from 'zod';
+import { authenticate, authorize } from '../middleware/auth.middleware';
+import { validate } from '../middleware/validate.middleware';
+import * as R from '../utils/response';
+import * as S from '../services/schoolAcademic.service';
+const router=Router();
+router.use(authenticate,authorize('SCHOOL_ADMIN'));
+const uuid=z.string().uuid();
+const year=z.string().regex(/^20\d{2}-\d{2}$/);
+const term=z.enum(['TERM_1','TERM_2','ANNUAL']);
+const actor=(req:Request)=>({schoolId:req.user!.schoolId!,userId:req.user!.userId,role:req.user!.role});
+const run=(handler:(req:Request)=>Promise<unknown>):RequestHandler=>async(req,res,next)=>{
+  try { if(!req.user?.schoolId) return R.badRequest(res,'School context required'); return R.ok(res,await handler(req)); } catch(e){next(e);}
+};
+router.get('/year',run(req=>S.getAcademicSetup(actor(req).schoolId)));
+router.post('/year/prepare',validate(z.object({expectedYear:year})),run(req=>S.prepareNextYear(actor(req),req.body.expectedYear)));
+router.post('/year/rollover',validate(z.object({expectedYear:year, moves:z.array(z.object({studentId:uuid,targetClassId:uuid.optional(),outcome:z.enum(['MOVE','GRADUATE','TRANSFER']),rollNumber:z.string().max(20).optional()})).max(10000)})),run(req=>S.rollover(actor(req),req.body.expectedYear,req.body.moves)));
+router.get('/assessments',run(req=>S.listAssessments(actor(req).schoolId)));
+router.post('/assessments',validate(z.object({classId:uuid,title:z.string().trim().min(3).max(200),subjectCode:z.string().min(1).max(20),term,date:z.string().regex(/^20\d{2}-\d{2}-\d{2}$/),maxMarks:z.number().min(.01).max(999999).multipleOf(.01)})),run(req=>S.createAssessment(actor(req),req.body)));
+router.get('/assessments/:id',validate(z.object({id:uuid}),'params'),run(req=>S.getAssessment(actor(req).schoolId,req.params.id)));
+router.put('/assessments/:id/marks',validate(z.object({id:uuid}),'params'),validate(z.object({marks:z.array(z.object({studentId:uuid,marks:z.number().min(0).max(999999).nullable(),absent:z.boolean(),remarks:z.string().max(500).optional()})).min(1).max(1000)})),run(req=>S.saveMarks(actor(req),req.params.id,req.body.marks)));
+router.post('/assessments/:id/publish',validate(z.object({id:uuid}),'params'),validate(z.object({reviewConfirmed:z.literal(true)})),run(req=>S.publishAssessment(actor(req),req.params.id)));
+router.get('/term-reports/candidates',validate(z.object({classId:uuid,term}),'query'),run(req=>S.listReportCandidates(actor(req).schoolId,String(req.query.classId),req.query.term as S.Term)));
+router.get('/term-reports',run(req=>S.listTermReports(actor(req).schoolId)));
+router.post('/term-reports',validate(z.object({studentId:uuid,classId:uuid,term,remarks:z.string().max(1000),reviewConfirmed:z.literal(true)})),run(req=>S.publishTermReport(actor(req),req.body.studentId,req.body.classId,req.body.term,req.body.remarks)));
+router.get('/audit',run(req=>S.getAuditHistory(actor(req).schoolId)));
+const upload=multer({storage:multer.memoryStorage(),limits:{fileSize:1048576,files:1,fields:0}});
+router.post('/logo',(req,res,next)=>upload.single('image')(req,res,err=>err?R.badRequest(res,'Upload one image up to 1 MB'):next()),run(req=>{if(!req.file) throw Object.assign(new Error('Image required'),{statusCode:400});return S.saveLogo(actor(req),req.file.buffer);}));
+export = router;

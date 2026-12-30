@@ -9,7 +9,7 @@ function queryString(value: unknown): string | undefined {
 }
 
 function getSchoolId(req: Request): string | undefined {
-  return req.user?.schoolId || queryString(req.query.schoolId);
+  return req.user?.schoolId || (req.user?.role === 'SUPER_ADMIN' ? queryString(req.query.schoolId) : undefined);
 }
 
 function requireSchoolId(req: Request, res: Response): string | null {
@@ -303,7 +303,7 @@ export async function getResults(req: Request, res: Response, next: NextFunction
 }
 
 export async function getResultDetail(req: Request, res: Response, next: NextFunction): Promise<Response | void> {
-  try { const id = requireSchoolId(req, res); if (!id) return; return R.ok(res, await schoolService.getResultDetail(id, req.params.examId)); }
+  try { const id = requireSchoolId(req, res); if (!id) return; return R.ok(res, await schoolService.getResultDetail(id, req.params.examId, typeof req.query.className === 'string' ? req.query.className : undefined, typeof req.query.section === 'string' ? req.query.section : undefined, typeof req.query.classId === 'string' ? req.query.classId : undefined)); }
   catch (err: unknown) { next(err); }
 }
 

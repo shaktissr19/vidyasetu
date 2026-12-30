@@ -17,6 +17,7 @@
     "test:syllabus-auto-fetch": "npm run build && node --test tests/syllabus-auto-fetch.test.cjs",
     "test:aws-credentials": "npm run build && node --test tests/aws-credentials.test.cjs",
     "test:homepage-video": "npm run build && node --test tests/aws-credentials.test.cjs tests/homepage-video-local-storage.test.cjs",
+    "test:school-academic": "npm run build && node --test tests/school-results-announcements.test.cjs",
     "test:admin-authorization": "npm run build && node --test tests/admin-authorization.test.cjs"
   },
   "dependencies": {

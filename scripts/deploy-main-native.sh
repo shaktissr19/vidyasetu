@@ -96,7 +96,12 @@ for table_name in \
   subscription_events support_tickets audit_log learning_resources learning_assessments \
   learning_entitlements learning_creator_jobs learning_creator_sources learning_creator_outputs \
   learning_source_discovery_candidates learning_source_connectors learning_content_packs \
-  learning_content_pack_items learning_content_assets learning_content_pipeline_events teacher_school_requests syllabus_documents; do
+  learning_content_pack_items learning_content_assets learning_content_pipeline_events teacher_school_requests syllabus_documents \
+  learning_interventions learning_intervention_students ptm_sessions ptm_slots ptm_bookings \
+  student_transport_assignments transport_routes transport_vehicles transport_stops transport_student_events \
+  homework_assignments homework_submissions teacher_leave_requests teacher_attendance \
+  student_leave_requests school_calendar_events school_calendar_event_classes student_documents student_document_requests \
+  school_enrollment_history school_manual_assessments school_manual_marks school_term_reports school_logo_images; do
   exists="$(psql -h 127.0.0.1 -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAME" -Atc "SELECT to_regclass('public.$table_name') IS NOT NULL;")"
   [[ "$exists" == "t" ]] || fail "Required table '$table_name' is missing. No migration was attempted. Backup: $SAFETY_DUMP"
 done

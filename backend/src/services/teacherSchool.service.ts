@@ -138,10 +138,7 @@ export async function getTeacherOverview(schoolId: UUID, userId: UUID, teacherId
   const school = await getTeacherProfile(schoolId, userId, teacher.id);
 
   if (!classIds.length) {
-    const announcements = (await query(
-      'SELECT id,title,published_at FROM announcements WHERE school_id=$1 ORDER BY published_at DESC LIMIT 5',
-      [schoolId],
-    )).rows;
+    const announcements = (await schoolService.getAnnouncements(schoolId, [])).slice(0, 5);
     return {
       school,
       teacher,
@@ -183,7 +180,7 @@ export async function getTeacherOverview(schoolId: UUID, userId: UUID, teacherId
        GROUP BY sc.id ORDER BY sc.class_name,sc.section`,
       [schoolId, classIds],
     ).then((result) => result.rows),
-    query('SELECT id,title,published_at FROM announcements WHERE school_id=$1 ORDER BY published_at DESC LIMIT 5', [schoolId]).then((result) => result.rows),
+    schoolService.getAnnouncements(schoolId, [...new Set(assignments.map(a => a.class_name))]).then(rows => rows.slice(0, 5)),
     Promise.all([
       query(
         `SELECT COUNT(*)::int AS count FROM homework_assignments ha
@@ -424,21 +421,20 @@ export async function getTeacherTimetable(schoolId: UUID, userId: UUID, classId:
 export async function getTeacherResults(schoolId: UUID, userId: UUID, teacherId?: UUID | null) {
   const { teacher } = await getTeacherContext(schoolId, userId, teacherId);
   return (await query(
-    `SELECT e.id AS exam_id,e.title AS exam_name,e.total_questions,e.marks_per_question,sc.class_name,sc.section,
+    `SELECT e.id AS exam_id,e.title AS exam_name,e.total_questions,e.marks_per_question,ea.class_id_at_attempt AS class_id,ea.class_name_at_attempt AS class_name,ea.section_at_attempt AS section,ea.academic_year_at_attempt AS academic_year,
+            BOOL_OR(ea.class_snapshot_source IS DISTINCT FROM 'AT_ATTEMPT') AS historical_inferred,
             ROUND(AVG((ea.total_marks/NULLIF(e.total_questions*e.marks_per_question,0))*100),1) AS avg_score,
             COUNT(ea.id) FILTER(WHERE (ea.total_marks/NULLIF(e.total_questions*e.marks_per_question,0))*100>=33)::int AS pass_count,
             COUNT(ea.id)::int AS total_attempts
      FROM exams e
      JOIN exam_attempts ea ON ea.exam_id=e.id AND ea.status='SCORED'
-     JOIN students st ON st.id=ea.student_id AND st.school_id=$1 AND st.school_link_status='APPROVED'
-     JOIN school_classes sc ON sc.id=st.class_id
-     WHERE e.school_id=$1
+     WHERE e.school_id=$1 AND ea.school_id=$1
        AND EXISTS (
          SELECT 1 FROM teacher_assignments ta
-         WHERE ta.teacher_id=$2 AND ta.school_id=$1 AND ta.class_id=sc.id
+         WHERE ta.teacher_id=$2 AND ta.school_id=$1 AND ta.class_id=ea.class_id_at_attempt
            AND (COALESCE(cardinality(e.subject_codes),0)=0 OR ta.subject_code=ANY(e.subject_codes))
        )
-     GROUP BY e.id,sc.id ORDER BY e.start_time DESC,sc.class_name,sc.section`,
+     GROUP BY e.id,ea.class_id_at_attempt,ea.class_name_at_attempt,ea.section_at_attempt,ea.academic_year_at_attempt ORDER BY e.start_time DESC,ea.class_name_at_attempt,ea.section_at_attempt`,
     [schoolId, teacher.id],
   )).rows;
 }
@@ -448,6 +444,9 @@ export async function getTeacherResultDetail(
   userId: UUID,
   examId: UUID,
   teacherId?: UUID | null,
+  className?: string,
+  section?: string,
+  classId?: string,
 ) {
   const { teacher } = await getTeacherContext(schoolId, userId, teacherId);
   const { rows: [exam] } = await query<ExamRow>(
@@ -465,22 +464,23 @@ export async function getTeacherResultDetail(
   if (!exam) throw appError('Exam result is outside the Teacher assigned scope', 403);
   const maxMarks = Number(exam.total_questions) * Number(exam.marks_per_question);
   const { rows: students } = await query(
-    `SELECT st.id AS student_id,st.student_code,st.roll_number,u.name,sc.class_name,sc.section,
+    `SELECT st.id AS student_id,st.student_code,st.roll_number,u.name,ea.class_id_at_attempt AS class_id,ea.class_name_at_attempt AS class_name,ea.section_at_attempt AS section,ea.academic_year_at_attempt AS academic_year,ea.class_snapshot_source,
             ea.total_marks,ea.correct_count,ea.wrong_count,ea.skipped_count,ea.rank_school,ea.submitted_at,
             ROUND((ea.total_marks/NULLIF($4::numeric,0))*100,1) AS percentage
      FROM exam_attempts ea
      JOIN students st ON st.id=ea.student_id
      JOIN users u ON u.id=st.user_id
-     JOIN school_classes sc ON sc.id=st.class_id
-     WHERE ea.exam_id=$1 AND st.school_id=$2 AND st.school_link_status='APPROVED' AND ea.status='SCORED'
+     WHERE ea.exam_id=$1 AND ea.school_id=$2 AND ea.status='SCORED'
+       AND ($5::text IS NULL OR ea.class_name_at_attempt=$5) AND ($6::text IS NULL OR COALESCE(ea.section_at_attempt,'')=$6)
+       AND ($7::text IS NULL OR COALESCE(ea.class_id_at_attempt::text,'unknown')=$7)
        AND EXISTS (
          SELECT 1 FROM teacher_assignments ta
          JOIN exams ex ON ex.id=$1
-         WHERE ta.teacher_id=$3 AND ta.school_id=$2 AND ta.class_id=sc.id
+         WHERE ta.teacher_id=$3 AND ta.school_id=$2 AND ta.class_id=ea.class_id_at_attempt
            AND (COALESCE(cardinality(ex.subject_codes),0)=0 OR ta.subject_code=ANY(ex.subject_codes))
        )
      ORDER BY ea.total_marks DESC,ea.submitted_at`,
-    [examId, schoolId, teacher.id, maxMarks],
+    [examId, schoolId, teacher.id, maxMarks, className ?? null, section ?? null, classId ?? null],
   );
   return { exam, students };
 }

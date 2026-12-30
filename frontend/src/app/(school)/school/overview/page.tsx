@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { getOverview, sendFeeReminders } from '@/services/schoolService';
@@ -67,15 +68,19 @@ export default function SchoolOverview() {
 
   return (
     <div className="animate-fade-up">
+      {canAdmin && <Link href="/school/profile" className="flex items-center gap-4 mb-4">
+        {school.logo_url ? <img src={school.logo_url} alt={`${school.name} logo`} width={72} height={72} className="w-[72px] h-[72px] rounded-xl object-contain bg-white border border-slate-300" /> : <div className="w-[72px] h-[72px] rounded-xl grid place-items-center text-3xl bg-orange-100 border border-orange-200" aria-label="School logo placeholder">🏫</div>}
+        <div className="text-sm font-semibold text-slate-700">School Profile</div>
+      </Link>}
       <SectionHeader title={canAdmin ? `🏫 ${school.name || 'School Dashboard'}` : `👩‍🏫 ${teacherOverview.teacher?.name || t('शिक्षक डैशबोर्ड', 'Teacher Dashboard')}`} sub={canAdmin ? `UDISE: ${school.udise_code || '—'} · ${school.academic_year || '—'} · ${school.district || ''}${school.state ? `, ${school.state}` : ''}` : `${school.name || ''} · ${school.academic_year || '—'} · ${teacherAssignments.length} class-subject assignment${teacherAssignments.length === 1 ? '' : 's'}`}>
         {canAdmin ? <button className="btn-primary" onClick={() => router.push('/school/announcements')}>📢 {t('घोषणा भेजें', 'New Announcement')}</button> : <button className="btn-primary" onClick={() => router.push('/school/academic-workspace')}>🎯 {t('अकादमिक कार्यक्षेत्र', 'Academic Workspace')}</button>}
       </SectionHeader>
 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-4 stagger">
-        <StatCard label={canAdmin ? t('कुल छात्र', 'Total Students') : t('असाइन किए गए छात्र', 'Assigned Students')} value={Number(stats.total_students || 0).toLocaleString()} sub={canAdmin ? `${stats.pending_enrollment_requests || 0} pending enrollment` : t('आपकी कक्षाओं में सक्रिय', 'active in your classes')} accent="var(--saffron)" />
-        <StatCard label={t('आज उपस्थिति', 'Today Attendance')} value={`${Number(stats.today_attendance || 0)}%`} sub={`${stats.attended_today || 0}/${stats.attendance_denominator || 0} marked present`} accent="var(--forest)" />
-        {canAdmin ? <StatCard label={t('फीस संग्रह', 'Fees Collected')} value={formatCurrency(fee.collected || 0)} sub={`${fee.pending_count || 0} pending invoice(s)`} accent="var(--navy)" /> : <StatCard label={t('असाइन की गई कक्षाएँ', 'Assigned Classes')} value={stats.total_classes || 0} sub={t('आपकी सक्रिय कक्षाएँ / सेक्शन', 'your active classes / sections')} accent="var(--navy)" />}
-        {canAdmin ? <StatCard label={t('शिक्षक', 'Teachers')} value={stats.total_teachers || 0} sub={`${stats.total_classes || 0} active classes`} accent="var(--gold)" /> : <StatCard label={t('असाइन किए गए विषय', 'Assigned Subjects')} value={assignedSubjects} sub={`${teacherAssignments.length} ${t('कक्षा-विषय असाइनमेंट', 'class-subject assignments')}`} accent="var(--gold)" />}
+        <Link className="school-stat-link block" href={'/school/students'}><StatCard label={canAdmin ? t('कुल छात्र', 'Total Students') : t('असाइन किए गए छात्र', 'Assigned Students')} value={Number(stats.total_students || 0).toLocaleString()} sub={canAdmin ? `${stats.pending_enrollment_requests || 0} pending enrollment` : t('आपकी कक्षाओं में सक्रिय', 'active in your classes')} accent="var(--saffron)" /></Link>
+        <Link className="school-stat-link block" href={'/school/attendance'}><StatCard label={t('आज उपस्थिति', 'Today Attendance')} value={`${Number(stats.today_attendance || 0)}%`} sub={`${stats.attended_today || 0}/${stats.attendance_denominator || 0} marked present`} accent="var(--forest)" /></Link>
+        <Link className="school-stat-link block" href={canAdmin ? '/school/fees' : '/school/students'}>{canAdmin ? <StatCard label={t('फीस संग्रह', 'Fees Collected')} value={formatCurrency(fee.collected || 0)} sub={`${fee.pending_count || 0} pending invoice(s)`} accent="var(--navy)" /> : <StatCard label={t('असाइन की गई कक्षाएँ', 'Assigned Classes')} value={stats.total_classes || 0} sub={t('आपकी सक्रिय कक्षाएँ / सेक्शन', 'your active classes / sections')} accent="var(--navy)" />}</Link>
+        <Link className="school-stat-link block" href={canAdmin ? '/school/teachers' : '/school/timetable'}>{canAdmin ? <StatCard label={t('शिक्षक', 'Teachers')} value={stats.total_teachers || 0} sub={`${stats.total_classes || 0} active classes`} accent="var(--gold)" /> : <StatCard label={t('असाइन किए गए विषय', 'Assigned Subjects')} value={assignedSubjects} sub={`${teacherAssignments.length} ${t('कक्षा-विषय असाइनमेंट', 'class-subject assignments')}`} accent="var(--gold)" />}</Link>
       </div>
 
       <div className={`grid grid-cols-2 ${canAdmin ? 'lg:grid-cols-6' : 'md:grid-cols-4'} gap-3 mb-6`}>

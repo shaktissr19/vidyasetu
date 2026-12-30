@@ -177,6 +177,7 @@ interface ExamDetailRow extends QueryResultRow {
   id: UUID;
   title: string;
   total_questions?: number;
+  end_time?: Date | string;
   marks_per_question?: number | string;
   status?: string;
   [key: string]: unknown;
@@ -209,10 +210,12 @@ export interface SchoolProfileUpdateInput {
   mobile?: string | null;
   email?: string | null;
   website?: string | null;
+  logoUrl?: string | null;
   academicYear?: string | null;
   board?: string | null;
   affiliationNumber?: string | null;
   principalName?: string | null;
+  adminUsername?: string | null;
   adminName?: string | null;
   adminEmail?: string | null;
 }
@@ -391,11 +394,12 @@ async function ensureClass(
   classId: UUID,
   activeOnly = true,
 ): Promise<SchoolClassRow> {
+  await client.query('SELECT id FROM schools WHERE id=$1 FOR SHARE',[schoolId]);
   const { rows: [schoolClass] } = await client.query<SchoolClassRow>(
     `SELECT id, school_id, class_name, section, academic_year, room_number,
             COALESCE(is_active, TRUE) AS is_active
      FROM school_classes
-     WHERE id=$1 AND school_id=$2 ${activeOnly ? 'AND COALESCE(is_active, TRUE)=TRUE' : ''}`,
+     WHERE id=$1 AND school_id=$2 ${activeOnly ? 'AND COALESCE(is_active, TRUE)=TRUE AND academic_year=(SELECT academic_year FROM schools WHERE id=$2)' : ''}`,
     [classId, schoolId],
   );
   if (!schoolClass) {
@@ -423,7 +427,7 @@ export async function getSchoolProfile(schoolId: UUID): Promise<SchoolProfileRow
 
 export async function updateSchoolProfile(
   schoolId: UUID,
-  _userId: UUID,
+  userId: UUID,
   data: SchoolProfileUpdateInput,
 ) {
   return transaction(async (client) => {
@@ -432,6 +436,10 @@ export async function updateSchoolProfile(
       [schoolId],
     );
     if (!school) throw Object.assign(new Error('School not found'), { statusCode: 404 });
+    if (data.academicYear) {
+      const {rows:[existing]}=await client.query('SELECT academic_year,EXISTS(SELECT 1 FROM school_classes WHERE school_id=$1) AS configured FROM schools WHERE id=$1',[schoolId]);
+      if(existing.configured && existing.academic_year!==data.academicYear) throw Object.assign(new Error('Use Academic Year Management to change an established academic year'),{statusCode:409});
+    }
     const { rows: [updated] } = await client.query<MutableSchoolRow>(
       `UPDATE schools SET
          name=COALESCE($2,name), name_hi=COALESCE($3,name_hi), udise_code=COALESCE($4,udise_code),
@@ -439,21 +447,22 @@ export async function updateSchoolProfile(
          state=COALESCE($8,state), pincode=COALESCE($9,pincode), mobile=COALESCE($10,mobile),
          email=COALESCE($11,email), website=COALESCE($12,website), academic_year=COALESCE($13,academic_year),
          board=COALESCE($14,board), affiliation_number=COALESCE($15,affiliation_number),
-         principal_name=COALESCE($16,principal_name), updated_at=NOW()
+         principal_name=COALESCE($16,principal_name), logo_url=COALESCE($17,logo_url), updated_at=NOW()
        WHERE id=$1
        RETURNING *`,
       [schoolId, data.name || null, data.nameHi || null, data.udiseCode || null,
        data.address || null, data.city || null, data.district || null, data.state || null,
        data.pincode || null, data.mobile || null, data.email || null, data.website || null,
        data.academicYear || null, data.board || null, data.affiliationNumber || null,
-       data.principalName || null],
+       data.principalName || null, data.logoUrl || null],
     );
-    if (data.adminName || data.adminEmail) {
+    if (data.adminName || data.adminEmail || data.adminUsername) {
       await client.query(
-        'UPDATE users SET name=COALESCE($2,name), email=COALESCE($3,email), updated_at=NOW() WHERE id=$1',
-        [school.admin_user_id, data.adminName || null, data.adminEmail || null],
+        'UPDATE users SET name=COALESCE($2,name), email=COALESCE($3,email), username=COALESCE($4,username), updated_at=NOW() WHERE id=$1',
+        [school.admin_user_id, data.adminName || null, data.adminEmail || null, data.adminUsername?.toLowerCase() || null],
       );
     }
+    await client.query("INSERT INTO audit_log(actor_id,actor_role,school_id,action,entity_type,entity_id,new_value) SELECT id,role,$2,'SCHOOL_PROFILE_UPDATED','school',$2,$3::jsonb FROM users WHERE id=$1",[userId,schoolId,JSON.stringify({fields:Object.keys(data)})]);
     return updated;
   });
 }
@@ -464,17 +473,13 @@ export async function getOverview(schoolId: UUID) {
   const [[stats], [feeStats], classSummary, pendingRows, upcomingRows, announcements] = await Promise.all([
     query<OverviewStatsRow>(`
       SELECT
-        COUNT(DISTINCT st.id) FILTER (WHERE st.status='ACTIVE' AND st.school_link_status='APPROVED') AS total_students,
-        COUNT(DISTINCT t.id) FILTER (WHERE t.status='ACTIVE') AS total_teachers,
-        COUNT(DISTINCT sc.id) FILTER (WHERE COALESCE(sc.is_active,TRUE)=TRUE AND sc.academic_year=$2) AS total_classes,
-        COUNT(DISTINCT a.student_id) FILTER (WHERE a.status IN ('PRESENT','LATE','HALF_DAY')) AS attended_today,
-        COUNT(DISTINCT st.id) FILTER (WHERE st.status='ACTIVE' AND st.school_link_status='APPROVED') AS attendance_denominator
-      FROM schools s
-      LEFT JOIN students st ON st.school_id=s.id
-      LEFT JOIN teachers t ON t.school_id=s.id
-      LEFT JOIN school_classes sc ON sc.school_id=s.id
-      LEFT JOIN attendance a ON a.student_id=st.id AND a.date=CURRENT_DATE
-      WHERE s.id=$1`, [schoolId, year]).then((r) => r.rows),
+        (SELECT COUNT(*) FROM students st WHERE st.school_id=$1 AND st.status='ACTIVE' AND st.school_link_status='APPROVED') AS total_students,
+        (SELECT COUNT(*) FROM teachers t WHERE t.school_id=$1 AND t.status='ACTIVE') AS total_teachers,
+        (SELECT COUNT(*) FROM school_classes sc WHERE sc.school_id=$1 AND COALESCE(sc.is_active,TRUE)=TRUE AND sc.academic_year=$2) AS total_classes,
+        (SELECT COUNT(*) FROM attendance a JOIN students st ON st.id=a.student_id AND st.school_id=a.school_id AND st.class_id=a.class_id
+         WHERE a.school_id=$1 AND a.date=CURRENT_DATE AND st.status='ACTIVE' AND st.school_link_status='APPROVED' AND a.status IN ('PRESENT','LATE','HALF_DAY')) AS attended_today,
+        (SELECT COUNT(*) FROM students st WHERE st.school_id=$1 AND st.status='ACTIVE' AND st.school_link_status='APPROVED') AS attendance_denominator
+      `, [schoolId, year]).then((r) => r.rows),
     query<FeeStatsRow>(`
       SELECT COALESCE(SUM(amount_paid),0) AS collected,
              COALESCE(SUM(GREATEST(amount_due-amount_paid-amount_waived,0)),0) AS pending,
@@ -484,17 +489,17 @@ export async function getOverview(schoolId: UUID) {
     query(`
       SELECT sc.id, sc.class_name, sc.section,
              COUNT(st.id) FILTER (WHERE st.status='ACTIVE' AND st.school_link_status='APPROVED') AS total,
-             COUNT(a.id) FILTER (WHERE a.status IN ('PRESENT','LATE','HALF_DAY')) AS present,
-             COUNT(a.id) FILTER (WHERE a.status='ABSENT') AS absent
+             COUNT(a.id) FILTER (WHERE st.status='ACTIVE' AND st.school_link_status='APPROVED' AND a.status IN ('PRESENT','LATE','HALF_DAY')) AS present,
+             COUNT(a.id) FILTER (WHERE st.status='ACTIVE' AND st.school_link_status='APPROVED' AND a.status='ABSENT') AS absent
       FROM school_classes sc
       LEFT JOIN students st ON st.class_id=sc.id
-      LEFT JOIN attendance a ON a.student_id=st.id AND a.date=CURRENT_DATE
+      LEFT JOIN attendance a ON a.student_id=st.id AND a.school_id=sc.school_id AND a.class_id=sc.id AND a.date=CURRENT_DATE
       WHERE sc.school_id=$1 AND sc.academic_year=$2 AND COALESCE(sc.is_active,TRUE)=TRUE
       GROUP BY sc.id ORDER BY NULLIF(regexp_replace(sc.class_name,'[^0-9]','','g'),'')::INT NULLS LAST, sc.class_name, sc.section`,
       [schoolId, year]).then((r) => r.rows),
     query<CountRow>("SELECT COUNT(*)::INT AS count FROM student_school_requests WHERE requested_school_id=$1 AND status='PENDING'", [schoolId]).then((r) => r.rows),
-    query<CountRow>("SELECT COUNT(*)::INT AS count FROM exams WHERE school_id=$1 AND status NOT IN ('COMPLETED','CANCELLED') AND end_time>=NOW()", [schoolId]).then((r) => r.rows),
-    query('SELECT id,title,published_at FROM announcements WHERE school_id=$1 ORDER BY published_at DESC LIMIT 5', [schoolId]).then((r) => r.rows),
+    query<CountRow>("SELECT COUNT(*)::INT AS count FROM exams WHERE school_id=$1 AND status NOT IN ('DRAFT','COMPLETED','CANCELLED') AND end_time>=NOW()", [schoolId]).then((r) => r.rows),
+    query('SELECT id,title,published_at FROM announcements WHERE school_id=$1 AND published_at<=NOW() AND (expires_at IS NULL OR expires_at>NOW()) ORDER BY is_pinned DESC,published_at DESC LIMIT 5', [schoolId]).then((r) => r.rows),
   ]);
 
   const summary = stats || {
@@ -506,7 +511,7 @@ export async function getOverview(schoolId: UUID) {
   summary.upcoming_exams = Number(upcomingRows?.[0]?.count || 0);
 
   const onboardingChecks = {
-    profile: Boolean(school.name && school.udise_code && school.city && school.state),
+    profile: Boolean(school.name && school.udise_code && school.city && school.state && school.board),
     classes: Number(summary.total_classes || 0) > 0,
     teachers: Number(summary.total_teachers || 0) > 0,
     students: Number(summary.total_students || 0) > 0,
@@ -582,14 +587,14 @@ async function createStudentInClient(
       );
     }
   }
-  return { ...student, ...user, temporaryPassword: data.password ? null : temporaryPassword };
+  return { ...user, ...student, user_id: user.id, temporaryPassword: data.password ? null : temporaryPassword };
 }
 
 export async function addStudent(schoolId: UUID, data: StudentCreateInput) {
   const school = await getSchoolMeta(schoolId);
   return transaction(async (client) => {
     const schoolClass = await ensureClass(client, schoolId, data.classId);
-    const result = await createStudentInClient(client, schoolId, schoolClass, school.academic_year, data);
+    const result = await createStudentInClient(client, schoolId, schoolClass, schoolClass.academic_year, data);
     await client.query("UPDATE schools SET total_students=(SELECT COUNT(*) FROM students WHERE school_id=$1 AND status='ACTIVE' AND school_link_status='APPROVED'),updated_at=NOW() WHERE id=$1", [schoolId]);
     return result;
   });
@@ -601,7 +606,7 @@ export async function bulkAddStudents(schoolId: UUID, students: StudentCreateInp
     const created = [];
     for (const data of students) {
       const schoolClass = await ensureClass(client, schoolId, data.classId);
-      created.push(await createStudentInClient(client, schoolId, schoolClass, school.academic_year, data));
+      created.push(await createStudentInClient(client, schoolId, schoolClass, schoolClass.academic_year, data));
     }
     await client.query("UPDATE schools SET total_students=(SELECT COUNT(*) FROM students WHERE school_id=$1 AND status='ACTIVE' AND school_link_status='APPROVED'),updated_at=NOW() WHERE id=$1", [schoolId]);
     return created;
@@ -642,7 +647,10 @@ export async function updateStudent(schoolId: UUID, studentId: UUID, data: Stude
     );
     if (!current) throw Object.assign(new Error('Student not found in this school'), { statusCode: 404 });
     let classRow: SchoolClassRow | null = null;
-    if (data.classId) classRow = await ensureClass(client, schoolId, data.classId);
+    if (data.classId) {
+      classRow = await ensureClass(client, schoolId, data.classId);
+      if(classRow.academic_year!==current.academic_year) throw Object.assign(new Error('Use Academic Year Management to promote students'),{statusCode:409});
+    }
     await client.query(
       'UPDATE users SET name=COALESCE($2,name),email=COALESCE($3,email),mobile=COALESCE($4,mobile),updated_at=NOW() WHERE id=$1',
       [current.user_id, data.name || null, data.email || null, data.mobile || null],
@@ -654,6 +662,7 @@ export async function updateStudent(schoolId: UUID, studentId: UUID, data: Stude
       [studentId, schoolId, classRow?.id || null, classRow?.class_name || null, classRow?.academic_year || null,
        data.rollNumber || null, data.status || null],
     );
+    await client.query("UPDATE schools SET total_students=(SELECT COUNT(*) FROM students WHERE school_id=$1 AND status='ACTIVE' AND school_link_status='APPROVED') WHERE id=$1", [schoolId]);
     return updated;
   });
 }
@@ -690,7 +699,7 @@ export async function getClasses(schoolId: UUID, includeInactive = false) {
      FROM school_classes sc
      LEFT JOIN students st ON st.class_id=sc.id
      LEFT JOIN teacher_assignments ta ON ta.class_id=sc.id AND ta.academic_year=sc.academic_year
-     WHERE sc.school_id=$1 ${includeInactive ? '' : 'AND COALESCE(sc.is_active,TRUE)=TRUE'}
+     WHERE sc.school_id=$1 ${includeInactive ? '' : 'AND COALESCE(sc.is_active,TRUE)=TRUE AND sc.academic_year=(SELECT academic_year FROM schools WHERE id=$1)'}
      GROUP BY sc.id
      ORDER BY NULLIF(regexp_replace(sc.class_name,'[^0-9]','','g'),'')::INT NULLS LAST,sc.class_name,sc.section`,
     [schoolId],
@@ -709,6 +718,16 @@ export async function createClass(schoolId: UUID, data: ClassInput) {
 }
 
 export async function updateClass(schoolId: UUID, classId: UUID, data: ClassUpdateInput) {
+  const {rows:[original]}=await query('SELECT * FROM school_classes WHERE id=$1 AND school_id=$2',[classId,schoolId]);
+  if(!original) throw Object.assign(new Error('Class not found'),{statusCode:404});
+  if((data.className && data.className!==original.class_name) || (data.section && data.section!==original.section) || (data.academicYear && data.academicYear!==original.academic_year)) {
+    const {rows:[used]}=await query(`SELECT EXISTS(SELECT 1 FROM students WHERE class_id=$1 UNION ALL SELECT 1 FROM exam_attempts WHERE class_id_at_attempt=$1 UNION ALL SELECT 1 FROM school_enrollment_history WHERE class_id=$1 UNION ALL SELECT 1 FROM school_manual_assessments WHERE class_id=$1) AS used`,[classId]);
+    if(used.used) throw Object.assign(new Error('A class with student or assessment history cannot be renamed or moved to another year'),{statusCode:409});
+  }
+  if(data.isActive===false) {
+    const {rows:[active]}=await query("SELECT EXISTS(SELECT 1 FROM students WHERE class_id=$1 AND status='ACTIVE' AND school_link_status='APPROVED') AS used",[classId]);
+    if(active.used) throw Object.assign(new Error('Move active students before archiving'),{statusCode:409});
+  }
   const { rows: [row] } = await query(
     `UPDATE school_classes SET class_name=COALESCE($3,class_name),section=COALESCE($4,section),
             academic_year=COALESCE($5,academic_year),room_number=COALESCE($6,room_number),is_active=COALESCE($7,is_active)
@@ -741,7 +760,7 @@ export async function getTeachers(schoolId: UUID) {
             u.name,u.username,u.email,u.mobile,
             COALESCE(json_agg(DISTINCT jsonb_build_object('id',ta.id,'classId',sc.id,'className',sc.class_name,'section',sc.section,'subjectCode',ta.subject_code,'isClassTeacher',ta.is_class_teacher)) FILTER(WHERE ta.id IS NOT NULL),'[]'::json) AS assignments
      FROM teachers t JOIN users u ON u.id=t.user_id
-     LEFT JOIN teacher_assignments ta ON ta.teacher_id=t.id
+     LEFT JOIN teacher_assignments ta ON ta.teacher_id=t.id AND ta.academic_year=(SELECT academic_year FROM schools WHERE id=$1)
      LEFT JOIN school_classes sc ON sc.id=ta.class_id
      WHERE t.school_id=$1
      GROUP BY t.id,u.id ORDER BY CASE WHEN t.status='ACTIVE' THEN 0 ELSE 1 END,u.name`,
@@ -767,6 +786,10 @@ async function replaceAssignments(
   academicYear: string,
   assignments: TeacherAssignmentInput[],
 ): Promise<void> {
+  if (new Set(assignments.map(a => a.classId + ':' + a.subjectCode)).size !== assignments.length) throw Object.assign(new Error('Duplicate teacher assignment'), { statusCode: 400 });
+  await client.query('SELECT id FROM schools WHERE id=$1 FOR SHARE',[schoolId]);
+  const {rows:[school]}=await client.query('SELECT academic_year FROM schools WHERE id=$1',[schoolId]);
+  if(!school || school.academic_year!==academicYear) throw Object.assign(new Error('Academic session changed; refresh teacher assignments'),{statusCode:409});
   await validateAssignments(client, schoolId, assignments);
   await client.query('DELETE FROM teacher_assignments WHERE teacher_id=$1 AND academic_year=$2', [teacherId, academicYear]);
   for (const assignment of assignments) {
@@ -804,7 +827,7 @@ export async function addTeacher(schoolId: UUID, data: TeacherInput) {
     if (!teacher) throw new Error('Teacher profile insert returned no row');
     await replaceAssignments(client, teacher.id, schoolId, school.academic_year, data.assignments || []);
     await client.query("UPDATE schools SET total_teachers=(SELECT COUNT(*) FROM teachers WHERE school_id=$1 AND status='ACTIVE'),updated_at=NOW() WHERE id=$1", [schoolId]);
-    return { ...teacher, ...user, temporaryPassword: data.password ? null : temporaryPassword };
+    return { ...user, ...teacher, user_id: user.id, temporaryPassword: data.password ? null : temporaryPassword };
   });
 }
 
@@ -857,7 +880,7 @@ export async function markAttendance(
   records: AttendanceInput[],
   markedBy: UUID,
 ) {
-  return transaction(async (client) => {
+  const saved = await transaction(async (client) => {
     await ensureClass(client, schoolId, classId);
     const ids = records.map((record) => record.studentId);
     const { rows: validRows } = await client.query<GenericIdRow>(
@@ -873,17 +896,18 @@ export async function markAttendance(
         `INSERT INTO attendance(student_id,school_id,class_id,date,status,marked_by,remark)
          VALUES($1,$2,$3,$4,$5,$6,$7)
          ON CONFLICT(student_id,date) DO UPDATE SET status=EXCLUDED.status,remark=EXCLUDED.remark,marked_by=EXCLUDED.marked_by
+         WHERE attendance.school_id=EXCLUDED.school_id AND attendance.class_id=EXCLUDED.class_id
          RETURNING id,student_id,status`,
         [record.studentId, schoolId, classId, date, record.status, markedBy, record.remark || null],
       );
-      if (attendance) results.push(attendance);
-    }
-    const absentIds = records.filter((record) => record.status === 'ABSENT').map((record) => record.studentId);
-    if (absentIds.length) {
-      notifyAbsentParents(absentIds, date).catch((error: unknown) => logger.error('Absent notify error:', error));
+      if (!attendance) throw Object.assign(new Error('Attendance already exists for a different class or school on this date'), {statusCode:409});
+      results.push(attendance);
     }
     return results;
   });
+  const absentIds = saved.filter(record => record.status === 'ABSENT').map(record => record.student_id);
+  if (absentIds.length) notifyAbsentParents(absentIds, date).catch((error: unknown) => logger.error('Absent notify error:', error));
+  return saved;
 }
 
 export async function notifyAbsentParents(studentIds: UUID[], date: string): Promise<void> {
@@ -916,15 +940,16 @@ export async function getAttendanceSummary(schoolId: UUID, date: string) {
   const { rows } = await query(
     `SELECT sc.id,sc.class_name,sc.section,
             COUNT(st.id) FILTER(WHERE st.status='ACTIVE' AND st.school_link_status='APPROVED')::INT AS total_students,
-            COUNT(a.id) FILTER(WHERE a.status='PRESENT')::INT AS present,
-            COUNT(a.id) FILTER(WHERE a.status='ABSENT')::INT AS absent,
-            COUNT(a.id) FILTER(WHERE a.status='LATE')::INT AS late,
-            COUNT(a.id) FILTER(WHERE a.status='HALF_DAY')::INT AS half_day,
-            COUNT(a.id) FILTER(WHERE a.status='HOLIDAY')::INT AS holiday
+            COUNT(a.id) FILTER(WHERE st.status='ACTIVE' AND st.school_link_status='APPROVED' AND a.status='PRESENT')::INT AS present,
+            COUNT(a.id) FILTER(WHERE st.status='ACTIVE' AND st.school_link_status='APPROVED' AND a.status='ABSENT')::INT AS absent,
+            COUNT(a.id) FILTER(WHERE st.status='ACTIVE' AND st.school_link_status='APPROVED' AND a.status='LATE')::INT AS late,
+            COUNT(a.id) FILTER(WHERE st.status='ACTIVE' AND st.school_link_status='APPROVED' AND a.status='HALF_DAY')::INT AS half_day,
+            COUNT(a.id) FILTER(WHERE st.status='ACTIVE' AND st.school_link_status='APPROVED' AND a.status='HOLIDAY')::INT AS holiday,
+            COUNT(a.id) FILTER(WHERE st.status='ACTIVE' AND st.school_link_status='APPROVED' AND a.status='EXCUSED')::INT AS excused
      FROM school_classes sc
      LEFT JOIN students st ON st.class_id=sc.id
-     LEFT JOIN attendance a ON a.student_id=st.id AND a.date=$2
-     WHERE sc.school_id=$1 AND COALESCE(sc.is_active,TRUE)=TRUE
+     LEFT JOIN attendance a ON a.student_id=st.id AND a.school_id=sc.school_id AND a.class_id=sc.id AND a.date=$2
+     WHERE sc.school_id=$1 AND COALESCE(sc.is_active,TRUE)=TRUE AND sc.academic_year=(SELECT academic_year FROM schools WHERE id=$1)
      GROUP BY sc.id ORDER BY sc.class_name,sc.section`,
     [schoolId, date],
   );
@@ -934,16 +959,16 @@ export async function getAttendanceSummary(schoolId: UUID, date: string) {
 export async function getFeeOverview(schoolId: UUID, academicYear?: string) {
   const school = await getSchoolMeta(schoolId);
   const year = academicYear || school.academic_year;
-  await query("UPDATE fee_invoices SET status='OVERDUE',updated_at=NOW() WHERE school_id=$1 AND academic_year=$2 AND due_date<CURRENT_DATE AND status IN ('PENDING','PARTIAL')", [schoolId, year]);
   const { rows: invoices } = await query<FeeInvoiceOverviewRow>(
-    `SELECT fi.id,st.id AS student_id,st.student_code,u.name,sc.class_name,sc.section,
+    `SELECT fi.id,st.id AS student_id,st.student_code,u.name,COALESCE(sc.class_name,h.class_name) AS class_name,COALESCE(sc.section,h.section) AS section,
             fi.term,fi.invoice_number,fi.amount_due,fi.amount_paid,fi.amount_waived,
             GREATEST(fi.amount_due-fi.amount_paid-fi.amount_waived,0) AS outstanding,
-            fi.status,fi.due_date
+            CASE WHEN fi.due_date<CURRENT_DATE AND fi.status IN ('PENDING','PARTIAL') THEN 'OVERDUE' ELSE fi.status::text END AS status,fi.due_date
      FROM fee_invoices fi JOIN students st ON st.id=fi.student_id JOIN users u ON u.id=st.user_id
-     LEFT JOIN school_classes sc ON sc.id=st.class_id
-     WHERE fi.school_id=$1 AND fi.academic_year=$2 AND st.school_link_status='APPROVED'
-     ORDER BY CASE fi.status WHEN 'OVERDUE' THEN 0 WHEN 'PENDING' THEN 1 WHEN 'PARTIAL' THEN 2 ELSE 3 END,fi.due_date,u.name`,
+     LEFT JOIN school_classes sc ON sc.id=st.class_id AND sc.school_id=fi.school_id AND sc.academic_year=fi.academic_year
+     LEFT JOIN LATERAL (SELECT class_name,section FROM school_enrollment_history WHERE school_id=fi.school_id AND student_id=st.id AND academic_year=fi.academic_year ORDER BY ended_at DESC LIMIT 1) h ON TRUE
+     WHERE fi.school_id=$1 AND fi.academic_year=$2
+     ORDER BY CASE (CASE WHEN fi.due_date<CURRENT_DATE AND fi.status IN ('PENDING','PARTIAL') THEN 'OVERDUE' ELSE fi.status::text END) WHEN 'OVERDUE' THEN 0 WHEN 'PENDING' THEN 1 WHEN 'PARTIAL' THEN 2 ELSE 3 END,fi.due_date,u.name`,
     [schoolId, year],
   );
   const summary: Record<string, number> = {
@@ -983,6 +1008,7 @@ export async function generateFeeInvoices(schoolId: UUID, data: GenerateInvoices
   const year = data.academicYear || school.academic_year;
   return transaction(async (client) => {
     const schoolClass = await ensureClass(client, schoolId, data.classId);
+    if(year!==schoolClass.academic_year) throw Object.assign(new Error('Choose the current class academic year for invoice generation'),{statusCode:400});
     const { rows: [total] } = await client.query<FeeTotalRow>(
       `SELECT COALESCE(SUM(amount),0) AS amount,MAX(due_date) AS default_due FROM fee_structures
        WHERE school_id=$1 AND class_name=$2 AND academic_year=$3 AND term=$4 AND is_optional=FALSE`,
@@ -1094,9 +1120,12 @@ export async function getTimetable(schoolId: UUID, classId: UUID) {
 }
 
 export async function saveTimetable(classId: UUID, schoolId: UUID, periods: TimetableInput[]) {
-  const school = await getSchoolMeta(schoolId);
-  return transaction(async (client) => {
-    await ensureClass(client, schoolId, classId);
+  await transaction(async (client) => {
+    await client.query('SELECT id FROM schools WHERE id=$1 FOR UPDATE',[schoolId]);
+    const schoolClass = await ensureClass(client, schoolId, classId);
+    for (const [i,p] of periods.entries()) {
+      if (p.startTime >= p.endTime || periods.slice(0,i).some(q => q.day===p.day && (q.periodNumber===p.periodNumber || (q.startTime<p.endTime && p.startTime<q.endTime)))) throw Object.assign(new Error('Timetable periods must have valid, non-overlapping times and unique period numbers'),{statusCode:400});
+    }
     for (const period of periods) {
       if (!period.isBreak && !period.subjectCode) {
         throw Object.assign(new Error('Subject is required for teaching periods'), { statusCode: 400 });
@@ -1109,26 +1138,26 @@ export async function saveTimetable(classId: UUID, schoolId: UUID, periods: Time
           throw Object.assign(new Error('Timetable teacher is not active in this school'), { statusCode: 400 });
         }
         const { rows: conflicts } = await client.query(
-          'SELECT 1 FROM timetable_periods WHERE school_id=$1 AND teacher_id=$2 AND class_id<>$3 AND day=$4 AND period_number=$5 AND academic_year=$6 LIMIT 1',
-          [schoolId, period.teacherId, classId, period.day, period.periodNumber, school.academic_year],
+          'SELECT 1 FROM timetable_periods WHERE school_id=$1 AND teacher_id=$2 AND class_id<>$3 AND day=$4 AND start_time<$5::time AND end_time>$7::time AND academic_year=$6 LIMIT 1',
+          [schoolId, period.teacherId, classId, period.day, period.endTime, schoolClass.academic_year, period.startTime],
         );
         if (conflicts.length) {
           throw Object.assign(new Error(`Teacher conflict on ${period.day} period ${period.periodNumber}`), { statusCode: 409 });
         }
       }
     }
-    await client.query('DELETE FROM timetable_periods WHERE class_id=$1 AND school_id=$2 AND academic_year=$3', [classId, schoolId, school.academic_year]);
+    await client.query('DELETE FROM timetable_periods WHERE class_id=$1 AND school_id=$2 AND academic_year=$3', [classId, schoolId, schoolClass.academic_year]);
     for (const period of periods) {
       await client.query(
         `INSERT INTO timetable_periods(school_id,class_id,teacher_id,subject_code,day,period_number,start_time,end_time,room_number,academic_year,is_break,break_label)
          VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`,
         [schoolId, classId, period.teacherId || null, period.isBreak ? null : period.subjectCode, period.day, period.periodNumber,
-         period.startTime, period.endTime, period.roomNumber || null, school.academic_year, Boolean(period.isBreak),
+         period.startTime, period.endTime, period.roomNumber || null, schoolClass.academic_year, Boolean(period.isBreak),
          period.isBreak ? (period.breakLabel || 'Break') : null],
       );
     }
-    return getTimetable(schoolId, classId);
   });
+  return getTimetable(schoolId, classId);
 }
 
 export async function getExams(schoolId: UUID) {
@@ -1151,42 +1180,62 @@ export async function getExamDetail(schoolId: UUID, examId: UUID) {
 }
 
 export async function createSchoolExam(schoolId: UUID, userId: UUID, data: SchoolExamInput) {
-  const exam = await competitionService.createExam({ ...data, schoolId, type: 'SCHOOL_TEST' }, userId);
+  if (!Number.isFinite(Date.parse(data.startTime)) || !Number.isFinite(Date.parse(data.endTime)) || Date.parse(data.endTime) <= Date.parse(data.startTime)) {
+    throw Object.assign(new Error('Exam end time must be after a valid start time'), { statusCode: 400 });
+  }
+  const requestedStatus = data.status || 'DRAFT';
+  if (!['DRAFT','CANCELLED','REGISTRATION_OPEN'].includes(requestedStatus)) throw Object.assign(new Error('Create the exam as draft or open registration first'),{statusCode:400});
+  if (requestedStatus !== 'DRAFT' && requestedStatus !== 'CANCELLED' && !data.questions?.length) {
+    throw Object.assign(new Error('Add questions before publishing an exam'), { statusCode: 400 });
+  }
+  const exam = await competitionService.createExam({ ...data, status: 'DRAFT', schoolId, type: 'SCHOOL_TEST' }, userId);
   if (!exam || typeof exam.id !== 'string') throw new Error('School exam insert returned no id');
-  if (data.questions?.length) await competitionService.addQuestions(exam.id, data.questions);
+  if (data.questions?.length) await competitionService.addQuestions(exam.id, data.questions, schoolId);
+  if (requestedStatus !== 'DRAFT') await updateExamStatus(schoolId, exam.id, requestedStatus);
   return getExamDetail(schoolId, exam.id);
 }
 
 export async function addExamQuestions(schoolId: UUID, examId: UUID, questions: ExamQuestionInput[]) {
   await getExamDetail(schoolId, examId);
-  await competitionService.addQuestions(examId, questions);
+  await competitionService.addQuestions(examId, questions, schoolId);
   return getExamDetail(schoolId, examId);
 }
 
 export async function updateExamStatus(schoolId: UUID, examId: UUID, status: string) {
-  const { rows: [row] } = await query(
-    'UPDATE exams SET status=$3,updated_at=NOW() WHERE id=$1 AND school_id=$2 RETURNING id,title,status',
-    [examId, schoolId, status],
-  );
-  if (!row) throw Object.assign(new Error('School exam not found'), { statusCode: 404 });
-  return row;
+  return transaction(async client => {
+    const {rows:[exam]} = await client.query('SELECT id,title,status,start_time,end_time,total_questions FROM exams WHERE id=$1 AND school_id=$2 FOR UPDATE',[examId,schoolId]);
+    if(!exam) throw Object.assign(new Error('School exam not found'),{statusCode:404});
+    const allowed: Record<string,string[]> = {DRAFT:['REGISTRATION_OPEN','CANCELLED'],REGISTRATION_OPEN:['REGISTRATION_CLOSED','LIVE','CANCELLED'],REGISTRATION_CLOSED:['LIVE','CANCELLED'],LIVE:['SCORING','COMPLETED','CANCELLED'],SCORING:['COMPLETED','CANCELLED'],COMPLETED:[],CANCELLED:[]};
+    if(exam.status===status) return {id:exam.id,title:exam.title,status};
+    if(!allowed[exam.status]?.includes(status)) throw Object.assign(new Error('Invalid exam status transition'),{statusCode:409});
+    if(['REGISTRATION_OPEN','REGISTRATION_CLOSED','LIVE'].includes(status)) {
+      const {rows:[counts]}=await client.query('SELECT COUNT(*)::int AS count FROM exam_questions WHERE exam_id=$1',[examId]);
+      if(!counts.count || counts.count!==Number(exam.total_questions)) throw Object.assign(new Error('Add all required questions before opening the exam'),{statusCode:409});
+      if(new Date(exam.end_time)<=new Date() || new Date(exam.end_time)<=new Date(exam.start_time)) throw Object.assign(new Error('Exam schedule is invalid or has ended'),{statusCode:409});
+    }
+    if(status==='COMPLETED') {
+      const {rows:[pending]}=await client.query("SELECT COUNT(*)::int AS count FROM exam_attempts WHERE exam_id=$1 AND status IN ('IN_PROGRESS','SUBMITTED')",[examId]);
+      if(pending.count) throw Object.assign(new Error('Finish and score outstanding attempts before completing the exam'),{statusCode:409});
+    }
+    const {rows:[updated]}=await client.query('UPDATE exams SET status=$3,updated_at=NOW() WHERE id=$1 AND school_id=$2 RETURNING id,title,status',[examId,schoolId,status]);
+    return updated;
+  });
 }
 
 export async function getResults(schoolId: UUID) {
   return (await query(
-    `SELECT e.id AS exam_id,e.title AS exam_name,e.total_questions,e.marks_per_question,sc.class_name,sc.section,
+    `SELECT e.id AS exam_id,e.title AS exam_name,e.total_questions,e.marks_per_question,ea.class_id_at_attempt AS class_id,ea.class_name_at_attempt AS class_name,ea.section_at_attempt AS section,ea.academic_year_at_attempt AS academic_year,
+            BOOL_OR(ea.class_snapshot_source IS DISTINCT FROM 'AT_ATTEMPT') AS historical_inferred,
             ROUND(AVG((ea.total_marks/NULLIF(e.total_questions*e.marks_per_question,0))*100),1) AS avg_score,
             COUNT(ea.id) FILTER(WHERE (ea.total_marks/NULLIF(e.total_questions*e.marks_per_question,0))*100>=33)::INT AS pass_count,
             COUNT(ea.id)::INT AS total_attempts
      FROM exams e JOIN exam_attempts ea ON ea.exam_id=e.id AND ea.status='SCORED'
-     JOIN students st ON st.id=ea.student_id AND st.school_id=$1 AND st.school_link_status='APPROVED'
-     JOIN school_classes sc ON sc.id=st.class_id
-     WHERE e.school_id=$1
-     GROUP BY e.id,sc.id ORDER BY e.start_time DESC,sc.class_name,sc.section`, [schoolId],
+     WHERE e.school_id=$1 AND ea.school_id=$1
+     GROUP BY e.id,ea.class_id_at_attempt,ea.class_name_at_attempt,ea.section_at_attempt,ea.academic_year_at_attempt ORDER BY e.start_time DESC,ea.class_name_at_attempt,ea.section_at_attempt`, [schoolId],
   )).rows;
 }
 
-export async function getResultDetail(schoolId: UUID, examId: UUID) {
+export async function getResultDetail(schoolId: UUID, examId: UUID, className?: string, section?: string, classId?: string) {
   const { rows: [exam] } = await query<ExamDetailRow>(
     'SELECT id,title,total_questions,marks_per_question,status FROM exams WHERE id=$1 AND school_id=$2',
     [examId, schoolId],
@@ -1194,13 +1243,15 @@ export async function getResultDetail(schoolId: UUID, examId: UUID) {
   if (!exam) throw Object.assign(new Error('School exam not found'), { statusCode: 404 });
   const maxMarks = Number(exam.total_questions) * Number(exam.marks_per_question);
   const rows = (await query(
-    `SELECT st.id AS student_id,st.student_code,st.roll_number,u.name,sc.class_name,sc.section,
+    `SELECT st.id AS student_id,st.student_code,st.roll_number,u.name,ea.class_id_at_attempt AS class_id,ea.class_name_at_attempt AS class_name,ea.section_at_attempt AS section,ea.academic_year_at_attempt AS academic_year,ea.class_snapshot_source,
             ea.total_marks,ea.correct_count,ea.wrong_count,ea.skipped_count,ea.rank_school,ea.submitted_at,
             ROUND((ea.total_marks/NULLIF($3::numeric,0))*100,1) AS percentage
-     FROM exam_attempts ea JOIN students st ON st.id=ea.student_id JOIN users u ON u.id=st.user_id LEFT JOIN school_classes sc ON sc.id=st.class_id
-     WHERE ea.exam_id=$1 AND st.school_id=$2 AND st.school_link_status='APPROVED' AND ea.status='SCORED'
+     FROM exam_attempts ea JOIN students st ON st.id=ea.student_id JOIN users u ON u.id=st.user_id
+     WHERE ea.exam_id=$1 AND ea.school_id=$2 AND ea.status='SCORED'
+       AND ($4::text IS NULL OR ea.class_name_at_attempt=$4) AND ($5::text IS NULL OR COALESCE(ea.section_at_attempt,'')=$5)
+       AND ($6::text IS NULL OR COALESCE(ea.class_id_at_attempt::text,'unknown')=$6)
      ORDER BY ea.total_marks DESC,ea.submitted_at`,
-    [examId, schoolId, maxMarks],
+    [examId, schoolId, maxMarks, className ?? null, section ?? null, classId ?? null],
   )).rows;
   return { exam, students: rows };
 }
@@ -1212,7 +1263,7 @@ function audienceToRoles(audience: AnnouncementInput['audience']): string[] {
   return ['PARENT', 'STUDENT', 'TEACHER'];
 }
 
-export async function getAnnouncements(schoolId: UUID) {
+export async function getAnnouncements(schoolId: UUID, teacherGrades?: string[]) {
   return (await query(
     `SELECT a.*,u.name AS created_by_name,
             CASE WHEN a.target_roles=ARRAY['PARENT']::text[] THEN 'PARENTS'
@@ -1220,17 +1271,22 @@ export async function getAnnouncements(schoolId: UUID) {
                  WHEN a.target_roles=ARRAY['TEACHER']::text[] THEN 'TEACHERS'
                  ELSE 'ALL' END AS audience,
             (SELECT COUNT(*)::INT FROM notifications n WHERE n.reference_id=a.id AND n.type='ANNOUNCEMENT') AS sent_count
-     FROM announcements a JOIN users u ON u.id=a.created_by WHERE a.school_id=$1 ORDER BY a.published_at DESC LIMIT 50`, [schoolId],
+     FROM announcements a JOIN users u ON u.id=a.created_by WHERE a.school_id=$1
+       ${teacherGrades !== undefined ? "AND 'TEACHER'=ANY(a.target_roles) AND (cardinality(a.target_classes)=0 OR a.target_classes && $2::text[]) AND a.published_at<=NOW() AND (a.expires_at IS NULL OR a.expires_at>NOW())" : ''}
+     ORDER BY a.is_pinned DESC,a.published_at DESC LIMIT 50`, teacherGrades !== undefined ? [schoolId, teacherGrades] : [schoolId],
   )).rows;
 }
 
 export async function publishAnnouncement(schoolId: UUID, createdBy: UUID, data: AnnouncementInput) {
+  if (data.expiresAt && (!Number.isFinite(Date.parse(data.expiresAt)) || Date.parse(data.expiresAt) <= Date.now())) {
+    throw Object.assign(new Error('Announcement expiry must be a valid future date'), { statusCode: 400 });
+  }
   const roles = audienceToRoles(data.audience || 'ALL');
   const targetClasses = data.targetClass ? [data.targetClass] : [];
   const { rows: [announcement] } = await query<AnnouncementRow>(
     `INSERT INTO announcements(school_id,created_by,title,body,target_classes,target_roles,is_pinned,send_whatsapp,published_at,expires_at)
      VALUES($1,$2,$3,$4,$5,$6,$7,$8,NOW(),$9) RETURNING *`,
-    [schoolId, createdBy, data.title, data.body, targetClasses, roles, Boolean(data.isPinned), data.sendWhatsapp !== false, data.expiresAt || null],
+    [schoolId, createdBy, data.title, data.body, targetClasses, roles, Boolean(data.isPinned), data.sendWhatsapp === true, data.expiresAt || null],
   );
   if (!announcement) throw new Error('Announcement insert returned no row');
   notifyAnnouncementRecipients(announcement).catch((error: unknown) => logger.error('Announcement notification error:', error));
@@ -1254,7 +1310,11 @@ async function notifyAnnouncementRecipients(announcement: AnnouncementRow): Prom
          AND 'PARENT'=ANY($2::text[]) AND (cardinality($3::text[])=0 OR sc.class_name=ANY($3::text[]))
        UNION ALL
        SELECT u.id,u.mobile,u.role::text FROM teachers t JOIN users u ON u.id=t.user_id
-       WHERE t.school_id=$1 AND t.status='ACTIVE' AND 'TEACHER'=ANY($2::text[])
+       WHERE t.school_id=$1 AND t.status IN ('ACTIVE','ON_LEAVE') AND 'TEACHER'=ANY($2::text[])
+         AND (cardinality($3::text[])=0 OR EXISTS (
+           SELECT 1 FROM teacher_assignments ta JOIN school_classes sc ON sc.id=ta.class_id AND sc.school_id=ta.school_id
+           WHERE ta.teacher_id=t.id AND ta.school_id=$1 AND sc.is_active=TRUE AND sc.class_name=ANY($3::text[])
+         ))
      ) x`,
     [announcement.school_id, announcement.target_roles, announcement.target_classes],
   );
