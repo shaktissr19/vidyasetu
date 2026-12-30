@@ -4,6 +4,7 @@ export type StudentNotify = (message: string) => void;
 export type StudentSectionId =
   | 'dashboard'
   | 'subjects'
+  | 'syllabus'
   | 'homework'
   | 'ai'
   | 'doubts'

@@ -300,7 +300,7 @@ export default function OfflineSection({ student, notify, refreshDashboard }: St
             </div>
           </div>
         ))}
-        {!localDownloadsQuery.isLoading && !localItems.length && <div className={styles.empty}>Nothing is cached on this device yet. Connect once and download an approved item below.</div>}
+        {!localDownloadsQuery.isLoading && !localDownloadsQuery.isError && !localItems.length && <div className={styles.empty}>Nothing is cached on this device yet. Connect once and download an approved item below.</div>}
       </div>
 
       <div className={styles.card}>
@@ -322,7 +322,7 @@ export default function OfflineSection({ student, notify, refreshDashboard }: St
             </div>
           );
         })}
-        {online && !catalogQuery.isLoading && !(catalogQuery.data || []).length && <div className={styles.empty}>No offline-ready lesson files are published yet.</div>}
+        {online && !catalogQuery.isLoading && !catalogQuery.isError && !(catalogQuery.data || []).length && <div className={styles.empty}>No offline-ready lesson files are published yet.</div>}
       </div>
 
       <div className={styles.card}>

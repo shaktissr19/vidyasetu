@@ -34,6 +34,8 @@ interface PortalReport {
     present_days?: string | number | null;
     absent_days?: string | number | null;
     late_days?: string | number | null;
+    half_days?: string | number | null;
+    excused_days?: string | number | null;
   };
   results?: PortalReportResult[];
 }
@@ -52,7 +54,7 @@ export default function ReportCardSection({ student }: StudentSectionProps) {
   const reportQuery = useQuery<PortalReport>({
     queryKey: ['student-report-card', student?.academicYear],
     queryFn: async () => (await getReportCard(null, student?.academicYear)).data.data as PortalReport,
-    enabled: Boolean(student),
+    enabled: true,
   });
 
   const report = reportQuery.data;
@@ -64,8 +66,8 @@ export default function ReportCardSection({ student }: StudentSectionProps) {
   return (
     <>
       <div className={styles.sectionHeader}>
-        <div><h1 className={styles.title}>📄 Report Card</h1><div className={styles.subtitle}>Scored school tests and academic-year attendance from PostgreSQL.</div></div>
-        <button className={styles.primary} onClick={() => window.print()}>📥 Print / Save PDF</button>
+        <div><h1 className={styles.title}>📄 Report Card</h1><div className={styles.subtitle}>Released school-test scores and academic-year attendance.</div></div>
+        <button className={styles.primary} disabled={!report || reportQuery.isError} onClick={() => window.print()}>📥 Print / Save PDF</button>
       </div>
 
       {reportQuery.isLoading && <div className={styles.loading}>Preparing report card…</div>}
@@ -78,7 +80,7 @@ export default function ReportCardSection({ student }: StudentSectionProps) {
           </div>
           <div className={styles.studentInfo}>
             <div><div className={styles.infoLabel}>STUDENT NAME</div><div className={styles.infoValue}>{report.student.name}</div></div>
-            <div><div className={styles.infoLabel}>CLASS / SECTION</div><div className={styles.infoValue}>{report.student.class_name}-{report.student.section}</div></div>
+            <div><div className={styles.infoLabel}>CLASS / SECTION</div><div className={styles.infoValue}>{[report.student.class_name,report.student.section].filter(Boolean).join('-') || '—'}</div></div>
             <div><div className={styles.infoLabel}>ROLL NUMBER</div><div className={styles.infoValue}>{report.student.roll_number || '—'}</div></div>
             <div><div className={styles.infoLabel}>ATTENDANCE</div><div className={styles.infoValue}>{report.attendance?.percentage != null ? `${Number(report.attendance.percentage).toFixed(1)}%` : '—'}</div></div>
           </div>
@@ -101,7 +103,7 @@ export default function ReportCardSection({ student }: StudentSectionProps) {
           {!results.length && <div className={styles.empty}>No scored school tests are available for {report.academicYear || student?.academicYear || 'this academic year'} yet.</div>}
 
           <div className={styles.twoCol} style={{ marginTop: 20 }}>
-            <div className={styles.card} style={{ boxShadow: 'none', margin: 0 }}><div className={styles.cardTitle}>📅 Attendance Summary</div><div className={styles.muted}>Working days: {report.attendance?.working_days || 0}<br />Present: {report.attendance?.present_days || 0}<br />Absent: {report.attendance?.absent_days || 0}<br />Late: {report.attendance?.late_days || 0}</div></div>
+            <div className={styles.card} style={{ boxShadow: 'none', margin: 0 }}><div className={styles.cardTitle}>📅 Attendance Summary</div><div className={styles.muted}>Working days: {report.attendance?.working_days || 0}<br />Present: {report.attendance?.present_days || 0}<br />Absent: {report.attendance?.absent_days || 0}<br />Late: {report.attendance?.late_days ?? '—'}<br />Half day: {report.attendance?.half_days ?? '—'}<br />Excused: {report.attendance?.excused_days ?? '—'}</div></div>
             <div className={styles.card} style={{ boxShadow: 'none', margin: 0 }}><div className={styles.cardTitle}>🎯 Academic Summary</div><div style={{ fontFamily: "'Baloo 2',cursive", fontSize: 34, fontWeight: 800, color: '#138808' }}>{results.length ? `${overall.toFixed(1)}%` : '—'}</div><div className={styles.muted}>{results.length} scored school tests · Grade {results.length ? grade(overall) : '—'}</div></div>
           </div>
         </div>

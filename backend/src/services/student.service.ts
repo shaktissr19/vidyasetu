@@ -200,6 +200,7 @@ export interface ReportResultRow extends QueryResultRow {
 }
 
 interface AnnualAttendanceRow extends QueryResultRow {
+  excused_days: number | string;
   working_days: number | string;
   present_days: number | string;
   absent_days: number | string;
@@ -766,7 +767,7 @@ function parseAcademicYear(value: string | null | undefined): AcademicYearRange 
     ? Math.floor(startYear / 100) * 100 + Number.parseInt(rawEnd, 10)
     : Number.parseInt(rawEnd, 10);
 
-  return { startYear, endYear };
+  return endYear === startYear + 1 ? { startYear, endYear } : null;
 }
 
 export async function getReportCard(
@@ -787,8 +788,8 @@ export async function getReportCard(
             sch.name AS school_name, sch.udise_code
      FROM students s
      JOIN users u ON u.id = s.user_id
-     JOIN school_classes sc ON sc.id = s.class_id
-     JOIN schools sch ON sch.id = s.school_id
+     LEFT JOIN school_classes sc ON sc.id = s.class_id AND s.school_link_status='APPROVED'
+     LEFT JOIN schools sch ON sch.id = s.school_id AND s.school_link_status='APPROVED'
      WHERE s.user_id = $1`,
     [userId],
   );
@@ -803,6 +804,7 @@ export async function getReportCard(
   const examParams: unknown[] = [student.id];
   let examDateFilter = '';
 
+  if (!parsedYear) throw Object.assign(new Error('Invalid academic year'), { statusCode: 400 });
   if (parsedYear) {
     examParams.push(`${parsedYear.startYear}-04-01`, `${parsedYear.endYear}-04-01`);
     examDateFilter = `AND e.start_time >= $2::date AND e.start_time < $3::date`;
@@ -826,7 +828,7 @@ export async function getReportCard(
      JOIN exams e ON e.id = ea.exam_id
      WHERE ea.student_id = $1
        AND ea.status = 'SCORED'
-       AND e.type = 'SCHOOL_TEST'
+       AND e.type = 'SCHOOL_TEST' AND e.status='COMPLETED'
        ${examDateFilter}
      ORDER BY e.start_time ASC`,
     examParams,
@@ -840,6 +842,7 @@ export async function getReportCard(
               COALESCE(SUM(absent_days), 0) AS absent_days,
               COALESCE(SUM(late_days), 0) AS late_days,
               COALESCE(SUM(half_days), 0) AS half_days,
+              COALESCE(SUM(COALESCE((to_jsonb(attendance_monthly_summary)->>'excused_days')::int,0)),0) AS excused_days,
               ROUND(
                 (
                   COALESCE(SUM(present_days), 0)

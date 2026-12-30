@@ -25,7 +25,7 @@ export default function DashboardSection({ dashboard, student, greeting, goSecti
   const subjects = dashboard?.subjectProgress || [];
   const exams = dashboard?.upcomingExams || [];
   const recentResults = (dashboard?.recentResults || []) as PortalRecentResult[];
-  const announcements = dashboard?.announcements || [];
+  const announcements = (dashboard?.announcements || []).filter(item => !item.published_at || Date.now() - new Date(item.published_at).getTime() < 30 * 86400000);
   const weakest = [...subjects].sort((a, b) => Number(a.progress_pct || 0) - Number(b.progress_pct || 0))[0];
   const totalItems = subjects.reduce((sum, subject) => sum + Number(subject.total_items || 0), 0);
   const completedItems = subjects.reduce((sum, subject) => sum + Number(subject.completed_items || 0), 0);
@@ -49,7 +49,7 @@ export default function DashboardSection({ dashboard, student, greeting, goSecti
         <div className={styles.card} style={{ borderLeft: '4px solid #F5A623' }}>
           <div className={styles.cardTitle}>⏳ School verification pending</div>
           <div className={styles.muted}>Your learning account is active. Official attendance, school tests, timetable and report-card data become authoritative after {student?.schoolName || 'your selected school'} approves your enrollment request.</div>
-          <button className={styles.secondary} style={{ marginTop: 12 }} onClick={() => goSection('school')}>View School Request →</button>
+          <button className={styles.secondary} style={{ marginTop: 12 }} onClick={() => goSection('school')}>View School Request</button>
         </div>
       )}
 
@@ -65,14 +65,14 @@ export default function DashboardSection({ dashboard, student, greeting, goSecti
           <div className={styles.statSub}>{student?.schoolLinkStatus === 'APPROVED' ? `${attendance?.present_days || 0}/${attendance?.working_days || 0} working days this month` : 'Available after school approval'}</div>
         </div>
         <div className={styles.stat} style={{ '--accent': '#7B1FA2' }}>
-          <div className={styles.statLabel}>Academic Rank</div>
+          <div className={styles.statLabel}>Class Academic Rank</div>
           <div className={styles.statValue}>{academic?.classRank ? `#${academic.classRank}` : '—'}</div>
-          <div className={styles.statSub}>{academic?.schoolRank ? `School rank #${academic.schoolRank}` : 'Based on scored school tests'}</div>
+          <div className={styles.statSub}>{academic?.schoolRank ? `Grade-wide school rank #${academic.schoolRank}` : 'Based on scored school tests'}</div>
         </div>
         <div className={styles.stat} style={{ '--accent': '#FF6B00' }}>
           <div className={styles.statLabel}>Learning Progress</div>
-          <div className={styles.statValue}>{learningProgress}%</div>
-          <div className={styles.statSub}>{completedItems}/{totalItems} published learning items completed</div>
+          <div className={styles.statValue}>{totalItems ? `${learningProgress}%` : '—'}</div>
+          <div className={styles.statSub}>{completedItems}/{totalItems} eligible academic resources completed</div>
         </div>
       </div>
 
@@ -86,7 +86,7 @@ export default function DashboardSection({ dashboard, student, greeting, goSecti
               <span className={styles.subjectPct}>{Number(subject.progress_pct || 0)}%</span>
             </div>
           )) : <div className={styles.empty}>Learning progress will appear as you complete lessons.</div>}
-          <button className={styles.secondary} onClick={() => goSection('subjects')}>Open My Subjects →</button>
+          <button className={styles.secondary} onClick={() => goSection('subjects')}>Open My Learning</button>
         </div>
 
         <div className={styles.card}>

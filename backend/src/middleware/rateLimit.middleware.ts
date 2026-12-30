@@ -60,3 +60,11 @@ export const aiLimiter = rateLimit({
     error: { code: 'RATE_LIMIT', message: 'AI request limit reached. Try again in a minute.' },
   },
 });
+
+export const passwordChangeLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 5,
+  keyGenerator: req => req.user?.userId || requestIpKey(req),
+  standardHeaders: true, legacyHeaders: false,
+  message: { success: false, error: { code: 'RATE_LIMIT', message: 'Too many password-change attempts. Try again in 15 minutes.' } },
+});

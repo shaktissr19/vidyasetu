@@ -13,7 +13,7 @@ import GlobalTopbar from '@/components/layout/GlobalTopbar';
 import GroupsHub from '@/components/groups/GroupsHub';
 import DashboardSection from './sections/DashboardSection';
 import LearningSection from './sections/LearningSection';
-import ConceptMasteryPanel from './sections/ConceptMasteryPanel';
+import MySyllabus from './sections/MySyllabusSection';
 import HomeworkSection from './sections/HomeworkSection';
 import AITutorSection from './sections/AITutorSection';
 import DoubtForumSection from './sections/DoubtForumSection';
@@ -32,11 +32,12 @@ import styles from './StudentPortal.module.css';
 
 const MENU: ReadonlyArray<readonly [StudentSectionId, string, string]> = [
   ['dashboard', '🏠', 'Dashboard'],
-  ['subjects', '📚', 'Learning'],
+  ['subjects', '📚', 'My Learning'],
+  ['syllabus', '📋', 'My Syllabus'],
   ['homework', '📝', 'Homework'],
   ['ai', '🤖', 'AI Tutor'],
   ['doubts', '💬', 'Doubt Forum'],
-  ['exams', '🏆', 'Competitions'],
+  ['exams', '🏆', 'Exams & Competitions'],
   ['groups', '🤝', 'Communities'],
   ['attendance', '📅', 'Attendance'],
   ['leave', '🩺', 'Leave & Calendar'],
@@ -70,8 +71,8 @@ export default function StudentPortal({ initialSection = 'dashboard' }: StudentP
   }, [sidebarOpen]);
   useEffect(() => {
     const token = typeof window !== 'undefined' ? localStorage.getItem('vs_access_token') : null;
-    if (!token) router.replace('/login');
-  }, [router]);
+    if (!token || (user?.role && user.role !== 'STUDENT')) router.replace('/login');
+  }, [router, user?.role]);
   useEffect(() => {
     if (!toast) return undefined;
     const timer = setTimeout(() => setToast(''), 3200);
@@ -93,7 +94,7 @@ export default function StudentPortal({ initialSection = 'dashboard' }: StudentP
         }
         throw error;
       }
-    }, staleTime: 20_000, retry: 1,
+    }, staleTime: 20_000, retry: 1, enabled: Boolean(user?.id && user.role === 'STUDENT'),
   });
 
   const dashboard = dashboardQuery.data;
@@ -116,7 +117,8 @@ export default function StudentPortal({ initialSection = 'dashboard' }: StudentP
 
   let content: ReactNode;
   switch (section) {
-    case 'subjects': content = <><LearningSection {...shared} /><ConceptMasteryPanel /></>; break;
+    case 'subjects': content = <LearningSection {...shared} />; break;
+    case 'syllabus': content = <MySyllabus embedded />; break;
     case 'homework': content = <HomeworkSection {...shared} />; break;
     case 'ai': content = <AITutorSection {...shared} />; break;
     case 'doubts': content = <DoubtForumSection {...shared} />; break;
@@ -134,8 +136,8 @@ export default function StudentPortal({ initialSection = 'dashboard' }: StudentP
     default: content = <DashboardSection {...shared} greeting={greeting} />;
   }
 
-  if (dashboardQuery.isLoading || dashboardStatus === 404) return <div className={styles.shell}><GlobalTopbar /><div className={styles.loading}>{dashboardStatus === 404 ? 'Opening Student account setup…' : 'Loading your Student workspace…'}</div></div>;
-  if (dashboardQuery.isError) return <div className={styles.shell}><GlobalTopbar /><div className={styles.loading}><div><div className={styles.error}>{apiErrorText(dashboardQuery.error, 'Could not load the Student workspace.')}</div><button className={styles.primary} onClick={() => dashboardQuery.refetch()}>Retry</button></div></div></div>;
+  if (!user?.id || user.role !== 'STUDENT' || dashboardQuery.isLoading || dashboardStatus === 404) return <div className={styles.shell}><GlobalTopbar /><div className={styles.loading}>{dashboardStatus === 404 ? 'Opening Student account setup…' : 'Loading your Student workspace…'}</div></div>;
+  if (dashboardQuery.isError && ['dashboard','school'].includes(section)) content = <div className={styles.card}><div role="alert" className={styles.error}>{apiErrorText(dashboardQuery.error, 'Could not load the Student workspace.')}</div><button className={styles.primary} onClick={() => dashboardQuery.refetch()}>Retry</button></div>;
 
   return <div className={styles.shell}>
     <GlobalTopbar mobileMenuOpen={sidebarOpen} mobileMenuControlsId="student-navigation" onMobileMenuToggle={() => setSidebarOpen((open) => !open)} />
@@ -143,11 +145,22 @@ export default function StudentPortal({ initialSection = 'dashboard' }: StudentP
     <div className={styles.layout}>
       {sidebarOpen && <button type="button" className={styles.sidebarBackdrop} aria-label="Close Student navigation" onClick={() => setSidebarOpen(false)} />}
       <aside id="student-navigation" className={`${styles.sidebar} ${sidebarOpen ? styles.sidebarOpen : ''}`}>
-        <div className={styles.profile}><div className={styles.avatar}>{student?.name?.toLowerCase().includes('priya') ? '👧' : '👦'}</div><div className={styles.profileName}>{student?.name || user?.name || 'Student'}</div><div className={styles.profileMeta}>{student?.classLabel || `Class ${student?.gradeLevel || '—'}`}{student?.schoolName ? ` · ${student.schoolName}` : ''}</div><div className={styles.xpPill} style={{ background: '#EEF4FF', color: '#0D1B3E' }}>ID: {student?.studentCode || '—'}</div>{student?.schoolLinkStatus === 'PENDING' && <div className={styles.profileMeta} style={{ marginTop: 7 }}>⏳ School approval pending</div>}{student?.schoolLinkStatus === 'APPROVED' && <div className={styles.profileMeta} style={{ marginTop: 7 }}>✅ School verified</div>}</div>
-        <nav className={styles.sideNav} aria-label="Student module">{MENU.flatMap(([id, icon, label]) => [<button key={id} className={`${styles.sideButton} ${section === id ? styles.sideButtonActive : ''}`} onClick={() => goSection(id)}><span className={styles.sideIcon}>{icon}</span>{label}</button>, ...(id === 'subjects' ? [<button key="syllabus" type="button" className={styles.sideButton} onClick={() => { setSidebarOpen(false); router.push('/syllabus'); }}><span className={styles.sideIcon}>📋</span>My Syllabus</button>] : [])])}</nav>
+        <div className={styles.profile}><div className={styles.avatar}>{(student?.name || user?.name || 'Student').split(/\s+/).slice(0,2).map(word => word[0]).join('').toUpperCase()}</div><div className={styles.profileName}>{student?.name || user?.name || 'Student'}</div><div className={styles.profileMeta}>{student?.classLabel || `Class ${student?.gradeLevel || '—'}`}{student?.schoolName ? ` · ${student.schoolName}` : ''}</div><div className={styles.xpPill} style={{ background: '#EEF4FF', color: '#0D1B3E' }}>ID: {student?.studentCode || '—'}</div>{student?.schoolLinkStatus === 'PENDING' && <div className={styles.profileMeta} style={{ marginTop: 7 }}>⏳ School approval pending</div>}{student?.schoolLinkStatus === 'APPROVED' && <div className={styles.profileMeta} style={{ marginTop: 7 }}>✅ School verified</div>}</div>
+        <nav className={styles.sideNav} aria-label="Student module">
+          {([
+            ['Overview', ['dashboard']],
+            ['Study', ['subjects','syllabus','homework','ai','doubts','exams']],
+            ['School', ['attendance','leave','transport','school','report','documents']],
+            ['Account', ['groups','notifications','offline','profile']],
+          ] as const).map(([label, ids]) => <div key={label} className={styles.navGroup}>
+            <div className={styles.navLabel}>{label}</div>
+            {MENU.filter(([id]) => (ids as readonly string[]).includes(id)).map(([id, icon, text]) =>
+              <button key={id} type="button" aria-current={section === id ? 'page' : undefined} className={`${styles.sideButton} ${section === id ? styles.sideButtonActive : ''}`} onClick={() => goSection(id)}><span aria-hidden="true" className={styles.sideIcon}>{icon}</span>{text}</button>)}
+          </div>)}
+        </nav>
       </aside>
-      <main className={styles.main}>{content}</main>
+      <main className={styles.main}>{dashboardQuery.isError && !['dashboard','school'].includes(section) && <div role="alert" className={styles.error}>Some dashboard information is unavailable. <button className={styles.secondary} onClick={() => dashboardQuery.refetch()}>Retry dashboard</button></div>}{content}</main>
     </div>
-    {toast && <div className={styles.toast}>{toast}</div>}
+    {toast && <div role="status" className={styles.toast}>{toast}</div>}
   </div>;
 }

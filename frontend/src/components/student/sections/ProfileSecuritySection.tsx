@@ -1,5 +1,7 @@
 'use client';
 
+import { useRouter } from 'next/navigation';
+import toast from 'react-hot-toast';
 import { useEffect, useState, type FormEvent } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import {
@@ -46,7 +48,9 @@ function sessionTime(value: string): string {
 }
 
 export default function ProfileSecuritySection({ student, dashboard, notify, refreshDashboard }: StudentSectionProps) {
-  const { updateUser, refreshToken } = useAuthStore();
+  const { updateUser, refreshToken, logout } = useAuthStore();
+  const router = useRouter();
+  const [showPassword,setShowPassword]=useState(false);
   const [me, setMe] = useState<MeProfile | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -114,10 +118,11 @@ export default function ProfileSecuritySection({ student, dashboard, notify, ref
 
   async function changePassword(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
-    if (passwords.newPassword.length < 8 || !/[A-Za-z]/.test(passwords.newPassword) || !/\d/.test(passwords.newPassword)) {
-      notify('⚠️ New password needs at least 8 characters, one letter and one number.');
+    if (Array.from(passwords.newPassword).length < 15 || Array.from(passwords.newPassword).length > 128) {
+      notify('⚠️ New password must be a passphrase of 15–128 characters.');
       return;
     }
+    if (passwords.newPassword === passwords.currentPassword) { notify('Choose a different password.'); return; }
     if (passwords.newPassword !== passwords.confirmPassword) {
       notify('⚠️ New passwords do not match.');
       return;
@@ -126,7 +131,9 @@ export default function ProfileSecuritySection({ student, dashboard, notify, ref
     try {
       await setPassword(passwords.currentPassword || null, passwords.newPassword);
       setPasswords({ currentPassword: '', newPassword: '', confirmPassword: '' });
-      notify('✅ Password changed successfully.');
+      toast.success('Password changed. Sign in again with your new password.');
+      logout();
+      router.replace('/login?passwordChanged=1');
     } catch (error: unknown) {
       notify(`⚠️ ${apiErrorText(error)}`);
     } finally { setPasswordSaving(false); }
@@ -173,7 +180,7 @@ export default function ProfileSecuritySection({ student, dashboard, notify, ref
         <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, alignItems: 'start', flexWrap: 'wrap' }}>
           <div>
             <div className={styles.cardTitle}>🔐 Active sign-ins</div>
-            <div className={styles.muted}>VidyaSetu currently has {sessions.length} active sign-in{sessions.length === 1 ? '' : 's'} for this account.</div>
+            <div className={styles.muted}>{sessionsQuery.isError ? 'Active sign-ins unavailable' : sessionsQuery.isLoading ? 'Checking active sign-ins…' : `VidyaSetu currently has ${sessions.length} active sign-in${sessions.length === 1 ? '' : 's'} for this account.`}</div>
           </div>
           <button
             className={styles.danger}
@@ -204,11 +211,13 @@ export default function ProfileSecuritySection({ student, dashboard, notify, ref
 
       <div className={styles.card}>
         <div className={styles.cardTitle}>🔐 Change Password</div>
+        <p className={styles.muted}>Use a unique passphrase of 15–128 characters. Changing an existing password signs out all devices; sign in again with the new password.</p>
+        <button type="button" className={styles.secondary} aria-pressed={showPassword} onClick={()=>setShowPassword(v=>!v)}>{showPassword?'Hide passwords':'Show passwords'}</button>
         <form onSubmit={changePassword} style={{ maxWidth: 560 }}>
-          <div className={styles.formGroup}><label className={styles.label}>Current Password</label><input type="password" className={styles.input} value={passwords.currentPassword} onChange={e => setPasswords(value => ({ ...value, currentPassword: e.target.value }))} /></div>
+          <div className={styles.formGroup}><label className={styles.label}>Current Password</label><input type={showPassword?"text":"password"} autoComplete="current-password" required className={styles.input} value={passwords.currentPassword} onChange={e => setPasswords(value => ({ ...value, currentPassword: e.target.value }))} /></div>
           <div className={styles.twoCol}>
-            <div className={styles.formGroup}><label className={styles.label}>New Password</label><input type="password" className={styles.input} value={passwords.newPassword} onChange={e => setPasswords(value => ({ ...value, newPassword: e.target.value }))} placeholder="8+ chars, letter + number" /></div>
-            <div className={styles.formGroup}><label className={styles.label}>Confirm New Password</label><input type="password" className={styles.input} value={passwords.confirmPassword} onChange={e => setPasswords(value => ({ ...value, confirmPassword: e.target.value }))} /></div>
+            <div className={styles.formGroup}><label className={styles.label}>New Password</label><input type={showPassword?"text":"password"} autoComplete="new-password" required minLength={15} maxLength={256} className={styles.input} value={passwords.newPassword} onChange={e => setPasswords(value => ({ ...value, newPassword: e.target.value }))} placeholder="15+ character passphrase" /></div>
+            <div className={styles.formGroup}><label className={styles.label}>Confirm New Password</label><input type={showPassword?"text":"password"} autoComplete="new-password" required className={styles.input} value={passwords.confirmPassword} onChange={e => setPasswords(value => ({ ...value, confirmPassword: e.target.value }))} /></div>
           </div>
           <button className={styles.primary} disabled={passwordSaving}>{passwordSaving ? 'Changing…' : 'Change Password'}</button>
         </form>

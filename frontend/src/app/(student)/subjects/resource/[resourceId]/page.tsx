@@ -40,6 +40,9 @@ export default function StudentLearningResourcePage() {
         queryClient.invalidateQueries({ queryKey: ['canonical-learning-resource', resourceId] }),
         queryClient.invalidateQueries({ queryKey: ['canonical-learning-catalogue'] }),
         queryClient.invalidateQueries({ queryKey: ['student-learning-home'] }),
+        queryClient.invalidateQueries({ queryKey: ['student-dashboard'] }),
+        queryClient.invalidateQueries({ queryKey: ['student-learning-search'] }),
+        queryClient.invalidateQueries({ queryKey: ['student-canonical-catalogue'] }),
       ]);
     },
     onError: () => toast.error(t('प्रगति अपडेट नहीं हुई', 'Could not update progress')),

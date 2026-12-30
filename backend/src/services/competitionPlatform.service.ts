@@ -358,15 +358,22 @@ export async function listPublicCompetitions() {
   return rows;
 }
 
-export async function listStudentCompetitions(studentId: UUID, className: string) {
+export async function listStudentCompetitions(studentId: UUID, className: string, schoolId: UUID | null = null) {
   const { rows } = await query(
-    `SELECT e.id,e.public_slug,e.title,e.title_hi,e.subtitle,e.subtitle_hi,e.description,e.competition_format,e.status,
+    `SELECT e.id,e.public_slug,e.title,e.title_hi,e.subtitle,e.subtitle_hi,e.description,e.type,e.competition_format,
+            CASE WHEN e.status IN ('REGISTRATION_OPEN','REGISTRATION_CLOSED','LIVE') AND e.end_time<=NOW() THEN 'SCORING'
+                 WHEN e.status='REGISTRATION_OPEN' AND (e.registration_end<=NOW() OR e.registration_start>NOW()) THEN 'REGISTRATION_CLOSED'
+                 WHEN e.status='LIVE' AND e.start_time>NOW() THEN 'REGISTRATION_CLOSED'
+                 ELSE e.status::text END AS status,
             e.class_names,e.subject_codes,e.total_questions,e.duration_mins,e.marks_per_question,e.negative_marks,
             (e.total_questions*e.marks_per_question) AS max_marks,e.registration_start,e.registration_end,
             e.start_time,e.end_time,e.results_at,e.prize_pool,e.instructions,e.instructions_hi,e.banner_url,
             e.certificate_enabled,e.learning_feedback_enabled,er.id AS registration_id,er.registered_at,
             (er.id IS NOT NULL) AS registered,ea.id AS attempt_id,ea.status AS attempt_status,ea.started_at,ea.submitted_at,
             CASE WHEN e.status='COMPLETED' THEN ea.total_marks ELSE NULL END AS total_marks,
+            CASE WHEN e.status='COMPLETED' THEN ea.correct_count END AS correct_count,
+            CASE WHEN e.status='COMPLETED' THEN ea.wrong_count END AS wrong_count,
+            CASE WHEN e.status='COMPLETED' THEN ea.skipped_count END AS skipped_count,
             CASE WHEN e.status='COMPLETED' THEN ea.percentile ELSE NULL END AS percentile,
             CASE WHEN e.status='COMPLETED' THEN ea.rank_school ELSE NULL END AS rank_school,
             CASE WHEN e.status='COMPLETED' THEN ea.rank_overall ELSE NULL END AS rank_overall,
@@ -375,11 +382,11 @@ export async function listStudentCompetitions(studentId: UUID, className: string
      LEFT JOIN exam_registrations er ON er.exam_id=e.id AND er.student_id=$1
      LEFT JOIN exam_attempts ea ON ea.exam_id=e.id AND ea.student_id=$1
      LEFT JOIN competition_achievements ca ON ca.exam_id=e.id AND ca.student_id=$1 AND ca.reward_tier='PARTICIPANT'
-     WHERE e.school_id IS NULL AND e.type='OLYMPIAD'
+     WHERE (e.school_id IS NULL OR e.school_id=$3::uuid)
        AND e.status IN ('REGISTRATION_OPEN','REGISTRATION_CLOSED','LIVE','SCORING','COMPLETED')
        AND (cardinality(e.class_names)=0 OR $2=ANY(e.class_names))
      ORDER BY CASE e.status WHEN 'LIVE' THEN 0 WHEN 'REGISTRATION_OPEN' THEN 1 WHEN 'REGISTRATION_CLOSED' THEN 2 WHEN 'SCORING' THEN 3 ELSE 4 END,e.start_time ASC`,
-    [studentId,className],
+    [studentId,className,schoolId],
   );
   return rows;
 }

@@ -1,6 +1,7 @@
 import type { QueryResultRow } from 'pg';
 import type { UUID } from '@vidyasetu/contracts';
 import { query } from '../config/db';
+import { getStudentContext } from './studentCanonicalLearning.service';
 import {
   getStudentConceptMastery,
   type StudentConceptMastery,
@@ -131,20 +132,6 @@ function gradeNumber(gradeCode: string): number | null {
   if (!match) return null;
   const value = Number.parseInt(match[1], 10);
   return value >= 1 && value <= 12 ? value : null;
-}
-
-async function getStudentContext(userId: UUID): Promise<StudentContextRow> {
-  const { rows: [student] } = await query<StudentContextRow>(
-    `SELECT s.id AS student_id,s.grade_level,s.grade_code,sc.class_name,eb.code AS board_code
-     FROM students s
-     LEFT JOIN school_classes sc ON sc.id=s.class_id
-     LEFT JOIN schools sch ON sch.id=s.school_id
-     LEFT JOIN education_boards eb ON eb.id=sch.board_id
-     WHERE s.user_id=$1 AND s.status='ACTIVE'`,
-    [userId],
-  );
-  if (!student) throw appError('Student profile not found', 404);
-  return student;
 }
 
 function resourceScopeSql(boardParam: number, gradeCodeParam: number, classParam: number): string {

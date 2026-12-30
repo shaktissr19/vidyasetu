@@ -187,7 +187,7 @@ export default function DoubtForumSection({ dashboard, notify, refreshDashboard 
           </div>
         </div>
       ))}
-      {!listQuery.isLoading && !doubts.length && <div className={styles.empty}>No doubts match this filter. Ask the first question.</div>}
+      {!listQuery.isLoading && !listQuery.isError && !doubts.length && <div className={styles.empty}>No doubts match this filter. Ask the first question.</div>}
 
       {showCreate && (
         <div className={styles.modalBackdrop}>

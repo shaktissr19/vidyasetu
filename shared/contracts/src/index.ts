@@ -327,6 +327,7 @@ export interface AuthTokenClaims {
   role: UserRole;
   schoolId?: UUID;
   teacherId?: UUID;
+  credentialChangedAt?: number;
   iat?: number;
   exp?: number;
 }

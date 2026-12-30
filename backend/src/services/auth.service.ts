@@ -11,7 +11,7 @@ import type {
 import { query, transaction } from '../config/db';
 import * as redis from '../config/redis';
 import { generateOTP, hashOTP, verifyOTP } from '../utils/otp';
-import { hashPassword, verifyPassword } from '../utils/password';
+import { hashPassword, verifyPassword, validateStudentPassword } from '../utils/password';
 import {
   signAccessToken,
   signRefreshToken,
@@ -42,6 +42,7 @@ interface UserRow extends QueryResultRow {
   language: LanguageCode;
   profile_photo: string | null;
   password_hash: string | null;
+  password_changed_at: string | Date | null;
   password_failed_attempts: number | null;
   password_locked_until: string | Date | null;
   must_change_password: boolean | null;
@@ -221,6 +222,7 @@ async function issueSession(
   const tokenPayload: Omit<AuthTokenClaims, 'iat' | 'exp'> = {
     userId: user.id,
     role: user.role,
+    credentialChangedAt: user.password_changed_at ? new Date(user.password_changed_at).getTime() : 0,
   };
 
   if (user.role === 'SCHOOL_ADMIN') {
@@ -704,27 +706,31 @@ export async function setPassword(
   currentPassword: string | null | undefined,
   newPassword: string,
 ): Promise<{ changed: true }> {
-  const { rows: [user] } = await query<UserRow>(
-    'SELECT id, password_hash FROM users WHERE id = $1',
-    [userId],
-  );
-  if (!user) throw Object.assign(new Error('User not found'), { statusCode: 404 });
-
-  if (user.password_hash) {
-    const valid = await verifyPassword(currentPassword, user.password_hash);
-    if (!valid) {
-      throw Object.assign(new Error('Current password is incorrect'), { statusCode: 401 });
+  await transaction(async client => {
+    const { rows: [user] } = await client.query<UserRow>(
+      'SELECT id, role, username, password_hash FROM users WHERE id=$1 FOR UPDATE', [userId],
+    );
+    if (!user) throw Object.assign(new Error('User not found'), { statusCode: 404 });
+    if (user.password_hash && !(await verifyPassword(currentPassword, user.password_hash))) {
+      throw Object.assign(new Error('Current password is incorrect'), { statusCode: 400 });
     }
-  }
-
-  const passwordHash = await hashPassword(newPassword);
-  await query(
-    `UPDATE users
-     SET password_hash = $2, password_changed_at = NOW(), must_change_password = FALSE,
-         password_failed_attempts = 0, password_locked_until = NULL, updated_at = NOW()
-     WHERE id = $1`,
-    [userId, passwordHash],
-  );
+    const strongPolicy = user.role === 'STUDENT' && Boolean(user.password_hash);
+    const error = strongPolicy ? validateStudentPassword(newPassword, user.username) : null;
+    if (error) throw Object.assign(new Error(error), { statusCode: 400 });
+    if (user.password_hash && await verifyPassword(newPassword, user.password_hash)) {
+      throw Object.assign(new Error('New password must differ from the current password'), { statusCode: 400 });
+    }
+    const passwordHash = await hashPassword(newPassword, strongPolicy);
+    // First-time profile completion still needs its authenticated setup session.
+    // Established credentials invalidate refresh sessions atomically.
+    await client.query(
+      `UPDATE users SET password_hash=$2,
+       password_changed_at=CASE WHEN password_hash IS NULL THEN password_changed_at ELSE clock_timestamp() END,
+       must_change_password=FALSE,password_failed_attempts=0,password_locked_until=NULL,updated_at=NOW()
+       WHERE id=$1`, [userId,passwordHash],
+    );
+    if (user.password_hash) await client.query('UPDATE refresh_tokens SET revoked_at=NOW() WHERE user_id=$1 AND revoked_at IS NULL',[userId]);
+  });
   return { changed: true };
 }
 
@@ -750,15 +756,18 @@ export async function resetPasswordWithOTP(
   if (!user || !user.mobile || !PUBLIC_AUTH_ROLES.includes(user.role)) {
     throw Object.assign(new Error('Account not found'), { statusCode: 404 });
   }
+  const strongPolicy = user.role === 'STUDENT';
+  const error = strongPolicy ? validateStudentPassword(newPassword,user.username) : null;
+  if (error) throw Object.assign(new Error(error), { statusCode: 400 });
   await consumeOTP(user.mobile, otp);
-  const passwordHash = await hashPassword(newPassword);
-  await query(
-    `UPDATE users
-     SET password_hash = $2, password_changed_at = NOW(), must_change_password = FALSE,
-         password_failed_attempts = 0, password_locked_until = NULL, updated_at = NOW()
-     WHERE id = $1`,
-    [user.id, passwordHash],
-  );
+  const passwordHash = await hashPassword(newPassword,strongPolicy);
+  await transaction(async client => {
+    await client.query(
+      `UPDATE users SET password_hash=$2,password_changed_at=clock_timestamp(),must_change_password=FALSE,
+       password_failed_attempts=0,password_locked_until=NULL,updated_at=NOW() WHERE id=$1`,[user.id,passwordHash],
+    );
+    await client.query('UPDATE refresh_tokens SET revoked_at=NOW() WHERE user_id=$1 AND revoked_at IS NULL',[user.id]);
+  });
   return { reset: true };
 }
 
@@ -776,21 +785,21 @@ export async function refreshAccessToken(
   if (await redis.isTokenBlacklisted(hash)) {
     throw Object.assign(new Error('Refresh token has been revoked'), { statusCode: 401 });
   }
-  const { rows } = await query<IdRow>(
-    `SELECT id FROM refresh_tokens WHERE token_hash = $1 AND revoked_at IS NULL AND expires_at > NOW()`,
-    [hash],
+  const { rows: [account] } = await query<UserRow>(
+    `SELECT u.* FROM users u JOIN refresh_tokens rt ON rt.user_id=u.id
+       WHERE u.id=$1 AND rt.token_hash=$2 AND rt.revoked_at IS NULL AND rt.expires_at>NOW()`,[decoded.userId,hash],
   );
-  if (!rows.length) {
-    throw Object.assign(new Error('Refresh token not found or expired'), { statusCode: 401 });
-  }
-
-  const { rows: [account] } = await query<UserRow>('SELECT * FROM users WHERE id=$1', [decoded.userId]);
   if (!account || account.status !== 'ACTIVE' || account.role !== decoded.role) {
-    throw Object.assign(new Error('Account approval is pending or access has changed'), { statusCode: 403 });
+    throw Object.assign(new Error('Refresh session expired or access has changed'), { statusCode: 401 });
+  }
+  const changedAt = account.password_changed_at ? new Date(account.password_changed_at).getTime() : 0;
+  if (decoded.credentialChangedAt !== undefined ? decoded.credentialChangedAt !== changedAt : changedAt > (Number(decoded.iat || 0) + 1) * 1000) {
+    throw Object.assign(new Error('Password changed; sign in again'), { statusCode: 401 });
   }
   const newAccessToken = signAccessToken({
     userId: decoded.userId,
     role: decoded.role,
+    credentialChangedAt: account.password_changed_at ? new Date(account.password_changed_at).getTime() : 0,
     ...(decoded.schoolId ? { schoolId: decoded.schoolId } : {}),
   });
   return { accessToken: newAccessToken };

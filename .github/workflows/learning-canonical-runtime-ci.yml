@@ -64,7 +64,7 @@ jobs:
           test -s dist/services/learningEntitlement.service.js
           test -s dist/services/learningAccessPolicy.js
           test -s dist/services/studentCanonicalLearning.service.js
-          node --test tests/student-catalogue-search.test.cjs tests/learning-discovery-coverage.test.cjs
+          node --test tests/student-catalogue-search.test.cjs tests/learning-discovery-coverage.test.cjs tests/student-password-policy.test.cjs
 
       - name: Typecheck and build frontend
         working-directory: frontend

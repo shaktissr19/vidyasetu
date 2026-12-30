@@ -141,7 +141,7 @@ jobs:
           CI_EMAIL: ci.student@vidyasetu.test
           CI_USERNAME: ci.student
           CI_PASSWORD: Student12345
-          CI_RESET_PASSWORD: Student54321
+          CI_RESET_PASSWORD: "Student passphrase reset 54321"
         run: bash scripts/student-e2e-smoke.sh
 
       - name: Validate Student database invariants after E2E

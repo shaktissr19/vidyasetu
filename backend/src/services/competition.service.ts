@@ -97,9 +97,9 @@ export interface ExamQuestionInput {
 
 async function getStudentContextById(studentId: UUID): Promise<StudentContextRow> {
   const { rows: [student] } = await query<StudentContextRow>(
-    `SELECT s.id, s.school_id, s.class_id, sc.class_name, sc.section
+    `SELECT s.id, CASE WHEN s.school_link_status='APPROVED' THEN s.school_id END AS school_id, s.class_id, COALESCE(sc.class_name,s.grade_level) AS class_name, sc.section
      FROM students s
-     JOIN school_classes sc ON sc.id = s.class_id
+     LEFT JOIN school_classes sc ON sc.id = s.class_id AND s.school_link_status='APPROVED'
      WHERE s.id = $1 AND s.status = 'ACTIVE'`,
     [studentId],
   );
@@ -109,7 +109,11 @@ async function getStudentContextById(studentId: UUID): Promise<StudentContextRow
 
 export async function listForStudent(studentId: UUID, className: string, schoolId: UUID | null) {
   const { rows } = await query(
-    `SELECT e.id, e.title, e.title_hi, e.description, e.type, e.status,
+    `SELECT e.id, e.title, e.title_hi, e.description, e.type, CASE
+              WHEN e.status IN ('REGISTRATION_OPEN','REGISTRATION_CLOSED','LIVE') AND e.end_time <= NOW() THEN 'SCORING'
+              WHEN e.status='REGISTRATION_OPEN' AND (e.registration_end <= NOW() OR e.registration_start > NOW()) THEN 'REGISTRATION_CLOSED'
+              WHEN e.status='LIVE' AND e.start_time > NOW() THEN 'REGISTRATION_CLOSED'
+              ELSE e.status::text END AS status,
             e.class_names, e.subject_codes, e.total_questions, e.duration_mins,
             e.marks_per_question, e.negative_marks,
             (e.total_questions * e.marks_per_question) AS max_marks,
@@ -118,9 +122,14 @@ export async function listForStudent(studentId: UUID, className: string, schoolI
             e.instructions, e.instructions_hi, e.banner_url,
             er.id AS registration_id, er.registered_at,
             ea.id AS attempt_id, ea.status AS attempt_status,
-            ea.started_at, ea.submitted_at, ea.total_marks,
-            ea.correct_count, ea.wrong_count, ea.skipped_count,
-            ea.percentile, ea.rank_school, ea.rank_overall
+            ea.started_at, ea.submitted_at,
+            CASE WHEN e.status='COMPLETED' THEN ea.total_marks END AS total_marks,
+            CASE WHEN e.status='COMPLETED' THEN ea.correct_count END AS correct_count,
+            CASE WHEN e.status='COMPLETED' THEN ea.wrong_count END AS wrong_count,
+            CASE WHEN e.status='COMPLETED' THEN ea.skipped_count END AS skipped_count,
+            CASE WHEN e.status='COMPLETED' THEN ea.percentile END AS percentile,
+            CASE WHEN e.status='COMPLETED' THEN ea.rank_school END AS rank_school,
+            CASE WHEN e.status='COMPLETED' THEN ea.rank_overall END AS rank_overall
      FROM exams e
      LEFT JOIN exam_registrations er ON er.exam_id = e.id AND er.student_id = $1
      LEFT JOIN exam_attempts ea ON ea.exam_id = e.id AND ea.student_id = $1
@@ -137,9 +146,9 @@ export async function listForStudent(studentId: UUID, className: string, schoolI
 
 export async function listForUser(userId: UUID) {
   const { rows: [student] } = await query<StudentContextRow>(
-    `SELECT s.id, s.school_id, s.class_id, sc.class_name, sc.section
+    `SELECT s.id, CASE WHEN s.school_link_status='APPROVED' THEN s.school_id END AS school_id, s.class_id, COALESCE(sc.class_name,s.grade_level) AS class_name, sc.section
      FROM students s
-     JOIN school_classes sc ON sc.id = s.class_id
+     LEFT JOIN school_classes sc ON sc.id = s.class_id AND s.school_link_status='APPROVED'
      WHERE s.user_id = $1 AND s.status = 'ACTIVE'`,
     [userId],
   );
@@ -151,6 +160,7 @@ export async function register(examId: UUID, studentId: UUID) {
   const student = await getStudentContextById(studentId);
   const { rows: [exam] } = await query<ExamRow>('SELECT * FROM exams WHERE id = $1', [examId]);
   if (!exam) throw Object.assign(new Error('Exam not found'), { statusCode: 404 });
+  if (new Date(exam.end_time).getTime() <= Date.now()) throw Object.assign(new Error('This exam has ended'), { statusCode: 400 });
   if (!['REGISTRATION_OPEN', 'LIVE'].includes(exam.status)) {
     throw Object.assign(new Error('Registration is not open for this exam'), { statusCode: 400 });
   }
@@ -191,6 +201,7 @@ export async function startAttempt(examId: UUID, studentId: UUID) {
   const student = await getStudentContextById(studentId);
   const { rows: [exam] } = await query<ExamRow>('SELECT * FROM exams WHERE id = $1', [examId]);
   if (!exam) throw Object.assign(new Error('Exam not found'), { statusCode: 404 });
+  if (new Date(exam.start_time).getTime() > Date.now() || new Date(exam.end_time).getTime() <= Date.now()) throw Object.assign(new Error('The exam is outside its scheduled window'), { statusCode: 400 });
   if (exam.status !== 'LIVE') throw Object.assign(new Error('Exam is not live right now'), { statusCode: 400 });
   if (exam.school_id && exam.school_id !== student.school_id) {
     throw Object.assign(new Error('This exam is not available for your school'), { statusCode: 403 });

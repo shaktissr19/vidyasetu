@@ -151,7 +151,7 @@ export default function NotificationsSection({ notify, goSection }: StudentSecti
             </button>
           );
         })}
-        {!notificationsQuery.isLoading && !visible.length && <div className={styles.empty}>{view === 'UNREAD' ? 'You are all caught up.' : 'No notifications yet.'}</div>}
+        {!notificationsQuery.isLoading && !notificationsQuery.isError && !visible.length && <div className={styles.empty}>{view === 'UNREAD' ? 'You are all caught up.' : 'No notifications yet.'}</div>}
       </div>
     </>
   );
