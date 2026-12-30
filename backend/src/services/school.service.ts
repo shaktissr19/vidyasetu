@@ -1095,7 +1095,7 @@ export async function getTimetable(schoolId: UUID, classId: UUID) {
 
 export async function saveTimetable(classId: UUID, schoolId: UUID, periods: TimetableInput[]) {
   const school = await getSchoolMeta(schoolId);
-  return transaction(async (client) => {
+  await transaction(async (client) => {
     await ensureClass(client, schoolId, classId);
     for (const period of periods) {
       if (!period.isBreak && !period.subjectCode) {
@@ -1127,8 +1127,8 @@ export async function saveTimetable(classId: UUID, schoolId: UUID, periods: Time
          period.isBreak ? (period.breakLabel || 'Break') : null],
       );
     }
-    return getTimetable(schoolId, classId);
   });
+  return getTimetable(schoolId, classId);
 }
 
 export async function getExams(schoolId: UUID) {
@@ -1186,7 +1186,7 @@ export async function getResults(schoolId: UUID) {
   )).rows;
 }
 
-export async function getResultDetail(schoolId: UUID, examId: UUID) {
+export async function getResultDetail(schoolId: UUID, examId: UUID, className?: string, section?: string) {
   const { rows: [exam] } = await query<ExamDetailRow>(
     'SELECT id,title,total_questions,marks_per_question,status FROM exams WHERE id=$1 AND school_id=$2',
     [examId, schoolId],
@@ -1199,8 +1199,9 @@ export async function getResultDetail(schoolId: UUID, examId: UUID) {
             ROUND((ea.total_marks/NULLIF($3::numeric,0))*100,1) AS percentage
      FROM exam_attempts ea JOIN students st ON st.id=ea.student_id JOIN users u ON u.id=st.user_id LEFT JOIN school_classes sc ON sc.id=st.class_id
      WHERE ea.exam_id=$1 AND st.school_id=$2 AND st.school_link_status='APPROVED' AND ea.status='SCORED'
+       AND ($4::text IS NULL OR sc.class_name::text=$4) AND ($5::text IS NULL OR COALESCE(sc.section::text,'')=$5)
      ORDER BY ea.total_marks DESC,ea.submitted_at`,
-    [examId, schoolId, maxMarks],
+    [examId, schoolId, maxMarks, className ?? null, section ?? null],
   )).rows;
   return { exam, students: rows };
 }
