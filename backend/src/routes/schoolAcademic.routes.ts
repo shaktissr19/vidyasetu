@@ -22,6 +22,7 @@ router.post('/assessments',validate(z.object({classId:uuid,title:z.string().trim
 router.get('/assessments/:id',validate(z.object({id:uuid}),'params'),run(req=>S.getAssessment(actor(req).schoolId,req.params.id)));
 router.put('/assessments/:id/marks',validate(z.object({id:uuid}),'params'),validate(z.object({marks:z.array(z.object({studentId:uuid,marks:z.number().min(0).max(999999).nullable(),absent:z.boolean(),remarks:z.string().max(500).optional()})).min(1).max(1000)})),run(req=>S.saveMarks(actor(req),req.params.id,req.body.marks)));
 router.post('/assessments/:id/publish',validate(z.object({id:uuid}),'params'),validate(z.object({reviewConfirmed:z.literal(true)})),run(req=>S.publishAssessment(actor(req),req.params.id)));
+router.get('/term-reports/candidates',validate(z.object({classId:uuid,term}),'query'),run(req=>S.listReportCandidates(actor(req).schoolId,String(req.query.classId),req.query.term as S.Term)));
 router.get('/term-reports',run(req=>S.listTermReports(actor(req).schoolId)));
 router.post('/term-reports',validate(z.object({studentId:uuid,classId:uuid,term,remarks:z.string().max(1000),reviewConfirmed:z.literal(true)})),run(req=>S.publishTermReport(actor(req),req.body.studentId,req.body.classId,req.body.term,req.body.remarks)));
 router.get('/audit',run(req=>S.getAuditHistory(actor(req).schoolId)));

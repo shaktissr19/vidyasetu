@@ -3,7 +3,7 @@ import {useState} from 'react';
 import {useQuery,useMutation,useQueryClient} from '@tanstack/react-query';
 import {SectionHeader} from '@/components/ui';
 import {getSubjects} from '@/services/schoolService';
-import {getAcademicSetup,listAssessments,createAssessment,getAssessment,saveMarks,publishAssessment,listTermReports,publishTermReport,TERMS,type Term,type Mark,type TermReport} from '@/services/schoolAcademicService';
+import {getAcademicSetup,listAssessments,createAssessment,getAssessment,saveMarks,publishAssessment,listTermReports,listReportCandidates,publishTermReport,TERMS,type Term,type Mark,type TermReport} from '@/services/schoolAcademicService';
 import {apiErrorText} from '@/utils/errors';
 import useAuthStore from '@/store/authStore';
 import {schoolGradeLabel} from '@/lib/schoolGrades';
@@ -25,6 +25,7 @@ export default function AssessmentRecordsPage(){
   const detail=useQuery({queryKey:['school-manual-assessment',selected],queryFn:()=>getAssessment(selected).then(r=>r.data.data),enabled:enabled&&!!selected});
   const [changes,setChanges]=useState<Record<string,Mark>>({});
   const [reportForm,setReportForm]=useState({studentId:'',classId:'',term:'TERM_1' as Term,remarks:''});
+  const candidates=useQuery({queryKey:['school-report-candidates',reportForm.classId,reportForm.term],queryFn:()=>listReportCandidates(reportForm.classId,reportForm.term).then(r=>r.data.data),enabled:enabled&&!!reportForm.classId&&tab==='reports'});
   const [preview,setPreview]=useState<TermReport|null>(null);
   const [filterClass,setFilterClass]=useState('');
   const [filterYear,setFilterYear]=useState('');
@@ -32,14 +33,15 @@ export default function AssessmentRecordsPage(){
   const [filterSubject,setFilterSubject]=useState('');
   const allClasses=setup.data?.classes||[];
   const classes=allClasses.filter(c=>c.is_active&&c.academic_year===setup.data?.currentYear);
-  const invalidate=async()=>{await qc.invalidateQueries({queryKey:['school-manual-assessments']});await qc.invalidateQueries({queryKey:['school-manual-assessment']});await qc.invalidateQueries({queryKey:['school-term-reports']});};
+  const invalidate=async()=>{await qc.invalidateQueries({queryKey:['school-manual-assessments']});await qc.invalidateQueries({queryKey:['school-manual-assessment']});await qc.invalidateQueries({queryKey:['school-term-reports']});await qc.invalidateQueries({queryKey:['school-report-candidates']});};
   const create=useMutation({mutationFn:()=>createAssessment(form),onSuccess:async r=>{toast.success('Draft assessment created');setSelected(r.data.data.id);setChanges({});setShowCreate(false);await invalidate();},onError:e=>toast.error(apiErrorText(e))});
   const marks=useMutation({mutationFn:()=>saveMarks(selected,Object.values(changes).map(m=>({studentId:m.student_id,marks:m.marks===''||m.marks===null?null:Number(m.marks),absent:m.absent,remarks:m.remarks}))),onSuccess:async()=>{toast.success('Marks saved');setChanges({});await invalidate();},onError:e=>toast.error(apiErrorText(e))});
   const publish=useMutation({mutationFn:()=>publishAssessment(selected),onSuccess:async()=>{toast.success('Published results are available to students and linked parents');await invalidate();},onError:e=>toast.error(apiErrorText(e))});
   const reportPublish=useMutation({mutationFn:()=>publishTermReport(reportForm),onSuccess:async()=>{toast.success('Term report published');setReportForm({...reportForm,remarks:''});await invalidate();},onError:e=>toast.error(apiErrorText(e))});
   if(!enabled)return <div className="card">School administrator access required.</div>;
   const rows=(list.data||[]).filter(a=>(!filterClass||a.class_id===filterClass)&&(!filterYear||a.academic_year===filterYear)&&(!filterTerm||a.term===filterTerm)&&(!filterSubject||a.subject_code===filterSubject));
-  const students=setup.data?.students.filter(s=>s.class_id===reportForm.classId)||[];
+  const students=candidates.data||[];
+  const reportClasses=Array.from(new Map((list.data||[]).filter(a=>a.status==='PUBLISHED').map(a=>[a.class_id,a])).values());
   const busy=marks.isPending||publish.isPending;
   return <div className="space-y-5 school-assessment-page">
     <SectionHeader title="Assessment Records & Report Cards" sub="Record classroom exam marks and release reviewed term reports."/>
@@ -73,10 +75,10 @@ export default function AssessmentRecordsPage(){
       <form className="card space-y-3" onSubmit={e=>{e.preventDefault();if(window.confirm('Publish an immutable term report based on released classroom assessments?'))reportPublish.mutate();}}>
         <h2 className="font-bold">Publish student term report</h2><p className="text-sm">Uses published manual assessments for the selected term. Online exam results remain available in the separate online-results view.</p>
         <div className="grid sm:grid-cols-3 gap-3">
-          <label>Class<select required className="input" value={reportForm.classId} onChange={e=>setReportForm({...reportForm,classId:e.target.value,studentId:''})}><option value="">Choose class</option>{classes.map(c=><option key={c.id} value={c.id}>{schoolGradeLabel(c.class_name)}-{c.section}</option>)}</select></label>
+          <label>Class<select required className="input" value={reportForm.classId} onChange={e=>setReportForm({...reportForm,classId:e.target.value,studentId:''})}><option value="">Choose class</option>{reportClasses.map(c=><option key={c.class_id} value={c.class_id}>{schoolGradeLabel(c.class_name)}-{c.section} · {c.academic_year}</option>)}</select></label>
           <label>Student<select required className="input" value={reportForm.studentId} onChange={e=>setReportForm({...reportForm,studentId:e.target.value})}><option value="">Choose student</option>{students.map(s=><option key={s.id} value={s.id}>{s.name} · {s.student_code}</option>)}</select></label>
-          <label>Term<select className="input" value={reportForm.term} onChange={e=>setReportForm({...reportForm,term:e.target.value as Term})}>{Object.entries(TERMS).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label>
-        </div><label className="block">School remarks<textarea className="input" maxLength={1000} value={reportForm.remarks} onChange={e=>setReportForm({...reportForm,remarks:e.target.value})}/></label><button className="btn-primary" disabled={reportPublish.isPending}>Review & publish report</button>
+          <label>Term<select className="input" value={reportForm.term} onChange={e=>setReportForm({...reportForm,term:e.target.value as Term,studentId:''})}>{Object.entries(TERMS).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label>
+        </div><label className="block">School remarks<textarea className="input" maxLength={1000} value={reportForm.remarks} onChange={e=>setReportForm({...reportForm,remarks:e.target.value})}/></label>{candidates.isError&&<p role="alert">{apiErrorText(candidates.error)}</p>}{reportForm.classId&&!candidates.isLoading&&!students.length&&!candidates.isError&&<p>No unpublished reports with released marks in this class and term.</p>}<button className="btn-primary" disabled={reportPublish.isPending||candidates.isFetching||!reportForm.studentId}>Review & publish report</button>
       </form>
       <div className="card"><h2 className="font-bold mb-3">Released term reports</h2>{reports.isError?<p role="alert">{apiErrorText(reports.error)}</p>:reports.isLoading?<p>Loading reports…</p>:<div className="overflow-x-auto"><table className="tbl"><thead><tr><th>Student</th><th>Class</th><th>Term</th><th>Session</th><th>Action</th></tr></thead><tbody>{(reports.data||[]).map(r=><tr key={r.id}><td>{r.snapshot.identity.student_name}</td><td>{r.snapshot.identity.class_name}-{r.snapshot.identity.section}</td><td>{TERMS[r.term]}</td><td>{r.academic_year}</td><td><button className="btn-outline" onClick={()=>setPreview(r)}>View report</button></td></tr>)}</tbody></table>{!reports.data?.length&&<p>No published term reports.</p>}</div>}</div>
       {preview&&<PublishedTermReport report={preview}/>}

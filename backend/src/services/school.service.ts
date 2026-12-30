@@ -427,7 +427,7 @@ export async function getSchoolProfile(schoolId: UUID): Promise<SchoolProfileRow
 
 export async function updateSchoolProfile(
   schoolId: UUID,
-  _userId: UUID,
+  userId: UUID,
   data: SchoolProfileUpdateInput,
 ) {
   return transaction(async (client) => {
@@ -462,6 +462,7 @@ export async function updateSchoolProfile(
         [school.admin_user_id, data.adminName || null, data.adminEmail || null, data.adminUsername?.toLowerCase() || null],
       );
     }
+    await client.query("INSERT INTO audit_log(actor_id,actor_role,school_id,action,entity_type,entity_id,new_value) SELECT id,role,$2,'SCHOOL_PROFILE_UPDATED','school',$2,$3::jsonb FROM users WHERE id=$1",[userId,schoolId,JSON.stringify({fields:Object.keys(data)})]);
     return updated;
   });
 }
@@ -786,6 +787,9 @@ async function replaceAssignments(
   assignments: TeacherAssignmentInput[],
 ): Promise<void> {
   if (new Set(assignments.map(a => a.classId + ':' + a.subjectCode)).size !== assignments.length) throw Object.assign(new Error('Duplicate teacher assignment'), { statusCode: 400 });
+  await client.query('SELECT id FROM schools WHERE id=$1 FOR SHARE',[schoolId]);
+  const {rows:[school]}=await client.query('SELECT academic_year FROM schools WHERE id=$1',[schoolId]);
+  if(!school || school.academic_year!==academicYear) throw Object.assign(new Error('Academic session changed; refresh teacher assignments'),{statusCode:409});
   await validateAssignments(client, schoolId, assignments);
   await client.query('DELETE FROM teacher_assignments WHERE teacher_id=$1 AND academic_year=$2', [teacherId, academicYear]);
   for (const assignment of assignments) {
@@ -945,7 +949,7 @@ export async function getAttendanceSummary(schoolId: UUID, date: string) {
      FROM school_classes sc
      LEFT JOIN students st ON st.class_id=sc.id
      LEFT JOIN attendance a ON a.student_id=st.id AND a.school_id=sc.school_id AND a.class_id=sc.id AND a.date=$2
-     WHERE sc.school_id=$1 AND COALESCE(sc.is_active,TRUE)=TRUE
+     WHERE sc.school_id=$1 AND COALESCE(sc.is_active,TRUE)=TRUE AND sc.academic_year=(SELECT academic_year FROM schools WHERE id=$1)
      GROUP BY sc.id ORDER BY sc.class_name,sc.section`,
     [schoolId, date],
   );
@@ -1116,10 +1120,9 @@ export async function getTimetable(schoolId: UUID, classId: UUID) {
 }
 
 export async function saveTimetable(classId: UUID, schoolId: UUID, periods: TimetableInput[]) {
-  const school = await getSchoolMeta(schoolId);
   await transaction(async (client) => {
     await client.query('SELECT id FROM schools WHERE id=$1 FOR UPDATE',[schoolId]);
-    await ensureClass(client, schoolId, classId);
+    const schoolClass = await ensureClass(client, schoolId, classId);
     for (const [i,p] of periods.entries()) {
       if (p.startTime >= p.endTime || periods.slice(0,i).some(q => q.day===p.day && (q.periodNumber===p.periodNumber || (q.startTime<p.endTime && p.startTime<q.endTime)))) throw Object.assign(new Error('Timetable periods must have valid, non-overlapping times and unique period numbers'),{statusCode:400});
     }
@@ -1136,20 +1139,20 @@ export async function saveTimetable(classId: UUID, schoolId: UUID, periods: Time
         }
         const { rows: conflicts } = await client.query(
           'SELECT 1 FROM timetable_periods WHERE school_id=$1 AND teacher_id=$2 AND class_id<>$3 AND day=$4 AND start_time<$5::time AND end_time>$7::time AND academic_year=$6 LIMIT 1',
-          [schoolId, period.teacherId, classId, period.day, period.endTime, school.academic_year, period.startTime],
+          [schoolId, period.teacherId, classId, period.day, period.endTime, schoolClass.academic_year, period.startTime],
         );
         if (conflicts.length) {
           throw Object.assign(new Error(`Teacher conflict on ${period.day} period ${period.periodNumber}`), { statusCode: 409 });
         }
       }
     }
-    await client.query('DELETE FROM timetable_periods WHERE class_id=$1 AND school_id=$2 AND academic_year=$3', [classId, schoolId, school.academic_year]);
+    await client.query('DELETE FROM timetable_periods WHERE class_id=$1 AND school_id=$2 AND academic_year=$3', [classId, schoolId, schoolClass.academic_year]);
     for (const period of periods) {
       await client.query(
         `INSERT INTO timetable_periods(school_id,class_id,teacher_id,subject_code,day,period_number,start_time,end_time,room_number,academic_year,is_break,break_label)
          VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`,
         [schoolId, classId, period.teacherId || null, period.isBreak ? null : period.subjectCode, period.day, period.periodNumber,
-         period.startTime, period.endTime, period.roomNumber || null, school.academic_year, Boolean(period.isBreak),
+         period.startTime, period.endTime, period.roomNumber || null, schoolClass.academic_year, Boolean(period.isBreak),
          period.isBreak ? (period.breakLabel || 'Break') : null],
       );
     }

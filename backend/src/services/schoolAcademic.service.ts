@@ -138,6 +138,13 @@ export async function publishAssessment(actor: Actor,id: UUID) {
   });
 }
 
+export async function listReportCandidates(schoolId: UUID,classId: UUID,term: Term) {
+  return (await query(`SELECT DISTINCT m.student_id AS id,m.student_name AS name,st.student_code
+    FROM school_manual_assessments a JOIN school_manual_marks m ON m.assessment_id=a.id JOIN students st ON st.id=m.student_id
+    WHERE a.school_id=$1 AND a.class_id=$2 AND a.term=$3 AND a.status='PUBLISHED'
+      AND NOT EXISTS(SELECT 1 FROM school_term_reports r WHERE r.school_id=a.school_id AND r.student_id=m.student_id AND r.class_id=a.class_id AND r.term=a.term AND r.academic_year=a.academic_year)
+    ORDER BY name`,[schoolId,classId,term])).rows;
+}
 export async function listTermReports(schoolId: UUID) {
   return (await query('SELECT * FROM school_term_reports WHERE school_id=$1 ORDER BY published_at DESC LIMIT 500',[schoolId])).rows;
 }

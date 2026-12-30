@@ -20,6 +20,7 @@ export const createAssessment=(payload:{classId:string;title:string;subjectCode:
 export const getAssessment=(id:string)=>api.get<ApiEnvelope<{assessment:Assessment;marks:Mark[]}>>(base+'/assessments/'+id);
 export const saveMarks=(id:string,marks:{studentId:string;marks:number|null;absent:boolean;remarks:string}[])=>api.put(base+'/assessments/'+id+'/marks',{marks});
 export const publishAssessment=(id:string)=>api.post(base+'/assessments/'+id+'/publish',{reviewConfirmed:true});
+export const listReportCandidates=(classId:string,term:Term)=>api.get<ApiEnvelope<{id:string;name:string;student_code:string}[]>>(base+'/term-reports/candidates',{params:{classId,term}});
 export const listTermReports=()=>api.get<ApiEnvelope<TermReport[]>>(base+'/term-reports');
 export const publishTermReport=(payload:{studentId:string;classId:string;term:Term;remarks:string})=>api.post(base+'/term-reports',{...payload,reviewConfirmed:true});
 export const listSchoolAudit=()=>api.get<ApiEnvelope<AuditRow[]>>(base+'/audit');

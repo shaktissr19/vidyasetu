@@ -89,7 +89,10 @@ test('academic assessment roster, validation, publication and report privacy',as
  assert.equal((await academic.getPublishedManualMarks(id(31),'2026-27')).length,0);
  await academic.publishAssessment(actor,created.id);
  await assert.rejects(academic.saveMarks(actor,created.id,[{studentId:id(31),marks:80,absent:false}]),/locked/);
+ assert.deepEqual((await academic.listReportCandidates(id(1),id(11),'TERM_1')).map(r=>r.id),[id(31)]);
+ assert.equal((await academic.listReportCandidates(id(2),id(11),'TERM_1')).length,0);
  await academic.publishTermReport(actor,id(31),id(11),'TERM_1','Reviewed');
+ assert.equal((await academic.listReportCandidates(id(1),id(11),'TERM_1')).length,0);
  assert.equal((await academic.getPublishedTermReports(id(31),'2026-27')).length,1);
  assert.equal((await academic.getPublishedTermReports(id(32),'2026-27')).length,0);
 });
