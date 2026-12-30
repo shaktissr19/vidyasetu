@@ -1151,9 +1151,17 @@ export async function getExamDetail(schoolId: UUID, examId: UUID) {
 }
 
 export async function createSchoolExam(schoolId: UUID, userId: UUID, data: SchoolExamInput) {
-  const exam = await competitionService.createExam({ ...data, schoolId, type: 'SCHOOL_TEST' }, userId);
+  if (!Number.isFinite(Date.parse(data.startTime)) || !Number.isFinite(Date.parse(data.endTime)) || Date.parse(data.endTime) <= Date.parse(data.startTime)) {
+    throw Object.assign(new Error('Exam end time must be after a valid start time'), { statusCode: 400 });
+  }
+  const requestedStatus = data.status || 'DRAFT';
+  if (requestedStatus !== 'DRAFT' && requestedStatus !== 'CANCELLED' && !data.questions?.length) {
+    throw Object.assign(new Error('Add questions before publishing an exam'), { statusCode: 400 });
+  }
+  const exam = await competitionService.createExam({ ...data, status: 'DRAFT', schoolId, type: 'SCHOOL_TEST' }, userId);
   if (!exam || typeof exam.id !== 'string') throw new Error('School exam insert returned no id');
   if (data.questions?.length) await competitionService.addQuestions(exam.id, data.questions);
+  if (requestedStatus !== 'DRAFT') await updateExamStatus(schoolId, exam.id, requestedStatus);
   return getExamDetail(schoolId, exam.id);
 }
 
@@ -1165,10 +1173,15 @@ export async function addExamQuestions(schoolId: UUID, examId: UUID, questions: 
 
 export async function updateExamStatus(schoolId: UUID, examId: UUID, status: string) {
   const { rows: [row] } = await query(
-    'UPDATE exams SET status=$3,updated_at=NOW() WHERE id=$1 AND school_id=$2 RETURNING id,title,status',
+    `UPDATE exams SET status=$3,updated_at=NOW() WHERE id=$1 AND school_id=$2
+       AND ($3::text IN ('DRAFT','CANCELLED') OR (end_time > start_time AND EXISTS (SELECT 1 FROM exam_questions q WHERE q.exam_id=exams.id))) RETURNING id,title,status`,
     [examId, schoolId, status],
   );
-  if (!row) throw Object.assign(new Error('School exam not found'), { statusCode: 404 });
+  if (!row) {
+    const existing = await query('SELECT id FROM exams WHERE id=$1 AND school_id=$2', [examId, schoolId]);
+    if (!existing.rows.length) throw Object.assign(new Error('School exam not found'), { statusCode: 404 });
+    throw Object.assign(new Error('Exam requires questions and a valid schedule before publication'), { statusCode: 400 });
+  }
   return row;
 }
 
