@@ -157,6 +157,8 @@ export async function getResultDetail(req: Request, res: Response, next: NextFun
       current.userId,
       req.params.examId as UUID,
       current.teacherId,
+      typeof req.query.className === 'string' ? req.query.className : undefined,
+      typeof req.query.section === 'string' ? req.query.section : undefined,
     ));
   } catch (error: unknown) { next(error); }
 }
