@@ -303,7 +303,7 @@ export async function getResults(req: Request, res: Response, next: NextFunction
 }
 
 export async function getResultDetail(req: Request, res: Response, next: NextFunction): Promise<Response | void> {
-  try { const id = requireSchoolId(req, res); if (!id) return; return R.ok(res, await schoolService.getResultDetail(id, req.params.examId)); }
+  try { const id = requireSchoolId(req, res); if (!id) return; return R.ok(res, await schoolService.getResultDetail(id, req.params.examId, typeof req.query.className === 'string' ? req.query.className : undefined, typeof req.query.section === 'string' ? req.query.section : undefined)); }
   catch (err: unknown) { next(err); }
 }
 
