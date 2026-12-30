@@ -96,12 +96,19 @@ export async function uploadLearningPipelineFile(file: File): Promise<LearningMe
     fileName: file.name,
     contentType,
   }).then((response) => response.data.data);
-  const response = await fetch(upload.uploadUrl, {
-    method: 'PUT',
-    headers: { 'Content-Type': upload.contentType },
-    body: file,
-  });
-  if (!response.ok) throw new Error(`Media upload failed (${response.status})`);
+  let response: Response;
+  try {
+    response = await fetch(upload.uploadUrl, {
+      method: 'PUT',
+      headers: { 'Content-Type': upload.contentType },
+      body: file,
+    });
+  } catch {
+    throw new Error('Could not reach learning media storage. Check your connection and ask an administrator to verify bucket CORS if the problem persists.');
+  }
+  if (!response.ok) throw new Error(response.status === 403
+    ? 'Learning media storage rejected the upload. Check bucket write permission and retry with a fresh upload.'
+    : `Media upload failed (HTTP ${response.status}). Retry before saving the draft.`);
   return { ...upload, byteSize: file.size };
 }
 
