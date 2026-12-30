@@ -2,6 +2,8 @@
 import type { ReactNode } from 'react';
 import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
+import { useQuery } from '@tanstack/react-query';
+import { getSchoolProfile } from '@/services/schoolService';
 import ResponsiveDashboardShell from '@/components/layout/ResponsiveDashboardShell';
 import useAuthStore from '@/store/authStore';
 import useLanguageStore from '@/store/languageStore';
@@ -9,17 +11,19 @@ import useLanguageStore from '@/store/languageStore';
 type Translate = (hi: string, en?: string) => string;
 
 const ADMIN_MENU = (t: Translate) => [
-  { href: '/school/overview', icon: '🏠', label: t('ओवरव्यू', 'Overview'), exact: true },
-  { section: 'People & Enrollment', href: '/school/enrollments', icon: '✅', label: t('नामांकन अनुरोध', 'Enrollment Requests') },
+  { section: 'Overview', href: '/school/overview', icon: '🏠', label: t('ओवरव्यू', 'Overview'), exact: true },
+  { section: 'People & enrollment', href: '/school/enrollments', icon: '✅', label: t('नामांकन अनुरोध', 'Enrollment Requests') },
   { href: '/school/students', icon: '👨‍🎓', label: t('छात्र', 'Students') },
   { href: '/school/classes', icon: '🏷️', label: t('कक्षाएँ और सेक्शन', 'Classes & Sections') },
+  { href: '/school/academic-year', icon: '📅', label: t('शैक्षणिक सत्र', 'Academic Year') },
   { href: '/school/teachers', icon: '👩‍🏫', label: t('शिक्षक', 'Teachers') },
   { section: 'Academics', href: '/school/academic-workspace', icon: '🎯', label: t('अकादमिक वर्कस्पेस', 'Academic Workspace') },
   { href: '/school/learning-insights', icon: '🧭', label: t('लर्निंग इनसाइट्स', 'Learning Insights') },
   { href: '/school/timetable', icon: '🗓️', label: t('टाइमटेबल', 'Timetable') },
   { href: '/school/homework', icon: '📝', label: t('होमवर्क', 'Homework') },
   { href: '/school/exams', icon: '📝', label: t('परीक्षाएँ', 'Exams') },
-  { href: '/school/results', icon: '📊', label: t('परिणाम', 'Results') },
+  { href: '/school/results', icon: '📊', label: t('परिणाम', 'Online Exam Results') },
+  { href: '/school/assessment-records', icon: '📋', label: t('रिपोर्ट कार्ड', 'Assessment Records') },
   { section: 'Operations', href: '/school/attendance', icon: '📅', label: t('उपस्थिति', 'Attendance') },
   { href: '/school/staff', icon: '🧑‍💼', label: t('स्टाफ उपस्थिति और छुट्टी', 'Staff Attendance & Leave') },
   { href: '/school/absence', icon: '🩺', label: t('छुट्टी और कैलेंडर', 'Leave & Calendar') },
@@ -31,6 +35,7 @@ const ADMIN_MENU = (t: Translate) => [
   { href: '/school/grievances', icon: '🛡️', label: t('अभिभावक शिकायतें', 'Parent Concerns') },
   { href: '/school/groups', icon: '🤝', label: t('शिक्षा समुदाय', 'Communities') },
   { section: 'Settings', href: '/school/profile', icon: '🏫', label: t('स्कूल प्रोफ़ाइल', 'School Profile') },
+  { href: '/school/security', icon: '🔒', label: t('खाता सुरक्षा', 'Account Security & Audit') },
 ];
 
 const TEACHER_MENU = (t: Translate) => [
@@ -59,12 +64,15 @@ export default function SchoolLayout({ children }: { children: ReactNode }) {
     if (!isLoggedIn) { router.replace('/login?role=school'); return; }
     if (user?.role && !['SCHOOL_ADMIN', 'SUPER_ADMIN', 'TEACHER'].includes(user.role)) router.replace('/login?role=school');
   }, [isLoggedIn, user, router]);
+  const schoolQ = useQuery({ queryKey: ['school-profile'], queryFn: () => getSchoolProfile().then(r => r.data.data), enabled: isLoggedIn && user?.role === 'SCHOOL_ADMIN' });
+  const school = schoolQ.data;
   if (!isLoggedIn || (user?.role && !['SCHOOL_ADMIN', 'SUPER_ADMIN', 'TEACHER'].includes(user.role))) return null;
   const isTeacher = user?.role === 'TEACHER';
   return <ResponsiveDashboardShell
+    shellClassName="school-portal"
     accentColor="var(--saffron)"
     showVersion={isTeacher}
-    profile={{ avatar: isTeacher ? '👩‍🏫' : '🏫', name: user?.name || (isTeacher ? 'Teacher' : 'School Admin'), subtitle: isTeacher ? 'Teacher' : 'School Administrator', badge: isTeacher ? '📚 Staff' : undefined }}
+    profile={{ avatar: isTeacher ? '👩‍🏫' : school?.logo_url ? <img src={school.logo_url} alt="School logo" className="w-full h-full rounded-lg object-contain bg-white" /> : '🏫', name: isTeacher ? user?.name || 'Teacher' : school?.name || 'School Portal', subtitle: isTeacher ? 'Teacher Portal' : 'School Portal', badge: isTeacher ? '📚 Staff' : school?.status === 'ACTIVE' ? '✅ Active school' : school?.status || undefined }}
     menuItems={(isTeacher ? TEACHER_MENU : ADMIN_MENU)(t)}
     menuLabel={isTeacher ? 'Teacher menu' : 'School menu'}
   >{children}</ResponsiveDashboardShell>;

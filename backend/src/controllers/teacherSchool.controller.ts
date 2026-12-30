@@ -166,6 +166,8 @@ export async function getResultDetail(req: Request, res: Response, next: NextFun
 export async function getAnnouncements(req: Request, res: Response, next: NextFunction): Promise<Response | void> {
   try {
     const current = actor(req, res); if (!current) return;
-    return R.ok(res, await schoolService.getAnnouncements(current.schoolId));
+    const { assignments } = await teacherService.getTeacherContext(current.schoolId, current.userId, current.teacherId);
+    const rows = await schoolService.getAnnouncements(current.schoolId, [...new Set(assignments.map(a => a.class_name))]);
+    return R.ok(res, rows.map(({ sent_count, send_whatsapp, ...row }) => row));
   } catch (error: unknown) { next(error); }
 }

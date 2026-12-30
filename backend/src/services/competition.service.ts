@@ -460,8 +460,9 @@ export async function createExam(data: CreateExamInput, createdBy: UUID) {
 
 export async function addQuestions(examId: UUID, questions: ExamQuestionInput[] = []) {
   return transaction(async (client) => {
-    const { rows: [exam] } = await client.query<IdRow>('SELECT id FROM exams WHERE id = $1', [examId]);
+    const { rows: [exam] } = await client.query<IdRow>('SELECT id FROM exams WHERE id = $1 FOR UPDATE', [examId]);
     if (!exam) throw Object.assign(new Error('Exam not found'), { statusCode: 404 });
+    const {rows:[existing]} = await client.query('SELECT COALESCE(MAX(sort_order),0)::int AS last_order FROM exam_questions WHERE exam_id=$1',[examId]);
     for (let i = 0; i < questions.length; i += 1) {
       const q = questions[i];
       if (!q) continue;
@@ -475,10 +476,10 @@ export async function addQuestions(examId: UUID, questions: ExamQuestionInput[] 
         [examId, q.questionText, q.questionHi || null,
          q.optionA, q.optionB, q.optionC, q.optionD,
          q.optionAHi || null, q.optionBHi || null, q.optionCHi || null, q.optionDHi || null,
-         q.correctOption, q.explanation || null, q.subjectCode || null, q.difficulty || 'MEDIUM', i + 1],
+         q.correctOption, q.explanation || null, q.subjectCode || null, q.difficulty || 'MEDIUM', Number(existing.last_order) + i + 1],
       );
     }
-    await client.query('UPDATE exams SET total_questions = $1 WHERE id = $2', [questions.length, examId]);
+    await client.query('UPDATE exams SET total_questions = (SELECT COUNT(*) FROM exam_questions WHERE exam_id=$1) WHERE id = $1', [examId]);
     return { added: questions.length };
   });
 }

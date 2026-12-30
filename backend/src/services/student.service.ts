@@ -1,3 +1,4 @@
+import { getPublishedManualMarks, getPublishedTermReports } from './schoolAcademic.service';
 import type { PoolClient, QueryResult, QueryResultRow } from 'pg';
 import type { LanguageCode, UUID } from '@vidyasetu/contracts';
 import { query, transaction } from '../config/db';
@@ -780,6 +781,8 @@ export async function getReportCard(
   requestedTerm: string | null;
   results: ReportResultRow[];
   attendance: AnnualAttendanceRow | null;
+  manualResults: Awaited<ReturnType<typeof getPublishedManualMarks>>;
+  termReports: Awaited<ReturnType<typeof getPublishedTermReports>>;
 }> {
   const { rows: [student] } = await query<ReportStudentRow>(
     `SELECT s.id, s.roll_number, s.academic_year,
@@ -799,6 +802,13 @@ export async function getReportCard(
   }
 
   const requestedAcademicYear = academicYear || student.academic_year;
+  if (requestedAcademicYear !== student.academic_year) {
+    const {rows:[historical]} = await query(`SELECT h.class_name,h.section,h.roll_number,s.name AS school_name,s.udise_code
+      FROM school_enrollment_history h JOIN schools s ON s.id=h.school_id
+      WHERE h.student_id=$1 AND h.academic_year=$2 ORDER BY h.ended_at DESC LIMIT 1`,[student.id,requestedAcademicYear]);
+    Object.assign(student,historical || {class_name:null,section:null,roll_number:null,school_name:null,udise_code:null});
+  }
+
   const parsedYear = parseAcademicYear(requestedAcademicYear);
 
   const examParams: unknown[] = [student.id];
@@ -870,5 +880,7 @@ export async function getReportCard(
     requestedTerm: term || null,
     results,
     attendance,
+    manualResults: await getPublishedManualMarks(student.id, requestedAcademicYear, ['TERM_1','TERM_2','ANNUAL'].includes(term || '') ? term : null),
+    termReports: await getPublishedTermReports(student.id, requestedAcademicYear),
   };
 }

@@ -315,6 +315,8 @@ export interface SchoolExamRow {
 }
 
 export interface SchoolResultSummaryRow {
+  class_id?: string | null;
+  academic_year?: string | null;
   exam_id: string;
   exam_name: string;
   class_name?: string | null;
@@ -325,6 +327,8 @@ export interface SchoolResultSummaryRow {
 }
 
 export interface SchoolResultStudentRow {
+  class_id?: string | null;
+  academic_year?: string | null;
   student_id: string;
   student_code: string;
   roll_number?: string | null;
@@ -390,7 +394,7 @@ export const createSchoolExam = (data: SchoolPayload) => api.post<ApiEnvelope<Sc
 export const addSchoolExamQuestions = (examId: string, questions: readonly SchoolPayload[]) => api.post<ApiEnvelope<SchoolExamRow>>(`/school/exams/${examId}/questions`, { questions });
 export const updateSchoolExamStatus = (examId: string, status: string) => api.patch<ApiEnvelope<SchoolExamRow>>(`/school/exams/${examId}/status`, { status });
 export const getResults = () => api.get<ApiEnvelope<SchoolResultSummaryRow[]>>('/school/results');
-export const getResultDetail = (examId: string, scope?: { className: string; section: string }) => api.get<ApiEnvelope<SchoolResultDetail>>(`/school/results/${examId}`, { params: scope });
+export const getResultDetail = (examId: string, scope?: { className?: string; section?: string; classId?: string }) => api.get<ApiEnvelope<SchoolResultDetail>>(`/school/results/${examId}`, { params: scope });
 
 export const getAnnouncements = () => api.get<ApiEnvelope<SchoolAnnouncementRow[]>>('/school/announcements');
 export const publishAnnouncement = (data: SchoolPayload) => api.post<ApiEnvelope<SchoolAnnouncementRow>>('/school/announcements', data);

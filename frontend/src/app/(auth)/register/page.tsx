@@ -202,7 +202,7 @@ export default function RegisterPage() {
   }
 
   function handleName(value: string) {
-    setForm((prev) => ({ ...prev, name: value, username: usernameTouched ? prev.username : usernameFromName(value) }));
+    setForm((prev) => ({ ...prev, name: value, username: usernameTouched || role === 'SCHOOL_ADMIN' ? prev.username : usernameFromName(value) }));
   }
 
   function handleSchoolChange(schoolId: string) {
@@ -252,7 +252,7 @@ export default function RegisterPage() {
   async function submitStudent() {
     const common = {
       name: form.name.trim(),
-      username: form.username.trim() || undefined,
+      username: role === 'SCHOOL_ADMIN' && !usernameTouched ? undefined : form.username.trim() || undefined,
       email: form.email.trim() || undefined,
       password: form.password,
       language: form.language,
@@ -301,7 +301,7 @@ export default function RegisterPage() {
     const base = {
       role,
       name: form.name.trim(),
-      username: form.username.trim() || undefined,
+      username: role === 'SCHOOL_ADMIN' && !usernameTouched ? undefined : form.username.trim() || undefined,
       email: form.email.trim() || undefined,
       mobile: form.mobile,
       password: form.password,
@@ -442,7 +442,7 @@ export default function RegisterPage() {
             <input className="input mb-4" value={form.name} onChange={(e) => handleName(e.target.value)} placeholder={role === 'SCHOOL_ADMIN' ? 'Principal / authorised administrator' : 'Aarav Sharma'} />
 
             <label className="block text-sm font-semibold mb-1">Username <span className="font-normal" style={{ color: 'var(--slate)' }}>(optional)</span></label>
-            <input className="input mb-1" value={form.username} onChange={(e) => { setUsernameTouched(true); set('username', e.target.value.replace(/\s/g, '').toLowerCase()); }} placeholder="firstname.lastname" />
+            <input className="input mb-1" value={form.username} onChange={(e) => { setUsernameTouched(true); set('username', e.target.value.replace(/\s/g, '').toLowerCase()); }} placeholder={role === 'SCHOOL_ADMIN' ? 'schoolname.vidyasetu' : 'firstname.lastname'} />
             <div className="text-xs mb-4" style={{ color: 'var(--slate)' }}>Leave blank and VidyaSetu will allocate an available username.</div>
 
             <label className="block text-sm font-semibold mb-1">Email <span className="font-normal" style={{ color: 'var(--slate)' }}>(optional)</span></label>

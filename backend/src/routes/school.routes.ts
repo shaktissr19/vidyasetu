@@ -36,10 +36,12 @@ const schoolProfileSchema = z.object({
   mobile: z.string().regex(/^\d{10}$/).optional(),
   email: z.string().email().max(150).optional(),
   website: z.string().url().max(255).optional(),
+  logoUrl: z.string().url().max(2048).refine(value => value.startsWith('https://'), 'Use an HTTPS image URL').optional(),
   academicYear: z.string().regex(/^20\d{2}-\d{2}$/).optional(),
   board: z.enum(['CBSE', 'ICSE', 'UP_BOARD', 'STATE_BOARD', 'NIOS', 'IB', 'CAMBRIDGE', 'OTHER']).optional(),
   affiliationNumber: z.string().max(80).optional(),
   principalName: z.string().max(120).optional(),
+  adminUsername: z.string().min(3).max(60).regex(/^[A-Za-z0-9._-]+$/).optional(),
   adminName: z.string().min(2).max(120).optional(),
   adminEmail: z.string().email().max(180).optional(),
 });

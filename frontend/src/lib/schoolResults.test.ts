@@ -1,0 +1,13 @@
+import assert from 'node:assert/strict';
+import { resultClassKey, resultTotals, resultCsvCell } from './schoolResults';
+const a = { exam_id: 'exam', class_id: '8A-current', class_name: '8', section: 'A', academic_year: '2026-27', total_attempts: 2, pass_count: 2, avg_score: 80 };
+const b = { ...a, class_id: '8B-current', section: 'B', total_attempts: 1, pass_count: 0, avg_score: 20 };
+const c = { ...a, class_id: '8A-previous', academic_year: '2025-26' };
+assert.notEqual(resultClassKey(a), resultClassKey(b));
+assert.notEqual(resultClassKey(a), resultClassKey(c));
+assert.deepEqual(resultTotals([a,b]), { attempts: 3, exams: 1, average: 60, passRate: 67 });
+assert.deepEqual(resultTotals([a]), { attempts: 2, exams: 1, average: 80, passRate: 100 });
+assert.deepEqual(resultTotals([]), { attempts: 0, exams: 0, average: null, passRate: null });
+assert.equal(resultCsvCell('=1+1'), '"\'=1+1"');
+assert.equal(resultCsvCell('A "name"'), '"A ""name"""');
+console.log('School result filter and CSV assertions passed');

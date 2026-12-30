@@ -330,3 +330,31 @@ img, video, iframe { max-width: 100%; }
 .public-editor-publish,
 .public-editor-publish * { color: #14213D !important; }
 .public-editor-publish { background: #FF8A3D !important; }
+
+/* School workspace surfaces and navigation */
+.school-portal .dash-main { background: #e5ecf3; color: #102345; }
+.school-portal .dash-sidebar { background: #193455; }
+.school-portal .sidebar-link { color: #e2eaf5; font-weight: 600; }
+.school-portal .sidebar-link:hover,
+.school-portal .sidebar-link.active { color: #ffad70; background: #343b50; }
+.school-portal .card { background: #f8fafc; border-color: #c3cfdd; }
+.school-portal .input { background: #fff; color: #102345; border-color: #aab9cb; }
+.school-portal :focus-visible { outline: 2px solid #b64b00; outline-offset: 2px; }
+
+.school-portal .sidebar-section-label { padding: 18px 18px 5px; font-size: .67rem; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: #b9cee4; }
+.school-portal .stat-card { border-top-width: 1px !important; border-left: 4px solid var(--school-stat-color, #275b8c); background: var(--school-stat-bg, #eaf3fb); height: 100%; }
+.school-portal .grid > :nth-child(4n+1) { --school-stat-color: #276aab; --school-stat-bg: #eaf3fb; }
+.school-portal .grid > :nth-child(4n+2) { --school-stat-color: #16823c; --school-stat-bg: #e8f5ed; }
+.school-portal .grid > :nth-child(4n+3) { --school-stat-color: #7535a1; --school-stat-bg: #f2ebfa; }
+.school-portal .grid > :nth-child(4n+4) { --school-stat-color: #cf6209; --school-stat-bg: #fff1e4; }
+.school-portal .school-stat-link:hover .stat-card { box-shadow: 0 4px 14px #17345522; }
+@media print {
+  body:has(.school-results-page #school-result-detail) .responsive-dashboard-shell > :not(.dash-layout),
+  body:has(.school-results-page #school-result-detail) .dash-sidebar,
+  .school-results-page > :not(#school-result-detail),
+  .school-results-page #school-result-detail button { display: none !important; }
+  body:has(.school-results-page #school-result-detail) .dash-layout,
+  body:has(.school-results-page #school-result-detail) .dash-main { display: block; height: auto !important; overflow: visible !important; padding: 0 !important; margin: 0 !important; background: white; }
+  .school-results-page #school-result-detail { border: 0; box-shadow: none; background: white; }
+  .school-results-page #school-result-detail .overflow-x-auto { overflow: visible; }
+}

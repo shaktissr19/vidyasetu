@@ -30,20 +30,31 @@ for path in \
   /school/students \
   /school/classes \
   /school/teachers \
+  /school/staff \
+  /school/transport \
+  /school/documents \
+  /school/academic-workspace \
+  /school/learning-insights \
+  /school/ptm \
   /school/attendance \
+  /school/absence \
   /school/fees \
   /school/timetable \
+  /school/homework \
   /school/exams \
   /school/results \
   /school/announcements \
   /school/grievances \
+  /school/groups \
   /school/profile \
   /school/onboarding; do
   check_web "$path"
 done
 
 log "School grievance authorization boundary"
-check_unauthenticated_api "/school/grievances"
+for path in /school/profile /school/overview /school/students /school/classes /school/teachers /school/results /school/announcements /school/grievances; do
+  check_unauthenticated_api "$path"
+done
 
 log "Read-only API/database discovery contract"
 OPTIONS="$(curl -fsS "$API_BASE/auth/student-registration-options")"

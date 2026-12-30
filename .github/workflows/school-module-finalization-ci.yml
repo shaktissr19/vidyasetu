@@ -46,7 +46,7 @@ jobs:
           grep -q "SCHOOL_GRADES" 'frontend/src/app/(school)/school/classes/page.tsx'
           grep -q "schoolGradeLabel" 'frontend/src/app/(school)/school/exams/page.tsx'
           grep -q "schoolGradeLabel" 'frontend/src/app/(school)/school/announcements/page.tsx'
-          for page in overview enrollments students classes teachers staff transport documents academic-workspace learning-insights ptm attendance absence fees timetable homework exams results announcements grievances groups profile onboarding; do
+          for page in academic-year assessment-records security overview enrollments students classes teachers staff transport documents academic-workspace learning-insights ptm attendance absence fees timetable homework exams results announcements grievances groups profile onboarding; do
             test -s "frontend/src/app/(school)/school/$page/page.tsx"
           done
 
@@ -63,6 +63,7 @@ jobs:
           npm ci --no-audit --no-fund
           npm run typecheck
           npm run build
+          node --test tests/school-results-announcements.test.cjs
           test -s dist/services/notificationInbox.service.js
           test -s dist/controllers/notificationInbox.controller.js
           test -s dist/scripts/certifySchoolModuleFinalization.js
@@ -75,6 +76,7 @@ jobs:
         run: |
           npm install --package-lock=false --no-audit --no-fund
           npm run typecheck
+          npm run test:school-results
           NODE_ENV=production npm run build
           test -s .next/BUILD_ID
 

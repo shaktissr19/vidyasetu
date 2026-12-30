@@ -2491,3 +2491,6 @@ COMMENT ON TABLE curriculum_version_evidence IS
   'Official source PDFs attached as evidence to a curriculum version; source PDF rights remain governed by syllabus_documents.';
 COMMIT;
 
+
+-- Academic operations use the same migration for fresh and existing databases.
+\ir migrations/066_school_academic_operations.sql

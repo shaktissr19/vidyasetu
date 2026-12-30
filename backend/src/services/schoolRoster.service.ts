@@ -76,8 +76,16 @@ export async function getApprovedStudents(
        LEFT JOIN school_classes sc ON sc.id = st.class_id
        LEFT JOIN attendance_monthly_summary ams ON ams.student_id = st.id
          AND ams.year = EXTRACT(YEAR FROM NOW()) AND ams.month = EXTRACT(MONTH FROM NOW())
-       LEFT JOIN fee_invoices fi ON fi.student_id = st.id
-         AND fi.academic_year = st.academic_year AND fi.term = 1
+       LEFT JOIN LATERAL (
+         SELECT CASE WHEN COUNT(*)=0 THEN NULL
+                     WHEN BOOL_OR(status='OVERDUE') THEN 'OVERDUE'
+                     WHEN BOOL_OR(status='PARTIAL') THEN 'PARTIAL'
+                     WHEN BOOL_OR(status='PENDING') THEN 'PENDING'
+                     WHEN BOOL_AND(status='PAID') THEN 'PAID'
+                     ELSE NULL END AS status
+         FROM fee_invoices
+         WHERE student_id=st.id AND school_id=st.school_id AND academic_year=st.academic_year
+       ) fi ON TRUE
        WHERE ${where}
        ORDER BY sc.class_name NULLS LAST, sc.section NULLS LAST, st.roll_number NULLS LAST, u.name
        LIMIT $${i} OFFSET $${i + 1}`.replace('sT.student_code', 'st.student_code'),
