@@ -13,6 +13,7 @@ interface ResponsiveDashboardShellProps {
   shellClassName?: string;
   mainClassName?: string;
   menuLabel?: string;
+  showVersion?: boolean;
 }
 
 export default function ResponsiveDashboardShell({
@@ -23,6 +24,7 @@ export default function ResponsiveDashboardShell({
   shellClassName = '',
   mainClassName = '',
   menuLabel = 'Open navigation menu',
+  showVersion = true,
 }: ResponsiveDashboardShellProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   const pathname = usePathname();
@@ -49,6 +51,7 @@ export default function ResponsiveDashboardShell({
           accentColor={accentColor}
           profile={profile}
           menuItems={menuItems}
+          showVersion={showVersion}
         />
         <main className={`dash-main ${mainClassName}`.trim()}>
           {menuOpen && (
