@@ -87,9 +87,18 @@ export async function frameworkCoverage() {
   SELECT sc.board_code,sc.academic_year,sc.medium,sc.grade_code,sc.subject_code,
          COUNT(DISTINCT cu.id)::int AS unit_count,COUNT(DISTINCT cc.id)::int AS chapter_count,
          COUNT(DISTINCT ct.id) FILTER(WHERE ct.is_retired=FALSE)::int AS topic_count,
-         CASE WHEN cs.id IS NULL THEN 'MISSING' ELSE cv.publication_status END AS publication_status
+         COALESCE(cv.publication_status,'MISSING') AS publication_status
   FROM scopes sc
-  LEFT JOIN curriculum_versions cv ON cv.board_id=sc.board_id AND cv.academic_year=sc.academic_year AND cv.medium=sc.medium
+  LEFT JOIN LATERAL (
+    SELECT v.id,v.publication_status
+    FROM curriculum_versions v
+    JOIN curriculum_subjects scope_subject ON scope_subject.curriculum_version_id=v.id
+    WHERE v.board_id=sc.board_id AND v.academic_year=sc.academic_year AND v.medium=sc.medium
+      AND scope_subject.class_name=sc.grade_code AND scope_subject.subject_code=sc.subject_code AND scope_subject.is_active=TRUE
+      AND v.publication_status<>'ARCHIVED'
+    ORDER BY (v.publication_status='PUBLISHED') DESC,v.version_number DESC,v.id
+    LIMIT 1
+  ) cv ON TRUE
   LEFT JOIN curriculum_subjects cs ON cs.curriculum_version_id=cv.id AND cs.class_name=sc.grade_code AND cs.subject_code=sc.subject_code AND cs.is_active=TRUE
   LEFT JOIN curriculum_units cu ON cu.curriculum_subject_id=cs.id
   LEFT JOIN curriculum_chapters cc ON cc.curriculum_unit_id=cu.id
@@ -101,7 +110,7 @@ export async function frameworkCoverage() {
 
 export async function attachFrameworkEvidence(versionId:string,documentId:string,actor:string) {
   return transaction(async client=>{
-    const {rows:[version]}=await client.query('SELECT id,board_id,academic_year FROM curriculum_versions WHERE id=$1::uuid FOR UPDATE',[versionId]);
+    const {rows:[version]}=await client.query('SELECT id,board_id,academic_year,medium FROM curriculum_versions WHERE id=$1::uuid FOR UPDATE',[versionId]);
     if(!version) throw problem('Curriculum framework version not found.',404);
     const {rows:[document]}=await client.query('SELECT id,board_id,academic_year,medium,status FROM syllabus_documents WHERE id=$1::uuid FOR SHARE',[documentId]);
     if(!document) throw problem('Syllabus PDF document not found.',404);

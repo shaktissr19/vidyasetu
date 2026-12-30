@@ -24,6 +24,9 @@ function subjectMatches(text:string,subject:string){const normalized=subject.toL
 const romanClasses:Record<string,number>={I:1,II:2,III:3,IV:4,V:5,VI:6,VII:7,VIII:8,IX:9,X:10,XI:11,XII:12};
 function classCode(value:string|undefined){if(!value)return null;const key=value.toUpperCase();const numeric=romanClasses[key]||Number(key);return Number.isInteger(numeric)&&numeric>=1&&numeric<=12?`CLASS_${numeric}`:null;}
 function inferClass(text:string){
+ text=text.replace(/_/g,' ');
+ // A class range is not evidence of one particular class.
+ text=text.replace(/(?:class(?:es)?|grade(?:s)?|standard|std)[\s_()\-–]*(?:xii|xi|ix|x|viii|vii|vi|iv|v|iii|ii|i|1[0-2]|[1-9])\s*[-–—]\s*(?:xii|xi|ix|x|viii|vii|vi|iv|v|iii|ii|i|1[0-2]|[1-9])\b/gi,' ');
  const kaushalBodh=text.match(/kaushal[_ -]?bodh[_ -]?(vi{1,3}|[6-8])(?:\b|[_\-.])/i);
  if(kaushalBodh)return classCode(kaushalBodh[1]);
  const early=text.match(/\b(pre[- ]?nursery|nursery|lkg|ukg)\b/i)?.[1]?.toLowerCase().replace(/\s+/g,'-');
@@ -32,7 +35,7 @@ function inferClass(text:string){
   || text.match(/(?:secp(?:art)?\d*)[\s_()\-–]*(xii|xi|x|ix|viii|vii|vi|iv|v|iii|ii|i|1[0-2]|[1-9])(?:\b|[_\-.])/i);
  return classCode(match?.[1]);
 }
-function inferSubject(text:string){const value=text.toLowerCase();const subjects:[string,RegExp][]=[['Mathematics',/\b(mathematics|maths)\b/],['Science',/\bscience\b/],['Social Science',/\b(social science|social studies)\b/],['English',/\benglish\b/],['Hindi',/\bhindi\b/],['Physics',/\bphysics\b/],['Chemistry',/\bchemistry\b/],['Biology',/\bbiology\b/],['Computer Science',/\b(computer science|informatics)\b/],['Economics',/\beconomics\b/],['History',/\bhistory\b/],['Geography',/\bgeography\b/],['Accountancy',/\baccountancy\b/],['Business Studies',/\bbusiness studies\b/]];return subjects.find(([,pattern])=>pattern.test(value))?.[0]||null;}
+function inferSubject(text:string){const value=text.toLowerCase().replace(/[_-]+/g,' ');const subjects:[string,RegExp][]=[['Mathematics',/\b(mathematics|maths)\b/],['Social Science',/\b(social sciences?|social studies)\b/],['Computer Science',/\b(computer science|informatics)\b/],['Skill Education',/\b(skill education|kaushal bodh|vocational education)\b/],['Science',/\bscience\b/],['English',/\benglish\b/],['Hindi',/\bhindi\b/],['Physics',/\bphysics\b/],['Chemistry',/\bchemistry\b/],['Biology',/\bbiology\b/],['Economics',/\beconomics\b/],['History',/\bhistory\b/],['Geography',/\bgeography\b/],['Accountancy',/\baccountancy\b/],['Business Studies',/\bbusiness studies\b/]];return subjects.find(([,pattern])=>pattern.test(value))?.[0]||null;}
 
 export interface DiscoveredSyllabusDocument {title:string;url:string;sourceHost:string;classGuess:string|null;subjectGuess:string|null;}
 export function parseOfficialSyllabusIndex(sourceUrl:string,html:string,input:{boardCode:string;classCode?:string;subject?:string}){
@@ -53,7 +56,9 @@ export function parseOfficialSyllabusIndex(sourceUrl:string,html:string,input:{b
   // directory name as a grade incorrectly turns both classes into Class 1.
   const filename=decodeURIComponent(url.pathname.split('/').pop()||'');
   const text=`${title} ${filename} ${sectionHeading}`;
-  const guessedClass=inferClass(text);const guessedSubject=inferSubject(text);
+  const guessedClass=inferClass(filename)||inferClass(title)||inferClass(sectionHeading);
+  const guessedSubject=inferSubject(filename)||inferSubject(title)||inferSubject(sectionHeading);
+  if (/^class(?:es)?\s+[ivxlcdm\d]+\s*[-–—]\s*[ivxlcdm\d]+$/i.test(title)) title=cleanTitle(filename);
   const niosCourseIndex=input.boardCode.toUpperCase()==='NIOS'&&source.hostname.endsWith('.nios.ac.in');
   // NIOS course-material indexes are level-scoped (Secondary/Senior Secondary)
   // rather than class-scoped; keep their unlabelled course PDFs for explicit

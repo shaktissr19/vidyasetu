@@ -55,7 +55,7 @@ const CATEGORIES: Array<{ value: LearningCategory; label: string }> = [
   { value: 'DIGITAL_CITIZENSHIP', label: 'Digital Citizenship' },
 ];
 const FILE_TYPES = new Set(['VIDEO','AUDIO','IMAGE','PDF','WORKSHEET','QUESTION_PAPER']);
-const secondaryButton = { padding: '8px 12px', borderRadius: 9, border: '1px solid #CBD5E1', background: '#FFFFFF', color: '#14213D', cursor: 'pointer', fontWeight: 800, textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: 6 } as const;
+const secondaryButton = { padding: '8px 12px', borderRadius: 9, border: '1px solid #CBD5E1', background: '#E4EDF8', color: '#14213D', cursor: 'pointer', fontWeight: 800, textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: 6, minHeight:42, justifyContent:'center' } as const;
 
 interface StudioForm extends SaveLearningStudioResource {
   selectedConceptId: string;
@@ -88,6 +88,9 @@ export default function AdminContentLibraryPage() {
   const [boardFilter,setBoardFilter] = useState('');
   const [classFilter,setClassFilter] = useState('');
   const [subjectFilter,setSubjectFilter] = useState('');
+  const [formatFilter,setFormatFilter] = useState('');
+  const [languageFilter,setLanguageFilter] = useState('');
+  const [audienceFilter,setAudienceFilter] = useState('');
   const [selectedIntakeId,setSelectedIntakeId] = useState('');
   const [intakeQueueOpen,setIntakeQueueOpen] = useState(false);
   const [intakeRightsConfirmed,setIntakeRightsConfirmed] = useState(false);
@@ -104,7 +107,7 @@ export default function AdminContentLibraryPage() {
   const [file, setFile] = useState<File | null>(null);
 
   const optionsQuery = useQuery({ queryKey: ['learning-studio-options'], queryFn: () => getLearningStudioOptions().then((r) => r.data.data) });
-  const resourcesQuery = useQuery({ queryKey: ['learning-studio-resources',libraryPage,librarySearch,workflowFilter,publicationFilter,reviewFilter,boardFilter,classFilter,subjectFilter], queryFn: () => getLearningStudioResources({page:libraryPage,limit:25,search:librarySearch,workflow:workflowFilter,publication:publicationFilter,review:reviewFilter,board:boardFilter,class:classFilter,subject:subjectFilter}).then(r=>r.data) });
+  const resourcesQuery = useQuery({ queryKey: ['learning-studio-resources',libraryPage,librarySearch,workflowFilter,publicationFilter,reviewFilter,boardFilter,classFilter,subjectFilter,formatFilter,languageFilter,audienceFilter], queryFn: () => getLearningStudioResources({page:libraryPage,limit:25,search:librarySearch,workflow:workflowFilter,publication:publicationFilter,review:reviewFilter,board:boardFilter,class:/^\d+$/.test(classFilter)?classFilter:undefined,grade:/^\d+$/.test(classFilter)?undefined:classFilter,subject:subjectFilter,format:formatFilter,language:languageFilter,audience:audienceFilter}).then(r=>r.data) });
   const summaryQuery=useQuery({queryKey:['learning-studio-resources','summary'],queryFn:()=>getLearningResourceSummary().then(r=>r.data.data)});
   const pipelineQueueQuery = useQuery({ queryKey: ['learning-pipeline-queue','discovered',intakePage], queryFn: () => getLearningPipelineQueue({page:intakePage,limit:25,discovered:'true'}).then(r=>r.data) });
   const pendingDiscovered = pipelineQueueQuery.data?.data || [];
@@ -134,7 +137,8 @@ export default function AdminContentLibraryPage() {
     },
     onSuccess:async(response)=>{
       toast.success('Added to Content Library as a draft. Review its player and publish from here.');
-      setSelectedIntakeId('');setIntakeRightsConfirmed(false);
+      setSelectedIntakeId('');setIntakeRightsConfirmed(false);setIntakeQueueOpen(false);
+      setWorkflowFilter('DRAFT');setPublicationFilter('ALL');setReviewFilter('ALL');setLibraryPage(1);setLibrarySearch('');setBoardFilter('');setClassFilter('');setSubjectFilter('');setFormatFilter('');setLanguageFilter('');setAudienceFilter('');setSelectedResourceIds([]);
       await Promise.all([queryClient.invalidateQueries({queryKey:['learning-pipeline-queue']}),queryClient.invalidateQueries({queryKey:['learning-studio-resources']})]);
       const resourceId=response.data.data.resourceId;
       try {const created=(await getLearningStudioResources({page:1,limit:1,id:resourceId})).data.data[0];if(created)setSelectedResource(created);}catch(error){toast.error(apiErrorText(error,'Draft saved but could not open preview'));}
@@ -292,10 +296,12 @@ export default function AdminContentLibraryPage() {
           <h1 style={{ margin: '5px 0', fontSize: 34 }}>Content Library</h1>
           <p className="admin-muted" style={{ maxWidth: 850, lineHeight: 1.65 }}>Review drafts, choose learner access, and publish approved content.</p>
         </div>
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems:'center' }}><Link href="/admin/learning/creator" className="btn-primary">Create Content</Link><Link href="/admin/learning/factory" style={secondaryButton}>Find content</Link><details style={{position:'relative'}}><summary style={{...secondaryButton,listStyle:'none'}}>Advanced tools</summary><div className="admin-panel" style={{position:'absolute',right:0,zIndex:5,minWidth:220,display:'grid',gap:8,padding:12}}><Link href="/admin/learning/pipeline" style={secondaryButton}>Content Pipeline</Link><Link href="/admin/learning/intake" style={secondaryButton}>Advanced Source Review</Link></div></details></div>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems:'center' }}><Link href="/admin/learning/pipeline?mode=upload" className="btn-primary">Upload content</Link><Link href="/admin/learning/pipeline?mode=write" style={secondaryButton}>Write content</Link><Link href="/admin/learning/factory" style={secondaryButton}>Find content</Link><details style={{position:'relative'}}><summary style={{...secondaryButton,listStyle:'none'}}>Advanced tools</summary><div className="admin-panel" style={{position:'absolute',right:0,zIndex:5,minWidth:220,display:'grid',gap:8,padding:12}}><Link href="/admin/learning/pipeline?mode=review" style={secondaryButton}>Source &amp; rights review</Link><Link href="/admin/learning/creator" style={secondaryButton}>AI drafts</Link><Link href="/admin/learning/intake" style={secondaryButton}>Advanced Source Review</Link></div></details></div>
       </div>
 
-      {(resourcesQuery.isError || pipelineQueueQuery.isError || summaryQuery.isError) && <p className="admin-error-note" role="alert">Could not load all Library records. <button type="button" className="btn-secondary" onClick={() => { resourcesQuery.refetch(); pipelineQueueQuery.refetch(); summaryQuery.refetch(); }}>Retry</button></p>}
+      {resourcesQuery.isError && <p className="admin-error-note" role="alert">Library list: {apiErrorText(resourcesQuery.error,'Could not load records')} <button type="button" className="btn-secondary" onClick={()=>resourcesQuery.refetch()}>Retry</button></p>}
+      {pipelineQueueQuery.isError && <p className="admin-error-note" role="alert">Source review queue: {apiErrorText(pipelineQueueQuery.error,'Could not load queue')} <button type="button" className="btn-secondary" onClick={()=>pipelineQueueQuery.refetch()}>Retry</button></p>}
+      {summaryQuery.isError && <p className="admin-error-note" role="alert">Library totals: {apiErrorText(summaryQuery.error,'Could not load totals')} <button type="button" className="btn-secondary" onClick={()=>summaryQuery.refetch()}>Retry</button></p>}
       <div className="admin-status-grid">
         {[
           {label:'Active library',value:activeCount,filter:'ACTIVE' as const},
@@ -304,12 +310,13 @@ export default function AdminContentLibraryPage() {
           {label:'Published',value:publishedCount,filter:'PUBLISHED' as const},
           {label:'Archived',value:archivedCount,filter:'ARCHIVED' as const},
         ].map((card) => <button key={card.label} type="button" aria-label={`Show ${card.value} ${card.label.toLowerCase()} items`} aria-controls="content-library-items" aria-pressed={workflowFilter===card.filter} onClick={()=>showLibraryStatus(card.filter)} className="admin-panel" style={{padding:15,textAlign:'left',cursor:'pointer',border:workflowFilter===card.filter?'2px solid #FF6B00':'1px solid #E2E8F0',background:workflowFilter===card.filter?'#FFF7ED':'#FFFFFF'}}><div style={{fontSize:26,fontWeight:900,color:'#14213D'}}>{summaryQuery.isSuccess ? card.value : '—'}</div><div style={{color:'#475467',fontSize:12,marginTop:3}}>{card.label}</div></button>)}
-        {pendingTotal>0&&<button type="button" className="admin-panel" onClick={()=>{setIntakeQueueOpen(true);requestAnimationFrame(()=>document.getElementById('factory-review-queue')?.scrollIntoView({behavior:'smooth',block:'start'}));}} style={{padding:15,textAlign:'left',cursor:'pointer',border:'1px solid #E2E8F0',background:'#FFFFFF'}}><div style={{fontSize:26,fontWeight:900,color:'#14213D'}}>{pendingTotal}</div><div style={{color:'#475467',fontSize:12,marginTop:3}}>Factory review queue</div></button>}
+        <button type="button" className="admin-panel" aria-pressed={intakeQueueOpen} onClick={()=>{setIntakeQueueOpen(!intakeQueueOpen);requestAnimationFrame(()=>document.getElementById('factory-review-queue')?.scrollIntoView({behavior:'smooth',block:'start'}));}} style={{padding:15,textAlign:'left',cursor:'pointer',border:'1px solid #E2E8F0',background:'#FFFFFF'}}><div style={{fontSize:26,fontWeight:900,color:'#14213D'}}>{pipelineQueueQuery.isSuccess?pendingTotal:'—'}</div><div style={{color:'#475467',fontSize:12,marginTop:3}}>Pending source review</div></button>
       </div>
 
-      {pendingTotal > 0 && <details id="factory-review-queue" open={intakeQueueOpen} onToggle={(event)=>setIntakeQueueOpen(event.currentTarget.open)} className="admin-panel" style={{ padding: 16, marginBottom: 16 }}>
+      {(pendingTotal > 0 || intakeQueueOpen) && <details id="factory-review-queue" open={intakeQueueOpen} onToggle={(event)=>setIntakeQueueOpen(event.currentTarget.open)} className="admin-panel" style={{ padding: 16, marginBottom: 16 }}>
         <summary style={{cursor:'pointer',fontWeight:900,fontSize:16}}>Content Factory review queue · {pendingTotal} selected items <span className="admin-muted" style={{fontSize:12,fontWeight:500}}>— open to preview and add to the Library</span></summary>
         <div style={{paddingTop:12}}>
+        {pipelineQueueQuery.isSuccess && pendingTotal === 0 && <p className="admin-muted">No external sources are waiting for review. Uploaded and written content is available in <Link href="/admin/learning/pipeline?mode=review">Source &amp; rights review</Link>.</p>}
         <AdminListPagination meta={pipelineQueueQuery.data?.meta} onPage={setIntakePage}/>
         <p className="admin-muted">Review and play the item here. Adding it creates an unpublished Library draft. Imports are copied into VidyaSetu only after you confirm the item’s reuse rights.</p>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,320px),1fr))', gap: 14 }}>
@@ -329,7 +336,7 @@ export default function AdminContentLibraryPage() {
             </div>
             {intakeRightsReady&&<label style={{display:'flex',gap:8,alignItems:'start',marginTop:12,fontSize:13}}><input type="checkbox" checked={intakeRightsConfirmed} onChange={(event)=>setIntakeRightsConfirmed(event.target.checked)} /><span>I verified this item’s rights on the source page and confirm VidyaSetu may show it in the selected learner context.</span></label>}
             <p className="admin-muted" style={{fontSize:12,margin:'10px 0 0'}}>The source licence and creator credit are carried into the draft automatically. It stays private until you choose an audience and publish from the Library.</p>
-            <button type="button" className="btn-primary" disabled={addDiscoveredMutation.isPending||!intakeRightsConfirmed||!intakeRightsReady} onClick={()=>addDiscoveredMutation.mutate()} style={{marginTop:12}}>{addDiscoveredMutation.isPending?'Preparing VidyaSetu playback…':'Add to Library draft'}</button>
+            {addDiscoveredMutation.isError && <p className="admin-error-note" role="alert">{apiErrorText(addDiscoveredMutation.error,'Could not add this draft')}</p>}<button type="button" className="btn-primary" disabled={addDiscoveredMutation.isPending||!intakeRightsConfirmed||!intakeRightsReady} onClick={()=>addDiscoveredMutation.mutate()} style={{marginTop:12}}>{addDiscoveredMutation.isPending?'Preparing VidyaSetu playback…':'Add to Library draft'}</button>
             </>}
           </div> : <div className="admin-panel-muted" style={{padding:18}}>Select a discovered item to review it here.</div>}
         </div>
@@ -341,8 +348,12 @@ export default function AdminContentLibraryPage() {
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,180px),1fr))', gap: 10, marginTop: 14 }}>
           <label className="admin-label">Library status<select className="admin-select" value={workflowFilter} onChange={(event)=>{setWorkflowFilter(event.target.value as typeof workflowFilter);setLibraryPage(1);setSelectedResourceIds([]);setSelectedResource(null);}}><option value="ACTIVE">All active content</option><option value="ALL">Include archived</option><option value="DRAFT">Drafts</option><option value="IN_REVIEW">In review</option><option value="PUBLISHED">Published</option><option value="ARCHIVED">Archived</option></select></label>
           <label className="admin-label">Board<select className="admin-select" value={boardFilter} onChange={(event)=>{setBoardFilter(event.target.value);setLibraryPage(1);setSelectedResourceIds([]);setSelectedResource(null);}}><option value="">All boards</option>{libraryBoards.map((code)=><option key={code} value={code}>{code}</option>)}</select></label>
-          <label className="admin-label">Class<select className="admin-select" value={classFilter} onChange={(event)=>{setClassFilter(event.target.value);setLibraryPage(1);setSelectedResourceIds([]);setSelectedResource(null);}}><option value="">All classes</option>{libraryClasses.map((value)=><option key={value} value={value}>Class {value}</option>)}</select></label>
+          <label className="admin-label">Class<select className="admin-select" value={classFilter} onChange={(event)=>{setClassFilter(event.target.value);setLibraryPage(1);setSelectedResourceIds([]);setSelectedResource(null);}}><option value="">All classes</option><option value="PRE_NURSERY">Pre-Nursery</option><option value="NURSERY">Nursery</option><option value="LKG">LKG</option><option value="UKG">UKG</option>{libraryClasses.map((value)=><option key={value} value={value}>Class {value}</option>)}</select></label>
           <label className="admin-label">Subject<select className="admin-select" value={subjectFilter} onChange={(event)=>{setSubjectFilter(event.target.value);setLibraryPage(1);setSelectedResourceIds([]);setSelectedResource(null);}}><option value="">All subjects</option>{librarySubjects.map(([id,name])=><option key={id} value={id}>{name}</option>)}</select></label>
+          <label className="admin-label">Format<select className="admin-select" value={formatFilter} onChange={e=>{setFormatFilter(e.target.value);setLibraryPage(1);setSelectedResourceIds([]);setSelectedResource(null);}}><option value="">All formats</option>{['ARTICLE','VIDEO','AUDIO','IMAGE','PDF','WORKSHEET','DOCUMENT','QUESTION_PAPER','INTERACTIVE','EXTERNAL_LINK'].map(format=><option key={format} value={format}>{format.replaceAll('_',' ')}</option>)}</select></label>
+          <label className="admin-label">Language<select className="admin-select" value={languageFilter} onChange={e=>{setLanguageFilter(e.target.value);setLibraryPage(1);setSelectedResourceIds([]);setSelectedResource(null);}}><option value="">All languages</option><option value="en">English</option><option value="hi">Hindi</option><option value="en-hi">Bilingual</option></select></label>
+          <label className="admin-label">Audience<select className="admin-select" value={audienceFilter} onChange={e=>{setAudienceFilter(e.target.value);setLibraryPage(1);setSelectedResourceIds([]);setSelectedResource(null);}}><option value="">All audiences</option><option value="PUBLIC">Public / free</option><option value="REGISTERED">Registered learners</option><option value="SUBSCRIBER">Subscribers</option></select></label>
+          <div style={{display:'flex',alignItems:'end'}}><button className="btn-secondary" type="button" onClick={()=>{setLibrarySearch('');setBoardFilter('');setClassFilter('');setSubjectFilter('');setFormatFilter('');setLanguageFilter('');setAudienceFilter('');showLibraryStatus('ACTIVE');}}>Clear filters</button></div>
         </div>
         <details style={{marginTop:12}}><summary>More filters{publicationFilter !== 'ALL' || reviewFilter !== 'ALL' ? ' (active)' : ''}</summary><div className="admin-responsive-grid" style={{marginTop:8}}>
           <label className="admin-label">Publication<select className="admin-select" value={publicationFilter} onChange={(event)=>{setPublicationFilter(event.target.value as typeof publicationFilter);setLibraryPage(1);setSelectedResourceIds([]);setSelectedResource(null);}}><option value="ALL">All publication states</option><option value="NOT_PUBLISHED">Not published</option><option value="PUBLISHED">Published</option></select></label>

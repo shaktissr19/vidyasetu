@@ -69,7 +69,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
     { href: '/admin/users', icon: <Users size={18} aria-hidden="true" />, label: user?.role === 'SUPER_ADMIN' ? 'Users & Admin Access' : 'Users', capability: 'USERS', section: user?.role === 'SUPER_ADMIN' ? 'ADMINISTRATION' : undefined },
     { href: '/admin/content', icon: <TrendingUp size={18} aria-hidden="true" />, label: 'Content analytics', capability: 'CONTENT_ANALYTICS' },
     { href: '/admin/learning/factory', icon: <Search size={18} aria-hidden="true" />, label: 'Content Factory', exact: true, section: 'LEARNING & CONTENT' },
-    { href: '/admin/learning/pipeline', icon: <ShieldCheck size={18} aria-hidden="true" />, label: menuLabel('Prepare & rights', sourceReviewCount), exact: true },
+    { href: '/admin/learning/pipeline', icon: <ShieldCheck size={18} aria-hidden="true" />, label: menuLabel('Create / upload', sourceReviewCount), exact: true },
     { href: '/admin/learning', icon: <Library size={18} aria-hidden="true" />, label: menuLabel('Content Library', contentLibraryCount), exact: true },
     { href: '/admin/learning/syllabus', icon: <ClipboardList size={18} aria-hidden="true" />, label: 'Syllabus', exact: true },
     { href: '/admin/learning/practice', icon: <ListChecks size={18} aria-hidden="true" />, label: 'Question Bank' },
@@ -129,8 +129,8 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
           {mobileNavOpen && <button type="button" className="admin-mobile-backdrop" aria-label="Close admin navigation" onClick={() => setMobileNavOpen(false)} />}
           {user?.role === 'SUPER_ADMIN' && ['/admin/learning','/admin/learning/factory','/admin/learning/pipeline','/admin/learning/intake','/admin/learning/creator'].includes(pathname) && <nav aria-label="Content workspace" className="admin-content-nav">{[
             ['/admin/learning/factory','Find content'],
-            ['/admin/learning/pipeline','Prepare & rights'],
-            ['/admin/learning','Review & publish'],
+            ['/admin/learning/pipeline','Create / upload'],
+            ['/admin/learning','Content Library'],
           ].map(([href,title]) => <Link key={href} href={href} aria-current={pathname===href || (pathname==='/admin/learning/intake' && href==='/admin/learning/pipeline') ? 'page' : undefined}>{title}</Link>)}</nav>}
           {children}</main>
       </div>

@@ -32,8 +32,8 @@ import {
 } from '@/services/learningContentPipelineService';
 
 const panel = { padding: 20, borderRadius: 16 } as const;
-const primary = { padding: '10px 16px', borderRadius: 10, border: 0, background: '#FF8A3D', color: '#14213D', fontWeight: 900, cursor: 'pointer' } as const;
-const secondary = { padding: '9px 14px', borderRadius: 10, border: '1px solid #CBD5E1', background: '#fff', color: '#14213D', fontWeight: 800, textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: 6, cursor: 'pointer' } as const;
+const primary = { padding: '10px 16px', borderRadius: 10, border: 0, background: '#FF8A3D', color: '#14213D', fontWeight: 900, cursor: 'pointer', minHeight: 42, display:'inline-flex', alignItems:'center', justifyContent:'center' } as const;
+const secondary = { padding: '9px 14px', borderRadius: 10, border: '1px solid #CBD5E1', background: '#E4EDF8', color: '#14213D', fontWeight: 800, textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: 6, cursor: 'pointer', minHeight:42, justifyContent:'center' } as const;
 const LICENCES: PipelineLicence[] = ['VIDYASETU_ORIGINAL','CC_BY','CC_BY_SA','CC_BY_NC','CC_BY_NC_SA','CC_BY_ND','CC_BY_NC_ND','PUBLIC_DOMAIN','EXTERNAL_LINK_ONLY','PERMISSION_GRANTED','OTHER'];
 const MEDIA_LABELS: Record<PipelineMediaKind, string> = {
   ARTICLE: 'Text / article', VIDEO: 'Video', AUDIO: 'Audio', IMAGE: 'Image / pictorial', INTERACTIVE: 'Interactive',
@@ -59,6 +59,7 @@ export default function LearningContentPipelinePage() {
   const queryClient = useQueryClient();
   const [form, setForm] = useState<FormState>(INITIAL_FORM);
   const [view, setView] = useState<'author' | 'review'>('author');
+  const [authorMode,setAuthorMode] = useState<'write'|'upload'>('write');
   const [editingResourceId, setEditingResourceId] = useState('');
   const [resourceLoaded, setResourceLoaded] = useState(false);
   const [editingId, setEditingId] = useState('');
@@ -72,7 +73,13 @@ export default function LearningContentPipelinePage() {
   const [openedFromSearch, setOpenedFromSearch] = useState(false);
   const [rightsDrafts, setRightsDrafts] = useState<Record<string, { licenceCandidate: PipelineLicence; attributionText: string; licenceUrl: string; rightsEvidenceUrl: string; reviewerNote: string }>>({});
 
-  useEffect(() => { setEditingResourceId(new URLSearchParams(window.location.search).get('resource') || ''); }, []);
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    setEditingResourceId(params.get('resource') || '');
+    if (!params.get('resource') && params.get('mode') === 'upload') {
+      setAuthorMode('upload'); setForm(current=>({...current,mediaKind:'VIDEO'}));
+    } else if (params.get('mode') === 'review') setView('review');
+  }, []);
   const resourceQuery = useQuery({ queryKey: ['pipeline-draft-editor',editingResourceId], enabled: Boolean(editingResourceId), queryFn: () => getLearningResourcePreview(editingResourceId).then((response) => response.data.data) });
   useEffect(() => {
     const item = resourceQuery.data;
@@ -126,8 +133,9 @@ export default function LearningContentPipelinePage() {
     mutationFn: async () => {
       if (!form.title.trim()) throw new Error('Enter a title');
       if (!form.gradeCodes.length || !form.boardCodes.length) throw new Error('Select at least one grade and board');
+      if (binaryNeedsFile && !form.file && !form.storageKey && !(form.deliveryMode==='LICENSED_REHOST'&&assetUrl.trim())) throw new Error('Choose a media file before saving, or provide a licensed direct media URL.');
       let uploaded = { key: form.storageKey || null, contentType: form.mimeType || null, byteSize: form.byteSize || null };
-      if (form.file && !editingResourceId) {
+      if (form.file && !editingResourceId && binaryNeedsFile) {
         const result = await uploadLearningPipelineFile(form.file);
         uploaded = { key: result.key, contentType: result.contentType, byteSize: result.byteSize };
       }
@@ -181,6 +189,16 @@ export default function LearningContentPipelinePage() {
     onError: (error: unknown) => toast.error(apiErrorText(error, 'Could not create Learning draft')),
   });
 
+  function chooseAuthorMode(mode:'write'|'upload') {
+    setView('author'); setAuthorMode(mode);
+    if (!editingId) setForm(current=>({...current,mediaKind:mode==='write'?'ARTICLE':current.mediaKind==='ARTICLE'?'VIDEO':current.mediaKind,file:mode==='write'?null:current.file}));
+  }
+  function chooseUploadFile(file:File|null) {
+    if (!file) { update('file',null); return; }
+    const ext=file.name.toLowerCase().split('.').pop() || '';
+    const kind:PipelineMediaKind = ['mp4','webm'].includes(ext)?'VIDEO':['mp3','m4a','wav','ogg'].includes(ext)?'AUDIO':['png','jpg','jpeg','webp'].includes(ext)?'IMAGE':ext==='pdf'?'PDF':'DOCUMENT';
+    setForm(current=>({...current,file,mediaKind:kind==='PDF'&&(current.mediaKind==='WORKSHEET'||current.mediaKind==='QUESTION_PAPER')?current.mediaKind:kind,title:current.title||file.name.replace(/\.[^.]+$/,'').replace(/[_-]+/g,' ')}));
+  }
   function update<K extends keyof FormState>(key: K, value: FormState[K]) { setForm((current) => ({ ...current, [key]: value })); }
   function updateSource(code: string) {
     const next = options?.sources.find((item) => item.code === code);
@@ -244,12 +262,12 @@ export default function LearningContentPipelinePage() {
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 16, flexWrap: 'wrap', marginBottom: 18 }}>
         <div>
           <h1 style={{ margin: '5px 0', fontSize: 34 }}>Prepare & verify content</h1>
-          <p className="admin-muted" style={{ maxWidth: 900, lineHeight: 1.65 }}>Create or upload content, or verify source rights before adding a Library draft.</p>
+          <p className="admin-muted" style={{ maxWidth: 900, lineHeight: 1.65 }}>Write a lesson, upload a file, or review source rights before adding a Library draft.</p>
         </div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}><Link href="/admin/learning/creator" style={secondary}>AI lesson &amp; question drafts</Link></div>
       </div>
 
-      {!editingResourceId && <div className="admin-section-tabs" role="group" aria-label="Content preparation sections"><button type="button" className="admin-chip" aria-pressed={view === 'author'} onClick={() => setView('author')}>Write or upload</button><button type="button" className="admin-chip" aria-pressed={view === 'review'} onClick={() => setView('review')}>Rights review queue</button></div>}
+      {!editingResourceId && <div className="admin-section-tabs" role="group" aria-label="Content preparation sections"><button type="button" className="admin-chip" aria-pressed={view === 'author' && authorMode==='write'} onClick={() => chooseAuthorMode('write')}>Write content</button><button type="button" className="admin-chip" aria-pressed={view === 'author' && authorMode==='upload'} onClick={() => chooseAuthorMode('upload')}>Upload content</button><button type="button" className="admin-chip" aria-pressed={view === 'review'} onClick={() => setView('review')}>Rights review queue</button></div>}
       {optionsQuery.isError && <p role="alert" className="admin-error-note">Could not load content options. <button className="btn-secondary" onClick={() => optionsQuery.refetch()}>Retry</button></p>}
       <div hidden={view !== 'author'}>
       <div className="admin-panel-muted" style={{padding:12,marginBottom:12}}><strong>Publication checklist:</strong> {publicationBlockers.length ? `Complete ${publicationBlockers.join(', ')}. You can save a draft first.` : 'Metadata complete. Library academic, language, safety, accessibility and rights reviews still apply.'}</div>
@@ -261,11 +279,12 @@ export default function LearningContentPipelinePage() {
       </div>
       <section hidden={view !== 'author'} className="admin-panel" style={{ ...panel, marginBottom: 18 }}>
         <h2 style={{ marginTop: 0 }}>{editingResourceId ? '1. Correct Library draft' : editingId ? '1. Complete selected content' : '1. Write or upload content'}</h2><p className="admin-muted">Choose the audience, format and delivery. Academic publication also requires a subject, topic, difficulty and curriculum concept. Saving changes resets intake approval so the final delivery can be reviewed.</p>
+        {binaryNeedsFile && <div className="admin-upload-box"><label className="admin-label">Choose a media file (original or explicitly licensed)<input className="admin-input" type="file" accept=".mp4,.webm,.mp3,.m4a,.wav,.ogg,.png,.jpg,.jpeg,.webp,.pdf,.docx,.txt" onChange={event=>chooseUploadFile(event.target.files?.[0] || null)} /></label>{form.file && <p className="admin-muted">{form.file.name} · {(form.file.size / (1024 * 1024)).toFixed(1)} MB</p>}<small>Upload video, audio, image, PDF or supported document. The file stays unpublished during review.</small></div>}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,240px),1fr))', gap: 12 }}>
           <label className="admin-label">English title *<input className="admin-input" value={form.title} onChange={(event) => update('title', event.target.value)} placeholder="e.g. Counting objects up to 20" /></label>
           <label className="admin-label">Hindi title<input className="admin-input" value={fieldValue(form.titleHi)} onChange={(event) => update('titleHi', event.target.value)} /></label>
           <label className="admin-label">Difficulty<select className="admin-select" value={form.difficulty || ''} onChange={(event) => update('difficulty', (event.target.value || null) as FormState['difficulty'])}><option value="">Select / not applicable</option><option value="EASY">Easy</option><option value="MODERATE">Moderate</option><option value="ADVANCED">Advanced / difficult</option></select></label>
-          <label className="admin-label">Content type<select className="admin-select" value={form.mediaKind} disabled={Boolean(editingResourceId)} onChange={(event) => update('mediaKind', event.target.value as PipelineMediaKind)}>{(options?.mediaKinds || Object.keys(MEDIA_LABELS) as PipelineMediaKind[]).map((kind) => <option key={kind} value={kind}>{MEDIA_LABELS[kind]}</option>)}</select></label>
+          <label className="admin-label">Content type<select className="admin-select" value={form.mediaKind} disabled={Boolean(editingResourceId)} onChange={(event) => {const kind=event.target.value as PipelineMediaKind;setAuthorMode(kind==='ARTICLE'?'write':'upload');setForm(current=>({...current,mediaKind:kind,file:null}));}}>{(options?.mediaKinds || Object.keys(MEDIA_LABELS) as PipelineMediaKind[]).map((kind) => <option key={kind} value={kind}>{MEDIA_LABELS[kind]}</option>)}</select></label>
           <label className="admin-label">Delivery mode<select className="admin-select" value={form.deliveryMode} disabled={Boolean(editingResourceId)} onChange={(event) => update('deliveryMode', event.target.value as PipelineDeliveryMode)}>{(options?.deliveryModes || []).map((mode) => <option key={mode.code} value={mode.code}>{mode.label}</option>)}</select></label>
           <label className="admin-label">Source/provider<select className="admin-select" value={form.sourceCode} disabled={Boolean(editingResourceId)} onChange={(event) => updateSource(event.target.value)}>{(options?.sources || []).map((item) => <option key={item.code} value={item.code}>{item.name}</option>)}</select></label>
           <label className="admin-label">Language<input className="admin-input" value={fieldValue(form.language)} onChange={(event) => update('language', event.target.value)} placeholder="en, hi or en-hi" /></label>
@@ -296,7 +315,6 @@ export default function LearningContentPipelinePage() {
         </div>}
 
         {binaryNeedsFile && form.deliveryMode === 'LICENSED_REHOST' && <div className="admin-panel-muted" style={{padding:14,marginTop:12}}><strong>Import a permitted media file into VidyaSetu</strong><p>Enter the actual MP4/audio/image/PDF URL on an approved provider host, or upload a licensed file below. A provider lesson page or protected stream cannot be imported. Imports are bounded in size and time; large files use the upload path.</p><label className="admin-label">Direct media file URL<input className="admin-input" type="url" value={assetUrl} onChange={e=>{setAssetUrl(e.target.value);setPermissionConfirmed(false);}} /></label><label><input type="checkbox" checked={permissionConfirmed} onChange={e=>setPermissionConfirmed(e.target.checked)} /> I reviewed the specific asset's licence and permission to copy/distribute it, and recorded attribution and evidence below.</label></div>}
-        {binaryNeedsFile && <label className="admin-label" style={{ marginTop: 12 }}>Upload an original or explicitly licensed file<input className="admin-input" type="file" accept=".mp4,.webm,.mp3,.m4a,.wav,.ogg,.png,.jpg,.jpeg,.webp,.pdf,.docx,.txt" onChange={(event) => update('file', event.target.files?.[0] || null)} />{form.file && <span className="admin-muted">{form.file.name} · {(form.file.size / (1024 * 1024)).toFixed(1)} MB</span>}</label>}
         {form.mediaKind === 'ARTICLE' && <>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,270px),1fr))', gap: 12, marginTop: 12 }}>
             <label className="admin-label">English text / Markdown<textarea className="admin-textarea" style={{ minHeight: 160 }} value={fieldValue(form.bodyMarkdown)} onChange={(event) => update('bodyMarkdown', event.target.value)} placeholder={'# Lesson heading\n\nWrite a paragraph, then use - for a list item.'} /></label>

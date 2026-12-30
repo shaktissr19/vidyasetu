@@ -89,6 +89,17 @@ summary="$(curl -fsS "$API_BASE/admin/learning/resources/summary" -H "Authorizat
 jq -e '.success and (.data.total == (.data.active + .data.archived))' <<< "$summary" >/dev/null || fail "Library summary count mismatch"
 active="$(curl -fsS "$API_BASE/admin/learning/resources?page=1&limit=1&workflow=ACTIVE" -H "Authorization: Bearer $TOKEN")"
 [[ "$(jq -r '.meta.total' <<< "$active")" == "$(jq -r '.data.active' <<< "$summary")" ]] || fail "Library active total mismatch"
+log "Verify Library filters and syllabus coverage"
+filtered="$(curl -fsS "$API_BASE/admin/learning/resources?page=1&limit=25&search=&workflow=ACTIVE&publication=ALL&review=ALL&board=&class=&subject=&format=&language=&audience=" -H "Authorization: Bearer $TOKEN")"
+[[ "$(jq -r '.meta.total' <<< "$filtered")" == "$(jq -r '.data.active' <<< "$summary")" ]] || fail "Library UI filter contract differs from active total"
+for params in 'grade=NURSERY' 'format=ARTICLE&language=en&audience=PUBLIC'; do
+  result="$(curl -fsS "$API_BASE/admin/learning/resources?page=1&limit=25&$params" -H "Authorization: Bearer $TOKEN")"
+  jq -e '.success and (.meta.total>=0)' <<< "$result" >/dev/null || fail "Resource filtering failed: $params"
+done
+coverage="$(curl -fsS "$API_BASE/admin/syllabus/framework/coverage" -H "Authorization: Bearer $TOKEN")"
+jq -e '.success and (.data|length>0) and ((.data|length)==(.data|unique_by([.board_code,.academic_year,.medium,.grade_code,.subject_code])|length))' <<< "$coverage" >/dev/null || fail "Syllabus coverage must return one row per scope"
+code="$(curl -sS -o /tmp/discovered-contract.json -w '%{http_code}' -X POST "$API_BASE/admin/learning/creator/discovery/candidates/00000000-0000-4000-8000-000000000000/add-to-library" -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' -d '{"visibility":"REGISTERED","accessRequirement":"REGISTERED","permissionConfirmed":true}')"
+[[ "$code" == "404" ]] || fail "Add-to-library API should accept the UI payload and reach candidate lookup; got HTTP $code"
 code="$(curl -sS -o /dev/null -w '%{http_code}' "$API_BASE/admin/learning/resources/summary")"
 [[ "$code" == "401" || "$code" == "403" ]] || fail "Unauthenticated summary allowed"
 
