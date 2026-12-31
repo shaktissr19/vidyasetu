@@ -86,7 +86,7 @@ export default function ReportCardPage() {
                       </tr>
                     );
                   })}
-                  <tr style={{ background: '#F8F9FC', fontWeight: 700 }}>
+                  <tr style={{ background: 'var(--card-inset)', fontWeight: 700 }}>
                     <td className="font-extrabold">{t('कुल', 'Total')}</td>
                     <td className="text-right font-extrabold">{total}/{maxTotal}</td>
                     <td className="text-right font-extrabold font-display" style={{ color: gradeFromScore(total, maxTotal).color }}>{gradeFromScore(total, maxTotal).grade}</td>

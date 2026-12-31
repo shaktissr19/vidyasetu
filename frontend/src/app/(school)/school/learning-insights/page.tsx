@@ -125,7 +125,7 @@ export default function SchoolLearningInsightsPage() {
             ) : (
               <div className="grid md:grid-cols-2 gap-3">
                 {data.concepts.map((concept) => (
-                  <div key={concept.conceptId} className="p-4 rounded-xl" style={{ border: '1px solid var(--border)', background: '#fff' }}>
+                  <div key={concept.conceptId} className="p-4 rounded-xl" style={{ border: '1px solid var(--border)', background: 'var(--card-inset)' }}>
                     <div className="flex items-start justify-between gap-3">
                       <div><b style={{ color: 'var(--navy)' }}>{concept.name}</b><div className="text-xs mt-1" style={{ color: 'var(--slate)' }}>{concept.code}{concept.chapterTitle ? ` · ${concept.chapterTitle}` : ''}</div></div>
                       <span className={`status-badge ${concept.learnerReady ? 'status-active' : ''}`} style={!concept.learnerReady ? { background: '#FFF4E8', color: '#9A6500' } : undefined}>

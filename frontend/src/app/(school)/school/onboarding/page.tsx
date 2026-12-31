@@ -61,7 +61,7 @@ export default function SchoolOnboardingPage() {
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
           {[
             ['/school/attendance','📅','Attendance'],['/school/timetable','🗓️','Timetable'],['/school/exams','📝','Exams'],['/school/announcements','📢','Announcements'],
-          ].map(([href, icon, label]) => <button key={href} onClick={() => router.push(href)} className="p-3 rounded-xl text-left" style={{ background: '#F7F8FA' }}><div>{icon}</div><div className="text-xs font-bold mt-1" style={{ color: 'var(--navy)' }}>{label}</div></button>)}
+          ].map(([href, icon, label]) => <button key={href} onClick={() => router.push(href)} className="p-3 rounded-xl text-left" style={{ background: 'var(--card-inset)' }}><div>{icon}</div><div className="text-xs font-bold mt-1" style={{ color: 'var(--navy)' }}>{label}</div></button>)}
         </div>
       </div>
 

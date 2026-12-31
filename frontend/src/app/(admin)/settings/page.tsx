@@ -64,8 +64,8 @@ export default function AdminSettingsPage() {
 
   if (isLoading) return (
     <div className="animate-fade-up">
-      <div className="skeleton h-8 w-64 mb-6 rounded" style={{ background: '#F8FAFD' }} />
-      {[...Array(3)].map((_, i) => <div key={i} className="skeleton h-40 rounded-xl mb-4" style={{ background: '#F8FAFD' }} />)}
+      <div className="skeleton h-8 w-64 mb-6 rounded" style={{ background: 'var(--card-inset)' }} />
+      {[...Array(3)].map((_, i) => <div key={i} className="skeleton h-40 rounded-xl mb-4" style={{ background: 'var(--card-inset)' }} />)}
     </div>
   );
 

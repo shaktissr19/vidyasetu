@@ -120,7 +120,7 @@
 .categoryCard strong,.pathRow strong,.resourceBody h3,.practiceCard h3,.pillarCard h3,.errorState strong,.emptyState strong { color: #14213D; }
 .categoryCard span,.pathRow small,.resourceBody p,.resourceFacts span,.practiceCard p,.practiceCard div,.pillarCard p,.errorState,.emptyState { color: #40516A; }
 .categoryCard>svg,.resourceIconBadge,.pillarIcon { background: #EEF3F8; color: var(--accent); border-color: #D8E2EC; }
-.resourceBody { background: #FFFFFF; }
+.resourceBody { background: var(--card-inset); }
 .resourceFacts span { background: #F2F5F9; border-color: #DCE5EF; }
 .resourceLink,.practiceCard strong,.pillarCard strong { color: #176B65; }
 .resourceEyebrow,.pillarCard>span { color: #A43A00; }

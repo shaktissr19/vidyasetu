@@ -82,7 +82,7 @@ export default function CompetitionResultPage() {
         <section className="card" style={{ padding: 18, borderLeft: '4px solid var(--saffron)' }}>
           <strong style={{ color: 'var(--navy)' }}>🏅 {t('भागीदारी उपलब्धि', 'Participation achievement')}</strong>
           <p style={{ color: 'var(--slate)', fontSize: 13, marginTop: 5 }}>{t('यह सत्यापन कोड आपकी प्रतियोगिता उपलब्धि से जुड़ा है।', 'This verification code is linked to your competition achievement.')}</p>
-          <code style={{ display: 'inline-block', marginTop: 8, padding: '7px 10px', background: '#F5F7FA', borderRadius: 8 }}>{result.certificateCode}</code>
+          <code style={{ display: 'inline-block', marginTop: 8, padding: '7px 10px', background: 'var(--card-inset)', borderRadius: 8 }}>{result.certificateCode}</code>
         </section>
       )}
 

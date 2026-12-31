@@ -134,7 +134,7 @@ export default function CompetitionPage() {
                       ) : exam.status === 'REGISTRATION_OPEN' ? (
                         <button className="btn-primary w-full justify-center" disabled={registerMut.isPending} onClick={() => isStudent ? registerMut.mutate(exam.id) : goToStudentLogin()}>{t('रजिस्टर करें', 'Register')}</button>
                       ) : (
-                        <button className="w-full py-3 rounded-xl font-display font-bold text-sm" style={{ background: '#F5F7FA', color: 'var(--slate)' }} disabled>{STATUS_LABEL[exam.status] || exam.status}</button>
+                        <button className="w-full py-3 rounded-xl font-display font-bold text-sm" style={{ background: 'var(--card-inset)', color: 'var(--slate)' }} disabled>{STATUS_LABEL[exam.status] || exam.status}</button>
                       )}
                     </div>
                   </div>

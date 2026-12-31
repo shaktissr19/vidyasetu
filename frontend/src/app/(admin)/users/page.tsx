@@ -181,7 +181,7 @@ export default function AdminUsersPage() {
           <input value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }}
             placeholder="🔍 Search by name, mobile or email..."
             className="input flex-1 min-w-[180px]"
-            style={{ background: '#F8FAFD', border: '1px solid #C9D6E7', color: '#14213D' }} />
+            style={{ background: 'var(--card-inset)', border: '1px solid #C9D6E7', color: '#14213D' }} />
           <select value={role} onChange={(e) => { setRole(e.target.value); setPage(1); }}
             className="input select" style={{ background: '#FFFFFF', border: '1px solid #C9D6E7', color: '#14213D', width: 'auto' }}>
             <option value="">All Roles</option>
@@ -206,7 +206,7 @@ export default function AdminUsersPage() {
           <>
             <div className="overflow-x-auto">
               <table className="tbl" style={{ color: '#53627B' }}>
-                <thead><tr>{['Name','Mobile / Email','Role','Status','Last Login','Actions'].map((header) => <th key={header} style={{ color: '#53627B', background: '#F8FAFD' }}>{header}</th>)}</tr></thead>
+                <thead><tr>{['Name','Mobile / Email','Role','Status','Last Login','Actions'].map((header) => <th key={header} style={{ color: '#53627B', background: 'var(--card-inset)' }}>{header}</th>)}</tr></thead>
                 <tbody>
                   {users.map((user) => (
                     <tr key={user.id} style={{ borderBottom: '1px solid rgba(255,255,255,0.06)' }}>
@@ -231,8 +231,8 @@ export default function AdminUsersPage() {
               <div className="flex items-center justify-between mt-4 pt-4" style={{ borderTop: '1px solid rgba(255,255,255,0.08)' }}>
                 <p className="text-xs" style={{ color: '#53627B' }}>Page {meta?.page} of {meta?.totalPages}</p>
                 <div className="flex gap-2">
-                  <button className="text-xs px-3 py-1 rounded-lg" style={{ background: '#F8FAFD', color: '#14213D' }} disabled={!meta?.hasPrev} onClick={() => setPage((p) => p - 1)}>‹ Prev</button>
-                  <button className="text-xs px-3 py-1 rounded-lg" style={{ background: '#F8FAFD', color: '#14213D' }} disabled={!meta?.hasNext} onClick={() => setPage((p) => p + 1)}>Next ›</button>
+                  <button className="text-xs px-3 py-1 rounded-lg" style={{ background: 'var(--card-inset)', color: '#14213D' }} disabled={!meta?.hasPrev} onClick={() => setPage((p) => p - 1)}>‹ Prev</button>
+                  <button className="text-xs px-3 py-1 rounded-lg" style={{ background: 'var(--card-inset)', color: '#14213D' }} disabled={!meta?.hasNext} onClick={() => setPage((p) => p + 1)}>Next ›</button>
                 </div>
               </div>
             )}

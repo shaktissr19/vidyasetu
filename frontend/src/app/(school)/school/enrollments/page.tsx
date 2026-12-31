@@ -74,12 +74,12 @@ export default function SchoolEnrollmentRequestsPage() {
                   <div className="text-sm" style={{ color: 'var(--slate)' }}>{request.mobile}{request.email ? ` · ${request.email}` : ''}</div>
                   <div className="text-sm mt-2">Requested: <b>Class {request.requested_grade}</b>{request.class_name ? ` · ${request.class_name}-${request.section}` : ''}</div>
                   <div className="text-xs mt-2" style={{ color: 'var(--slate)' }}>{request.parent_linked ? '✅ Parent account connected' : request.parent_link_pending ? '⏳ Parent link pending claim' : 'No Parent account linked'}</div>
-                  {request.student_note && <div className="text-sm mt-3 p-3 rounded-lg" style={{ background: '#F7F8FA' }}>{request.student_note}</div>}
+                  {request.student_note && <div className="text-sm mt-3 p-3 rounded-lg" style={{ background: 'var(--card-inset)' }}>{request.student_note}</div>}
                   <div className="text-xs mt-2" style={{ color: 'var(--slate)' }}>Requested {new Date(request.requested_at).toLocaleString('en-IN')}</div>
                 </div>
 
                 {request.status === 'PENDING' && (
-                  <div className="w-full lg:w-[320px] p-4 rounded-xl" style={{ background: '#F7F8FA' }}>
+                  <div className="w-full lg:w-[320px] p-4 rounded-xl" style={{ background: 'var(--card-inset)' }}>
                     <label className="block text-xs font-bold mb-1">Approve into class / section</label>
                     <select className="input select mb-3" value={targetClass} onChange={(e) => setSelectedClass((value) => ({ ...value, [request.id]: e.target.value }))}>{eligibleClasses.map((row) => <option value={row.id} key={row.id}>Class {row.class_name}-{row.section} · {row.academic_year}</option>)}</select>
                     <label className="block text-xs font-bold mb-1">Roll Number <span style={{ color: 'var(--slate)', fontWeight: 400 }}>(optional)</span></label>

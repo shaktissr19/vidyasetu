@@ -345,6 +345,31 @@ const APP_LAYOUT_CSS = `
   html.vidyasetu-native-app [class*="StudentPortal_main"] {
     width: 100% !important; margin: 0 !important; padding: 18px 16px 30px !important;
   }
+  /* Match the web workspace surfaces in the iOS and Android WebViews,
+     including deployments that still serve an older stylesheet. */
+  html.vidyasetu-native-app {
+    --page-bg: ${MOBILE_NAV_THEME.page};
+    --surface: ${MOBILE_NAV_THEME.surface};
+    --card-inset: ${MOBILE_NAV_THEME.inset};
+    --surface-border: ${MOBILE_NAV_THEME.surfaceBorder};
+    --slate: ${MOBILE_NAV_THEME.mutedInk};
+    --accent-ink: ${MOBILE_NAV_THEME.accentInk};
+  }
+  html.vidyasetu-native-app body,
+  html.vidyasetu-native-app .dash-main { background-color: ${MOBILE_NAV_THEME.page}; }
+  html.vidyasetu-native-app .dash-main :is(.card:not(.card-navy):not(.stat-card), .vs-card),
+  html.vidyasetu-native-app :is([class*="StudentPortal_card"], [class*="homeSample_moduleBody"],
+    [class*="publicHomeVisual_moduleBody"], [class*="publicHomeVisual_discoveryBody"]) {
+    background-color: ${MOBILE_NAV_THEME.surface} !important;
+    border-color: ${MOBILE_NAV_THEME.surfaceBorder} !important;
+    color: ${MOBILE_NAV_THEME.ink};
+  }
+  html.vidyasetu-native-app .dash-main :is(.text-slate-500, .text-slate-600) {
+    color: ${MOBILE_NAV_THEME.mutedInk} !important;
+  }
+  html.vidyasetu-native-app .dash-main { font-size: 1rem; line-height: 1.55; }
+  html.vidyasetu-native-app .dash-main .text-xs { font-size: .875rem; }
+  html.vidyasetu-native-app :focus-visible { outline: 2px solid ${MOBILE_NAV_THEME.accentInk}; outline-offset: 2px; }
   @media (max-width: 1024px) {
     html.vidyasetu-native-app .dash-main { padding: 20px 18px 32px !important; }
     html.vidyasetu-native-app h1 { font-size: clamp(30px, 4.5vw, 42px) !important; line-height: 1.14 !important; }
@@ -809,15 +834,15 @@ const styles = StyleSheet.create({
   compactHeaderActions: { gap: 3 },
   headerActionButton: { minHeight: 44, paddingHorizontal: 7, alignItems: "center", justifyContent: "center", borderRadius: 10, backgroundColor: MOBILE_NAV_THEME.cream, borderWidth: 1, borderColor: MOBILE_NAV_THEME.buttonBorder },
   compactHeaderActionButton: { paddingHorizontal: 5 },
-  headerActionText: { color: MOBILE_NAV_THEME.navy, fontSize: 12, fontWeight: "800" },
+  headerActionText: { color: MOBILE_NAV_THEME.navy, fontSize: 14, fontWeight: "800" },
   languageButton: { minWidth: 38, paddingHorizontal: 6 },
   createAccountButton: { backgroundColor: MOBILE_NAV_THEME.navy, borderColor: MOBILE_NAV_THEME.navy, paddingHorizontal: 8 },
-  createAccountText: { color: "#FFFFFF", fontSize: 10, fontWeight: "900" },
+  createAccountText: { color: "#FFFFFF", fontSize: 12, fontWeight: "900" },
   compactCreateAccountText: { fontSize: 10 },
   headerLogoutButton: { borderWidth: 1, borderColor: MOBILE_NAV_THEME.navy, backgroundColor: MOBILE_NAV_THEME.cream },
   headerLogoutText: { color: MOBILE_NAV_THEME.navy },
-  webContainer: { flex: 1, backgroundColor: "#FFFFFF" },
-  webView: { flex: 1, backgroundColor: "#FFFFFF" },
+  webContainer: { flex: 1, backgroundColor: MOBILE_NAV_THEME.page },
+  webView: { flex: 1, backgroundColor: MOBILE_NAV_THEME.page },
   loadingOverlay: {
     position: "absolute",
     top: 0,
@@ -827,9 +852,9 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     gap: 12,
-    backgroundColor: "rgba(255,255,255,0.76)",
+    backgroundColor: "rgba(226,233,242,0.90)",
   },
-  loadingText: { color: "#536872", fontSize: 15 },
+  loadingText: { color: MOBILE_NAV_THEME.mutedInk, fontSize: 15 },
   errorOverlay: {
     position: "absolute",
     top: 0,
@@ -839,16 +864,16 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     padding: 28,
-    backgroundColor: "#FFFFFF",
+    backgroundColor: MOBILE_NAV_THEME.page,
   },
   errorTitle: {
-    color: "#172D3D",
+    color: MOBILE_NAV_THEME.ink,
     fontSize: 20,
     fontWeight: "700",
     textAlign: "center",
   },
   errorText: {
-    color: "#536872",
+    color: MOBILE_NAV_THEME.mutedInk,
     fontSize: 15,
     textAlign: "center",
     marginTop: 10,
@@ -885,23 +910,23 @@ const styles = StyleSheet.create({
   tab: { flexGrow: 0, minWidth: 72, minHeight: 44, alignItems: "center", justifyContent: "center", gap: 1, borderRadius: 12, paddingHorizontal: 8 },
   activeTab: { backgroundColor: MOBILE_NAV_THEME.cream },
   tabIcon: { color: MOBILE_NAV_THEME.navy, fontSize: 20, lineHeight: 23 },
-  tabLabel: { color: MOBILE_NAV_THEME.navy, fontSize: 12, fontWeight: "800", textAlign: "center" },
+  tabLabel: { color: MOBILE_NAV_THEME.navy, fontSize: 14, fontWeight: "800", textAlign: "center" },
   activeTabText: { color: MOBILE_NAV_THEME.navy, fontWeight: "900" },
   drawerOverlay: { flex: 1, flexDirection: "row", backgroundColor: "rgba(13,27,62,0.48)" },
   drawerScrim: { ...StyleSheet.absoluteFill },
-  menuScreen: { flex: 1, maxWidth: 400, width: "86%", backgroundColor: "#F5F8F9", elevation: 18, shadowColor: "#000000", shadowOpacity: 0.18, shadowRadius: 16, shadowOffset: { width: 4, height: 0 } },
+  menuScreen: { flex: 1, maxWidth: 400, width: "86%", backgroundColor: MOBILE_NAV_THEME.page, elevation: 18, shadowColor: "#000000", shadowOpacity: 0.18, shadowRadius: 16, shadowOffset: { width: 4, height: 0 } },
   menuHeader: {
     padding: 20,
-    backgroundColor: "#FFFFFF",
+    backgroundColor: MOBILE_NAV_THEME.surface,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: "#E4EBEE",
   },
-  menuSearchWrap: { paddingHorizontal: 16, paddingVertical: 12, backgroundColor: "#FFFFFF" },
-  menuSearch: { minHeight: 46, paddingHorizontal: 14, borderRadius: 12, borderWidth: 1, borderColor: "#D7DEE8", color: "#172D3D", backgroundColor: "#F8FAFC", fontSize: 16 },
-  menuSectionTitle: { marginTop: 15, marginBottom: 7, paddingHorizontal: 4, color: "#8F3607", fontSize: 12, fontWeight: "900", letterSpacing: 0.7, textTransform: "uppercase" },
+  menuSearchWrap: { paddingHorizontal: 16, paddingVertical: 12, backgroundColor: MOBILE_NAV_THEME.page },
+  menuSearch: { minHeight: 46, paddingHorizontal: 14, borderRadius: 12, borderWidth: 1, borderColor: "#D7DEE8", color: MOBILE_NAV_THEME.ink, backgroundColor: "#F8FAFC", fontSize: 16 },
+  menuSectionTitle: { marginTop: 15, marginBottom: 7, paddingHorizontal: 4, color: MOBILE_NAV_THEME.accentInk, fontSize: 14, fontWeight: "900", letterSpacing: 0.7, textTransform: "uppercase" },
   menuEyebrow: {
     color: "#C84F00",
     fontSize: 11,
@@ -909,7 +934,7 @@ const styles = StyleSheet.create({
     fontWeight: "700",
   },
   menuTitle: {
-    color: "#172D3D",
+    color: MOBILE_NAV_THEME.ink,
     fontSize: 22,
     fontWeight: "700",
     marginTop: 5,
@@ -922,21 +947,21 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     backgroundColor: "#FFF1E6",
   },
-  closeText: { color: "#172D3D", fontSize: 26, lineHeight: 28 },
+  closeText: { color: MOBILE_NAV_THEME.ink, fontSize: 26, lineHeight: 28 },
   menuList: { paddingHorizontal: 16, paddingVertical: 12 },
   menuItem: {
     minHeight: 58,
     paddingHorizontal: 12,
     marginVertical: 4,
     borderRadius: 12,
-    backgroundColor: "#FFFFFF",
+    backgroundColor: MOBILE_NAV_THEME.surface,
     flexDirection: "row",
     alignItems: "center",
     gap: 12,
   },
-  menuItemActive: { borderColor: "#EBA36E", backgroundColor: "#FFF4EA" },
+  menuItemActive: { borderColor: "#EBA36E", backgroundColor: "#FFD9BD" },
   menuCurrent: { color: "#8F3607", fontSize: 11, fontWeight: "800" },
-  menuEmpty: { padding: 24, textAlign: "center", color: "#536872", fontSize: 15 },
+  menuEmpty: { padding: 24, textAlign: "center", color: MOBILE_NAV_THEME.mutedInk, fontSize: 15 },
   menuIconBox: {
     width: 36,
     height: 36,
@@ -946,14 +971,14 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   menuIcon: { color: "#C84F00", fontSize: 18, fontWeight: "700" },
-  menuItemText: { flex: 1, color: "#172D3D", fontSize: 15, fontWeight: "600" },
-  menuChevron: { color: "#69808A", fontSize: 24 },
+  menuItemText: { flex: 1, color: MOBILE_NAV_THEME.ink, fontSize: 16, fontWeight: "600" },
+  menuChevron: { color: MOBILE_NAV_THEME.mutedInk, fontSize: 24 },
   menuFootnote: {
     marginTop: 12,
     marginBottom: 24,
     paddingHorizontal: 4,
-    color: "#69808A",
-    fontSize: 12,
-    lineHeight: 18,
+    color: MOBILE_NAV_THEME.mutedInk,
+    fontSize: 14,
+    lineHeight: 21,
   },
 });
