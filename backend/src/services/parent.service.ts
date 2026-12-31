@@ -187,7 +187,7 @@ export async function getChildDashboard(parentUserId: UUID, studentId: UUID) {
               fi.razorpay_payment_link,
               fp.mode AS payment_mode, fp.paid_at AS payment_date, fp.receipt_url, fp.transaction_ref
        FROM fee_invoices fi
-       LEFT JOIN fee_payments fp ON fp.invoice_id = fi.id
+       LEFT JOIN LATERAL (SELECT mode, paid_at, receipt_url, transaction_ref FROM fee_payments WHERE invoice_id = fi.id ORDER BY paid_at DESC, id DESC LIMIT 1) fp ON TRUE
        WHERE fi.student_id = $1 AND fi.academic_year = $2
        ORDER BY fi.term`, [studentId, student.academic_year],
     ) : Promise.resolve({ rows: [] as QueryResultRow[] }),
@@ -202,9 +202,9 @@ export async function getChildDashboard(parentUserId: UUID, studentId: UUID) {
        FROM teacher_assignments ta
        JOIN teachers t ON t.id = ta.teacher_id
        JOIN users u ON u.id = t.user_id
-       WHERE ta.class_id = $1 AND ta.is_class_teacher = TRUE
+       WHERE ta.class_id = $1 AND ta.school_id = $2 AND ta.academic_year = $3 AND ta.is_class_teacher = TRUE AND t.status = 'ACTIVE'
        ORDER BY ta.created_at ASC LIMIT 1`,
-      [student.class_id],
+      [student.class_id, student.school_id, student.academic_year],
     ) : Promise.resolve({ rows: [] as ClassTeacherRow[] }),
     approvedSchool && student.class_id ? query<RankRow>(
       `WITH totals AS (
@@ -393,10 +393,10 @@ export async function getChildTeacher(parentUserId: UUID, studentId: UUID) {
   const { rows: [teacher] } = await query<ClassTeacherRow>(
     `SELECT t.id AS teacher_id, t.user_id AS teacher_user_id, u.name, u.email, u.mobile
      FROM students s
-     JOIN teacher_assignments ta ON ta.class_id = s.class_id AND ta.is_class_teacher = TRUE
-     JOIN teachers t ON t.id = ta.teacher_id
+     JOIN teacher_assignments ta ON ta.class_id = s.class_id AND ta.school_id = s.school_id AND ta.academic_year = s.academic_year AND ta.is_class_teacher = TRUE
+     JOIN teachers t ON t.id = ta.teacher_id AND t.school_id = s.school_id AND t.status = 'ACTIVE'
      JOIN users u ON u.id = t.user_id
-     WHERE s.id = $1
+     WHERE s.id = $1 AND s.status = 'ACTIVE' AND s.school_link_status = 'APPROVED'
      ORDER BY ta.created_at ASC LIMIT 1`,
     [studentId],
   );
@@ -409,7 +409,7 @@ export async function getChildFees(parentUserId: UUID, studentId: UUID) {
     `SELECT fi.*,
             fp.mode AS payment_mode, fp.paid_at AS payment_date, fp.receipt_url, fp.transaction_ref
      FROM fee_invoices fi
-     LEFT JOIN fee_payments fp ON fp.invoice_id = fi.id
+     LEFT JOIN LATERAL (SELECT mode, paid_at, receipt_url, transaction_ref FROM fee_payments WHERE invoice_id = fi.id ORDER BY paid_at DESC, id DESC LIMIT 1) fp ON TRUE
      WHERE fi.student_id = $1
      ORDER BY fi.academic_year DESC, fi.term`,
     [studentId],
@@ -435,10 +435,10 @@ export async function sendMessage(parentUserId: UUID, studentId: UUID, body: str
   const { rows: [teacher] } = await query<TeacherRouteRow>(
     `SELECT t.user_id AS teacher_user_id, s.school_id
      FROM students s
-     JOIN teacher_assignments ta ON ta.class_id = s.class_id AND ta.is_class_teacher = TRUE
-     JOIN teachers t ON t.id = ta.teacher_id
-     WHERE s.id = $1
-     LIMIT 1`,
+     JOIN teacher_assignments ta ON ta.class_id = s.class_id AND ta.school_id = s.school_id AND ta.academic_year = s.academic_year AND ta.is_class_teacher = TRUE
+     JOIN teachers t ON t.id = ta.teacher_id AND t.school_id = s.school_id AND t.status = 'ACTIVE'
+     WHERE s.id = $1 AND s.status = 'ACTIVE' AND s.school_link_status = 'APPROVED'
+     ORDER BY ta.created_at ASC LIMIT 1`,
     [studentId],
   );
   if (!teacher) throw Object.assign(new Error('No class teacher assigned yet'), { statusCode: 404 });

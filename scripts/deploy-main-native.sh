@@ -106,6 +106,9 @@ for table_name in \
   [[ "$exists" == "t" ]] || fail "Required table '$table_name' is missing. No migration was attempted. Backup: $SAFETY_DUMP"
 done
 
+DIAGNOSTIC_SCHEMA="$(psql -h 127.0.0.1 -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAME" -Atc "SELECT to_regclass('public.student_learning_evidence') IS NOT NULL AND to_regclass('public.student_concept_intelligence') IS NOT NULL AND to_regclass('public.student_concept_misconceptions') IS NOT NULL AND to_regclass('public.learning_concept_prerequisites') IS NOT NULL;")"
+[[ "$DIAGNOSTIC_SCHEMA" == "t" ]] || fail "Diagnostic schema 037 is missing. Run scripts/prepare-registration-release.sh before deployment. No migration was attempted."
+
 REGISTRATION_SCHEMA="$(psql -h 127.0.0.1 -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAME" \
   -v ON_ERROR_STOP=1 -At -f "$PROJECT_DIR/scripts/production-schema-preflight.sql")"
 [[ "$REGISTRATION_SCHEMA" == "t" ]] || fail "Required Learning/registration/content-pipeline schema is incomplete. Run scripts/prepare-registration-release.sh to apply reviewed migrations before deployment. No migration was attempted."

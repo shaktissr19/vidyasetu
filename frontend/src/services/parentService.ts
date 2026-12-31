@@ -80,6 +80,8 @@ export interface ParentFeeRow {
   payment_mode?: string | null;
   payment_date?: string | null;
   receipt_number?: string | null;
+  receipt_url?: string | null;
+  razorpay_payment_link?: string | null;
 }
 
 export interface ParentClassTeacher {

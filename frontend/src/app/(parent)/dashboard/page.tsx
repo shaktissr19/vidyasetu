@@ -53,7 +53,14 @@ export default function ParentDashboard() {
             {t('अपने बच्चे की प्रगति देखें', "Track your child's progress")}
           </p>
         </div>
-        <button className="btn-green" onClick={() => toast(`📲 ${student?.name || 'Student'} progress summary ready to share on WhatsApp`)}>
+        <button className="btn-green" disabled={!dash} onClick={async () => {
+          const url = `${window.location.origin}/parent/report-card`;
+          try {
+            if (navigator.share) await navigator.share({ title: 'VidyaSetu report card', url });
+            else if (navigator.clipboard) { await navigator.clipboard.writeText(url); toast.success('Report card link copied'); }
+            else toast.error('Sharing is unavailable in this browser');
+          } catch (error) { if (!(error instanceof DOMException && error.name === 'AbortError')) toast.error('Could not share the link'); }
+        }}>
           📲 {t('प्रगति शेयर करें', 'Share Progress')}
         </button>
       </div>

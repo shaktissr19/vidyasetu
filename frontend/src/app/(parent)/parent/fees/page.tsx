@@ -6,13 +6,18 @@ import ParentChildSwitcher from '@/components/parent/ParentChildSwitcher';
 import { useParentChildContext } from '@/hooks/useParentChildContext';
 import { formatCurrency, formatDate } from '@/utils/formatters';
 import useLanguageStore from '@/store/languageStore';
-import toast from 'react-hot-toast';
+import { apiErrorText } from '@/utils/errors';
+
+function safeLink(value?: string | null) {
+  if (!value) return null;
+  try { const url = new URL(value); return url.protocol === 'https:' ? url.href : null; } catch { return null; }
+}
 
 export default function ParentFeesPage() {
   const { t } = useLanguageStore();
-  const { children, selectedChildId, setSelectedChildId } = useParentChildContext();
+  const { children, selectedChildId, setSelectedChildId, isLoading: childrenLoading, isError: childrenError, refetchChildren } = useParentChildContext();
 
-  const { data: fees = [], isLoading } = useQuery({
+  const { data: fees = [], isLoading, isError, error, refetch } = useQuery({
     queryKey: ['parent-fees', selectedChildId],
     queryFn: async () => {
       if (!selectedChildId) throw new Error('No child selected');
@@ -22,21 +27,14 @@ export default function ParentFeesPage() {
   });
 
   const totalDue = fees
-    .filter((fee) => ['PENDING', 'OVERDUE'].includes(fee.status))
+    .filter((fee) => ['PENDING', 'OVERDUE', 'PARTIAL'].includes(fee.status))
     .reduce((sum, fee) => sum + (Number(fee.amount_due) - Number(fee.amount_paid)), 0);
   const totalPaid = fees
-    .filter((fee) => fee.status === 'PAID')
     .reduce((sum, fee) => sum + Number(fee.amount_paid), 0);
 
   return (
     <div className="animate-fade-up">
-      <SectionHeader title={`💰 ${t('फीस', 'Fees')}`}>
-        {totalDue > 0 && (
-          <button className="btn-green" onClick={() => toast('Opening online payment — UPI/Card/Net Banking')}>
-            💳 {t('ऑनलाइन भुगतान करें', 'Pay Online')}
-          </button>
-        )}
-      </SectionHeader>
+      <SectionHeader title={`💰 ${t('फीस', 'Fees')}`} />
 
       <ParentChildSwitcher
         children={children}
@@ -45,6 +43,7 @@ export default function ParentFeesPage() {
         className="mb-4"
       />
 
+      {childrenError ? <div role="alert" className="card">Could not load linked children. <button className="btn-outline" onClick={() => refetchChildren()}>Retry</button></div> : childrenLoading ? <div className="card">Loading children…</div> : !selectedChildId ? <div className="card">No linked child is available.</div> : isError ? <div role="alert" className="card">{apiErrorText(error, 'Could not load fees')} <button className="btn-outline" onClick={() => refetch()}>Retry</button></div> : <>
       <div className="grid grid-cols-2 gap-4 mb-5">
         <div className="card" style={{ borderLeft: '4px solid var(--forest)' }}>
           <p className="text-xs font-bold uppercase" style={{ color: 'var(--slate)' }}>{t('कुल भुगतान', 'Total Paid')}</p>
@@ -81,25 +80,19 @@ export default function ParentFeesPage() {
                     <td>{formatDate(fee.due_date)}</td>
                     <td><StatusBadge status={fee.status} /></td>
                     <td>
-                      {fee.status === 'PAID' ? (
-                        <button className="text-xs font-semibold px-2 py-1 rounded-lg" style={{ background: 'var(--forest-pale)', color: 'var(--forest)' }}
-                          onClick={() => toast('📄 Downloading receipt...')}>
-                          {t('रसीद', 'Receipt')}
-                        </button>
-                      ) : (
-                        <button className="text-xs font-semibold px-2 py-1 rounded-lg" style={{ background: 'var(--saffron-pale)', color: 'var(--accent-ink)' }}
-                          onClick={() => toast('Opening payment...')}>
-                          {t('भुगतान', 'Pay')}
-                        </button>
-                      )}
+                      {safeLink(fee.receipt_url) && <a className="btn-outline text-xs" href={safeLink(fee.receipt_url)!} target="_blank" rel="noopener noreferrer">{t('रसीद', 'Receipt')}</a>}
+                      {['PENDING','OVERDUE','PARTIAL'].includes(fee.status) && safeLink(fee.razorpay_payment_link) && <a className="btn-primary text-xs" href={safeLink(fee.razorpay_payment_link)!} target="_blank" rel="noopener noreferrer">{t('भुगतान', 'Pay')}</a>}
                     </td>
                   </tr>
                 ))}
               </tbody>
             </table>
+            {!fees.length && <p className="py-6 text-center">No fee invoices are available for this child.</p>}
+            {totalDue > 0 && !fees.some(fee => safeLink(fee.razorpay_payment_link)) && <p className="mt-4 text-sm">Online payment is not available for these invoices. Contact the school for payment options.</p>}
           </div>
         )}
       </div>
+      </>}
     </div>
   );
 }

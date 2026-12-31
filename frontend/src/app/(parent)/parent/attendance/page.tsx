@@ -6,10 +6,11 @@ import { StatCard } from '@/components/ui/index';
 import ParentChildSwitcher from '@/components/parent/ParentChildSwitcher';
 import { useParentChildContext } from '@/hooks/useParentChildContext';
 import useLanguageStore from '@/store/languageStore';
+import { apiErrorText } from '@/utils/errors';
 
 const MONTHS_EN = ['', 'January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-const STATUS_COLOR: Record<string, string> = { PRESENT: '#138808', ABSENT: '#C62828', LATE: '#E65100', HALF_DAY: '#F5A000', HOLIDAY: '#9CA3AF' };
-const STATUS_LABEL: Record<string, string> = { PRESENT: '✓', ABSENT: '✗', LATE: '⏰', HALF_DAY: '½', HOLIDAY: 'H' };
+const STATUS_COLOR: Record<string, string> = { PRESENT: '#138808', ABSENT: '#C62828', LATE: '#E65100', HALF_DAY: '#F5A000', HOLIDAY: '#667085', EXCUSED: '#5B42A8' };
+const STATUS_LABEL: Record<string, string> = { PRESENT: '✓', ABSENT: '✗', LATE: '⏰', HALF_DAY: '½', HOLIDAY: 'H', EXCUSED: 'E' };
 
 export default function ParentAttendancePage() {
   const { t } = useLanguageStore();
@@ -18,7 +19,7 @@ export default function ParentAttendancePage() {
   const [year, setYear] = useState(now.getFullYear());
   const [month, setMonth] = useState(now.getMonth() + 1);
 
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isError, error, refetch } = useQuery({
     queryKey: ['parent-attendance', selectedChildId, year, month],
     queryFn: async () => {
       if (!selectedChildId) throw new Error('No child selected');
@@ -61,11 +62,12 @@ export default function ParentAttendancePage() {
         className="mb-4"
       />
 
+      {isError ? <div role="alert" className="card">{apiErrorText(error, 'Could not load attendance')} <button className="btn-outline" onClick={() => refetch()}>Retry</button></div> : <>
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-5">
         <StatCard label={t('उपस्थित दिन', 'Present Days')} value={summary?.present_days || 0} sub={`${MONTHS_EN[month]} ${year}`} accent="var(--forest)" />
         <StatCard label={t('अनुपस्थित दिन', 'Absent Days')} value={summary?.absent_days || 0} sub={`${MONTHS_EN[month]} ${year}`} accent="#C62828" />
-        <StatCard label={t('इस महीने %', 'This Month %')} value={`${summary?.percentage || 0}%`} accent="var(--navy)" />
-        <StatCard label={t('वार्षिक %', 'Annual %')} value={`${annual?.percentage || 0}%`} sub={Number(annual?.percentage || 0) >= 75 ? t('अच्छी स्थिति', 'Good Standing') : t('ध्यान आवश्यक', 'Needs Attention')} accent="var(--gold)" />
+        <StatCard label={t('इस महीने %', 'This Month %')} value={summary?.percentage == null ? '—' : `${summary.percentage}%`} accent="var(--navy)" />
+        <StatCard label={t('वार्षिक %', 'Annual %')} value={annual?.percentage == null ? '—' : `${annual.percentage}%`} sub={annual?.percentage == null ? t('कोई रिकॉर्ड नहीं', 'No attendance recorded') : Number(annual.percentage) >= 75 ? t('अच्छी स्थिति', 'Good Standing') : t('ध्यान आवश्यक', 'Needs Attention')} accent="var(--gold)" />
       </div>
 
       {absentRecords.length > 0 && (
@@ -120,6 +122,7 @@ export default function ParentAttendancePage() {
           </>
         )}
       </div>
+      </>}
     </div>
   );
 }

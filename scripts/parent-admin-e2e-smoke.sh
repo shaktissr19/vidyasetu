@@ -73,6 +73,11 @@ REPORT="$(bearer_get "$PARENT_TOKEN" "$API_BASE/parent/children/$EXPECTED_CHILD/
 (( $(json_get "$REPORT" '.data.results | length') >= 1 )) || fail "Parent report card has no scored school result"
 [[ "$(json_get "$REPORT" '.data.student.id')" == "$EXPECTED_CHILD" ]] || fail "Parent report card child mismatch"
 
+log "Fee invoices are unique and scoped to linked children"
+FEES="$(bearer_get "$PARENT_TOKEN" "$API_BASE/parent/children/$EXPECTED_CHILD/fees")"
+jq -e '(.data | length) == ([.data[].id] | unique | length)' <<< "$FEES" >/dev/null || fail "A fee invoice appears more than once"
+[[ "$(http_status "$PARENT_TOKEN" "$API_BASE/parent/children/$FORBIDDEN_CHILD/fees")" == "403" ]] || fail "Parent can access unlinked child's fees"
+
 log "Parent class-teacher messaging"
 TEACHER="$(bearer_get "$PARENT_TOKEN" "$API_BASE/parent/children/$EXPECTED_CHILD/teacher")"
 TEACHER_NAME="$(json_get "$TEACHER" '.data.name')"
@@ -81,6 +86,20 @@ MESSAGE="$(api_post "$API_BASE/parent/children/$EXPECTED_CHILD/messages" '{"body
 [[ "$(json_get "$MESSAGE" '.data.body')" == "Parent/Admin E2E message" ]] || fail "Parent message was not created"
 MESSAGES="$(bearer_get "$PARENT_TOKEN" "$API_BASE/parent/children/$EXPECTED_CHILD/messages")"
 [[ "$(jq -r '[.data[] | select(.body == "Parent/Admin E2E message")] | length' <<< "$MESSAGES")" -ge 1 ]] || fail "Parent message not visible in conversation"
+
+log "Teacher can reply to the linked Parent"
+TEACHER_LOGIN="$(otp_session 'anil.verma@demo.vidyasetu.sbs' TEACHER)"
+TEACHER_TOKEN="$(json_get "$TEACHER_LOGIN" '.data.accessToken')"
+PARENT_ID="$(json_get "$PARENT_LOGIN" '.data.user.id')"
+[[ "$(json_get "$TEACHER_LOGIN" '.data.user.id')" == "$(json_get "$TEACHER" '.data.teacher_user_id')" ]] || fail "Unexpected class teacher fixture"
+THREAD="$(bearer_get "$TEACHER_TOKEN" "$API_BASE/school/teacher-parent-messages/$EXPECTED_CHILD/$PARENT_ID")"
+jq -e '[.data[] | select(.body=="Parent/Admin E2E message")] | length > 0' <<< "$THREAD" >/dev/null || fail "Teacher cannot see Parent message"
+REPLY="$(api_post "$API_BASE/school/teacher-parent-messages/$EXPECTED_CHILD/$PARENT_ID" '{"body":"Teacher reply to Parent"}' "$TEACHER_TOKEN")"
+[[ "$(json_get "$REPLY" '.data.body')" == "Teacher reply to Parent" ]] || fail "Teacher reply not saved"
+MESSAGES="$(bearer_get "$PARENT_TOKEN" "$API_BASE/parent/children/$EXPECTED_CHILD/messages")"
+jq -e '[.data[] | select(.body=="Teacher reply to Parent")] | length > 0' <<< "$MESSAGES" >/dev/null || fail "Parent cannot see Teacher reply"
+[[ "$(http_status "$PARENT_TOKEN" "$API_BASE/school/teacher-parent-messages")" == "403" ]] || fail "Parent can access Teacher inbox"
+[[ "$(http_status "$TEACHER_TOKEN" "$API_BASE/school/teacher-parent-messages/$FORBIDDEN_CHILD/$PARENT_ID")" == "403" ]] || fail "Teacher can view an unrelated conversation"
 
 log "Parent notifications and read state"
 NOTIFICATIONS="$(bearer_get "$PARENT_TOKEN" "$API_BASE/parent/notifications")"

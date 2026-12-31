@@ -32,9 +32,9 @@ function scoreAt(subject: ParentSubjectPerformance, index: number) {
 
 export default function ParentPerformancePage() {
   const { t } = useLanguageStore();
-  const { children, selectedChildId, setSelectedChildId, isLoading: childrenLoading } = useParentChildContext();
+  const { children, selectedChildId, setSelectedChildId, isLoading: childrenLoading, isError: childrenError, refetchChildren } = useParentChildContext();
 
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isError, error, refetch } = useQuery({
     queryKey: ['parent-performance', selectedChildId],
     queryFn: async () => {
       if (!selectedChildId) throw new Error('No child selected');
@@ -67,7 +67,7 @@ export default function ParentPerformancePage() {
 
       {(childrenLoading || isLoading) ? (
         <div className="card"><div className="skeleton h-56 rounded-xl" /></div>
-      ) : !data ? (
+      ) : childrenError ? (<div role="alert" className="card">Could not load linked children. <button className="btn-outline" onClick={() => refetchChildren()}>Retry</button></div>) : isError ? (<div role="alert" className="card">{apiErrorText(error, 'Could not load performance')} <button className="btn-outline" onClick={() => refetch()}>Retry</button></div>) : !data ? (
         <div className="card text-center py-12" style={{ color: 'var(--slate)' }}>{t('कोई बच्चा लिंक नहीं है', 'No linked child available')}</div>
       ) : (
         <div className="card" style={{ borderLeft: '4px solid var(--forest)' }}>
@@ -114,13 +114,14 @@ export default function ParentPerformancePage() {
 
       {selectedChildId ? <div className="mt-5"><ParentDiagnosticPanel studentId={selectedChildId} /></div> : null}
 
+      {syllabusQ.isError && <div role="alert" className="card mt-5">{apiErrorText(syllabusQ.error, 'Could not load syllabus progress')} <button className="btn-outline" onClick={() => syllabusQ.refetch()}>Retry</button></div>}
       {syllabusQ.data?.subjects?.length ? <section className="card mt-5"><h2 className="font-display font-bold text-lg">Syllabus progress · {syllabusQ.data.boardCode} · {syllabusQ.data.gradeCode}</h2><div className="mt-3 grid gap-3 sm:grid-cols-2">{syllabusQ.data.subjects.map(item=><div className="rounded-xl border p-3" key={item.subject}><div className="flex justify-between gap-2"><strong>{item.subject}</strong><span>{Math.round(Number(item.progress_pct||0))}%</span></div><progress className="mt-2 w-full" max={100} value={Number(item.progress_pct||0)} /><p className="mt-1 text-xs text-slate-600">{item.completed_topics}/{item.total_topics} topics completed</p></div>)}</div></section>:null}
 
       <div className="mt-5">
         {learningQ.isLoading ? (
           <div className="card"><div className="skeleton h-64 rounded-xl" /></div>
         ) : learningQ.isError ? (
-          <div className="card" style={{ color: '#B42318' }}>{apiErrorText(learningQ.error, 'Could not load concept learning insights')}</div>
+          <div className="card" style={{ color: '#B42318' }}>{apiErrorText(learningQ.error, 'Could not load concept learning insights')} <button className="btn-outline" onClick={() => learningQ.refetch()}>Retry</button></div>
         ) : learningQ.data ? (
           <div className="space-y-5">
             <div className="card" style={{ borderLeft: '4px solid var(--saffron)' }}>

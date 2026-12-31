@@ -7,6 +7,7 @@ import ParentChildSwitcher from '@/components/parent/ParentChildSwitcher';
 import { useParentChildContext } from '@/hooks/useParentChildContext';
 import { gradeFromScore } from '@/utils/formatters';
 import useLanguageStore from '@/store/languageStore';
+import { apiErrorText } from '@/utils/errors';
 
 const SUBJECT_NAMES: Record<string, string> = {
   MATH: 'Mathematics', SCI: 'Science', ENG: 'English', HIN: 'Hindi', SST: 'Social Science', SAN: 'Sanskrit',
@@ -18,7 +19,7 @@ export default function ParentReportCardPage() {
   const requestedYear=/^20\d{2}-\d{2}$/.test(year)?year:undefined;
   const { children, selectedChildId, setSelectedChildId } = useParentChildContext();
 
-  const { data: report, isLoading } = useQuery({
+  const { data: report, isLoading, isError, error, refetch } = useQuery({
     queryKey: ['parent-report-card', selectedChildId, requestedYear],
     queryFn: async () => {
       if (!selectedChildId) throw new Error('No child selected');
@@ -39,7 +40,7 @@ export default function ParentReportCardPage() {
           <h1 className="font-display font-extrabold text-2xl" style={{ color: 'var(--forest)' }}>📄 {t('रिपोर्ट कार्ड', 'Report Card')}</h1>
           <p className="text-sm mt-0.5" style={{ color: 'var(--slate)' }}>{t('स्कूल परीक्षा और वार्षिक उपस्थिति', 'School tests and annual attendance')}</p>
         </div>
-        <button className="btn-green" onClick={() => window.print()}>📥 {t('PDF डाउनलोड करें', 'Download PDF')}</button>
+        <button className="btn-green" disabled={!report} onClick={() => window.print()}>🖨️ {t('प्रिंट या PDF सहेजें', 'Print / Save PDF')}</button>
       </div>
 
       <div className="mb-3"><label htmlFor="report-year" className="text-sm font-semibold">Academic session (optional)</label><input id="report-year" className="input max-w-xs block" value={year} onChange={e=>setYear(e.target.value)} placeholder="2026-27"/></div>
@@ -52,7 +53,7 @@ export default function ParentReportCardPage() {
 
       {isLoading ? (
         <div className="card"><div className="skeleton h-80 rounded-xl" /></div>
-      ) : report ? (
+      ) : isError ? (<div role="alert" className="card">{apiErrorText(error, 'Could not load report card')} <button className="btn-outline" onClick={() => refetch()}>Retry</button></div>) : report ? (
         <div className="card" style={{ border: '2px solid var(--forest)', borderRadius: 16 }}>
           <div className="text-center pb-5 mb-5" style={{ borderBottom: '2px solid var(--forest)' }}>
             <div className="font-display font-extrabold text-xl" style={{ color: 'var(--navy)' }}>{report.student.school_name}</div>
