@@ -40,7 +40,7 @@ export default function NotificationsPage() {
             🔔 {t('सूचनाएँ', 'Notifications')}
           </h1>
           {unreadCount > 0 && (
-            <p className="text-sm mt-0.5" style={{ color: 'var(--saffron)' }}>
+            <p className="text-sm mt-0.5" style={{ color: 'var(--accent-ink)' }}>
               {unreadCount} {t('नई सूचनाएँ', 'new notifications')}
             </p>
           )}

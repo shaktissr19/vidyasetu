@@ -111,7 +111,7 @@ export default function ParentReportCardPage() {
               </div>
             </div>
             <div className="rounded-xl p-4" style={{ background: 'var(--saffron-pale)' }}>
-              <div className="font-display font-bold" style={{ color: 'var(--saffron)' }}>🎯 {t('शैक्षणिक सारांश', 'Academic Summary')}</div>
+              <div className="font-display font-bold" style={{ color: 'var(--accent-ink)' }}>🎯 {t('शैक्षणिक सारांश', 'Academic Summary')}</div>
               <div className="font-display font-extrabold text-3xl mt-2" style={{ color: 'var(--navy)' }}>{report.results.length ? `${overall.toFixed(1)}%` : '—'}</div>
               <div className="text-sm" style={{ color: 'var(--slate)' }}>{report.results.length} {t('स्कोर की गई परीक्षाएँ', 'scored school tests')}</div>
             </div>

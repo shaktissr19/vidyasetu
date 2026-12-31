@@ -1,5 +1,5 @@
 .admin-shell {
-  --admin-bg: #F3F6FA;
+  --admin-bg: #E2E9F2;
   --admin-surface: #EAF1FB;
   --admin-surface-muted: #F8FAFD;
   --admin-border: #C9D6E7;
@@ -196,7 +196,7 @@
 .admin-shell .public-editor-action * { color: #FFFFFF !important; }
 .admin-shell .public-editor-action { background: #14213D !important; }
 .admin-shell .admin-main .public-editor-card {
-  background: #FFFFFF !important;
+  background: var(--surface) !important;
   color: #14213D !important;
   border-color: #AFC1D6 !important;
 }
@@ -384,7 +384,7 @@
 }
 
 /* Shared admin-only workspace surfaces, typography and responsive grouping. */
-.admin-shell { --admin-surface: #FFFFFF; --admin-surface-muted: #F8FAFC; }
+.admin-shell { --admin-surface: #CCD9E9; --admin-surface-muted: #D6E2F0; }
 .admin-shell .admin-main { min-width: 0; color-scheme: light; padding-bottom: 24px; }
 .admin-shell .admin-main h1 { font-size: clamp(24px, 2vw, 30px) !important; line-height: 1.25; font-weight: 800; }
 .admin-shell .admin-main h2 { font-size: 20px !important; line-height: 1.35; font-weight: 700; }
@@ -455,3 +455,10 @@
 @media(min-width: 1450px) { .admin-shell .admin-status-grid { grid-template-columns:repeat(6,minmax(0,1fr)); } }
 @media(max-width: 650px) { .admin-shell .admin-status-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
 @media(max-width: 350px) { .admin-shell .admin-status-grid { grid-template-columns:minmax(0,1fr); } }
+.admin-shell .admin-main .admin-factory-result,
+.admin-shell .admin-main .admin-list-item,
+.admin-shell .admin-main .admin-inline-note {
+  background: var(--admin-surface-muted);
+  border-color: var(--surface-border);
+}
+.admin-shell .admin-main .admin-list-item[aria-pressed="true"] { background: #FFF1E6; }

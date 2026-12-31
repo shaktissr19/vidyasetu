@@ -133,7 +133,7 @@ export default function AdminSchoolsPage() {
                   ['Students', selectedSchool.student_count || 0], ['Teachers', selectedSchool.teacher_count || 0], ['Classes', selectedSchool.class_count || 0],
                   ['State', selectedSchool.state || '—'], ['Plan', selectedSchool.plan || 'FREE'], ['Status', selectedSchool.status],
                   ['Since', selectedSchool.created_at ? formatDate(selectedSchool.created_at) : 'Not available'], ['Verified', selectedSchool.is_verified ? (selectedSchool.verified_at ? formatDate(selectedSchool.verified_at) : 'Yes') : 'Not verified'],
-                ].map(([label, value]) => <div key={String(label)} className="rounded-xl border border-slate-200 bg-slate-50 p-3"><div className="text-xs text-slate-600">{label}</div><div className="font-bold mt-1">{value}</div></div>)}
+                ].map(([label, value]) => <div key={String(label)} className="rounded-xl border border-slate-200 vs-card p-3"><div className="text-xs text-slate-600">{label}</div><div className="font-bold mt-1">{value}</div></div>)}
               </div>
               <div className="grid md:grid-cols-2 gap-4 mb-5 text-sm">
                 <div><div className="text-xs mb-1 text-slate-600">SCHOOL ADMIN</div><div className="font-semibold">{selectedSchool.admin_name || '—'}</div><div className="text-slate-600">{selectedSchool.admin_mobile || ''}{selectedSchool.admin_email ? ` · ${selectedSchool.admin_email}` : ''}</div></div>

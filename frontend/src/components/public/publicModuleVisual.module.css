@@ -1,6 +1,6 @@
 .quickSection {
   padding: 26px 0 28px;
-  background: #fff;
+  background: var(--surface);
 }
 
 .quickGrid {
@@ -92,7 +92,7 @@
 /* Role pages keep capability cards distinct from their section surface. */
 .quickSection { background: #DCE5EF; }
 .quickCard {
-  background: #fff;
+  background: var(--surface);
   border-color: #91a5bc;
   box-shadow: 0 11px 25px rgba(13,27,62,.1);
 }
@@ -143,7 +143,7 @@
 
 /* Public role cards use the same bright surface as Home and Learning. */
 .quickCard,.metricCard,.metricError {
-  background: #FFFFFF;
+  background: var(--surface);
   border: 1px solid #AEBFD1;
   color: #14213D;
   box-shadow: 0 10px 24px rgba(13,27,62,.08);

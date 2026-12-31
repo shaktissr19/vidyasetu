@@ -67,7 +67,7 @@ export default function TeacherWorkflows() {
   <div className="rounded-2xl bg-[#243b63] p-6 text-white"><h1 className="text-2xl md:text-3xl font-bold">{admin?'Teacher reviews':'Content & teacher connections'}</h1><p className="mt-2 text-slate-100">Manage lessons, approvals and student connections in one place.</p></div>
   <p><Link className="btn-secondary" href={teacher||role==='SCHOOL_ADMIN'?'/school/overview':admin?'/admin/analytics':role==='PARENT'?'/parent/dashboard':'/student'}>Back to dashboard</Link></p>
   {message&&<p role="status" className="rounded-xl border border-blue-300 bg-blue-50 p-3">{message}</p>}
-  {teacher&&<section className="rounded-2xl border border-slate-300 bg-white p-5 space-y-4">
+  {teacher&&<section className="rounded-2xl border border-slate-300 vs-card p-5 space-y-4">
    <h2 className="text-xl font-bold">{editing?'Edit submission':'Create or upload content'}</h2>
    {err(options)}
    <form className="grid gap-3 md:grid-cols-2" onSubmit={(e:FormEvent)=>{e.preventDefault();save(true);}}>
@@ -82,8 +82,8 @@ export default function TeacherWorkflows() {
     <div className="md:col-span-2 flex flex-wrap gap-2"><button className="btn-primary" disabled={busy||!rights}>Submit for review</button><button type="button" className="btn-secondary" disabled={busy} onClick={()=>{const f=document.querySelector('form');if(f?.reportValidity()) save(false);}}>Save draft</button>{editing&&<button type="button" className="btn-secondary" onClick={()=>{setEditing('');setForm(empty);setFile(null);}}>Cancel edit</button>}</div>
    </form>
   </section>}
-  {(teacher||admin)&&<section className="rounded-2xl border border-slate-300 bg-white p-5 space-y-4"><h2 className="text-xl font-bold">{admin?'Content review queue':'My content'}</h2>{err(content)}
-   {content.isLoading?<p>Loading…</p>:!content.data?.length?<p>No submissions yet.</p>:content.data.map(c=><article key={c.id} className="rounded-xl border border-slate-300 bg-slate-50 p-4 space-y-2">
+  {(teacher||admin)&&<section className="rounded-2xl border border-slate-300 vs-card p-5 space-y-4"><h2 className="text-xl font-bold">{admin?'Content review queue':'My content'}</h2>{err(content)}
+   {content.isLoading?<p>Loading…</p>:!content.data?.length?<p>No submissions yet.</p>:content.data.map(c=><article key={c.id} className="rounded-xl border border-slate-300 vs-card p-4 space-y-2">
     <h3 className="font-bold text-lg">{c.title}</h3><p>{c.topic} · Class {c.grade_number} · {c.media_type} · <strong>{c.status}</strong>{admin?' · '+c.teacher_name:''}</p>
     {c.review_note&&<p>Review: {c.review_note}</p>}
     <button className="btn-secondary" disabled={busy} onClick={()=>preview(c.id)}>Preview</button>{notes['preview-'+c.id]&&<pre className="whitespace-pre-wrap">{notes['preview-'+c.id]}</pre>}
@@ -95,15 +95,15 @@ export default function TeacherWorkflows() {
     </div>}
    </article>)}
   </section>}
-  {(role==='STUDENT'||role==='SCHOOL_ADMIN')&&<section className="rounded-2xl border border-slate-300 bg-white p-5 space-y-3">
+  {(role==='STUDENT'||role==='SCHOOL_ADMIN')&&<section className="rounded-2xl border border-slate-300 vs-card p-5 space-y-3">
    <h2 className="text-xl font-bold">Request teacher connection</h2>{err(directory)}{role==='SCHOOL_ADMIN'&&err(pupils)}
    {role==='SCHOOL_ADMIN'&&<label>Student<select className={field} value={student} onChange={e=>setStudent(e.target.value)}><option value="">Select student</option>{pupils.data?.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label>}
    <label>Teacher<select className={field} value={selectedTeacher} onChange={e=>{setSelectedTeacher(e.target.value);setSubject('');}}><option value="">Select teacher</option>{directory.data?.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
    <label>Subject<select className={field} value={subject} onChange={e=>setSubject(e.target.value)}><option value="">Select subject</option>{directory.data?.find(p=>p.id===selectedTeacher)?.subjects?.map(s=><option key={s}>{s}</option>)}</select></label>
    <button className="btn-primary" disabled={busy||!selectedTeacher||!subject||(role==='SCHOOL_ADMIN'&&!student)} onClick={()=>run(()=>post('/connections',{teacherUserId:selectedTeacher,studentUserId:student||undefined,subjectCode:subject}))}>Request connection</button>
   </section>}
-  <section className="rounded-2xl border border-slate-300 bg-white p-5 space-y-4"><h2 className="text-xl font-bold">Student connections</h2>{err(connections)}
-   {connections.isLoading?<p>Loading…</p>:!connections.data?.length?<p>No connections yet.</p>:connections.data.map(c=><article key={c.id} className="rounded-xl bg-slate-50 border border-slate-300 p-4 space-y-2">
+  <section className="rounded-2xl border border-slate-300 vs-card p-5 space-y-4"><h2 className="text-xl font-bold">Student connections</h2>{err(connections)}
+   {connections.isLoading?<p>Loading…</p>:!connections.data?.length?<p>No connections yet.</p>:connections.data.map(c=><article key={c.id} className="rounded-xl vs-card border border-slate-300 p-4 space-y-2">
     <h3 className="font-bold">{c.student_name} · {c.teacher_name}</h3><p>{c.subject_code} · {c.status}</p>
     <p className="text-sm">Student {c.student_consented?'✓':'pending'} · Teacher {c.teacher_consented?'✓':'pending'} · School {c.school_id?(c.school_consented?'✓':'pending'):'not required'} · Guardian {c.guardian_required?(c.guardian_consented?'✓':'pending'):'not required'} · Platform {c.platform_approved?'✓':'pending'}</p>
     {c.review_note&&<p>{c.review_note}</p>}
@@ -117,7 +117,7 @@ export default function TeacherWorkflows() {
     </div>}
    </article>)}
   </section>
-  {admin&&<section className="rounded-2xl border border-slate-300 bg-white p-5 space-y-3"><h2 className="text-xl font-bold">Verify independent guardian</h2><p>Verify the relationship through your established identity process before linking accounts.</p>
+  {admin&&<section className="rounded-2xl border border-slate-300 vs-card p-5 space-y-3"><h2 className="text-xl font-bold">Verify independent guardian</h2><p>Verify the relationship through your established identity process before linking accounts.</p>
    <input className={field} placeholder="Student user ID" value={guardianStudent} onChange={e=>setGuardianStudent(e.target.value)}/><input className={field} placeholder="Guardian user ID" value={guardianUser} onChange={e=>setGuardianUser(e.target.value)}/>
    <label className="flex gap-2"><input type="checkbox" checked={verified} onChange={e=>setVerified(e.target.checked)}/> Relationship verified</label>
    <button className="btn-primary" disabled={busy||!verified||!guardianStudent||!guardianUser} onClick={()=>run(async()=>{await post('/guardians/verify',{studentUserId:guardianStudent,guardianUserId:guardianUser,verificationConfirmed:true});setVerified(false);})}>Link guardian</button>

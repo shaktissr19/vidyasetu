@@ -87,7 +87,7 @@ export default function ParentFeesPage() {
                           {t('रसीद', 'Receipt')}
                         </button>
                       ) : (
-                        <button className="text-xs font-semibold px-2 py-1 rounded-lg" style={{ background: 'var(--saffron-pale)', color: 'var(--saffron)' }}
+                        <button className="text-xs font-semibold px-2 py-1 rounded-lg" style={{ background: 'var(--saffron-pale)', color: 'var(--accent-ink)' }}
                           onClick={() => toast('Opening payment...')}>
                           {t('भुगतान', 'Pay')}
                         </button>

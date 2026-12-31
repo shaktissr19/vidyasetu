@@ -20,7 +20,7 @@ export function StatCard({ label, value, sub, accent = 'var(--saffron)', icon, o
       style={{ cursor: onClick ? 'pointer' : 'default', borderTop: `3px solid ${accent}`, minWidth: 0 }}
     >
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-        <p style={{ fontSize: '0.72rem', fontWeight: 700, color: dark ? '#C6D1E2' : 'var(--slate)', textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: 6 }}>
+        <p style={{ fontSize: '0.875rem', fontWeight: 700, color: dark ? '#C6D1E2' : 'var(--slate)', textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: 6 }}>
           {label}
         </p>
         {icon && <span style={{ fontSize: 18 }}>{icon}</span>}
@@ -28,7 +28,7 @@ export function StatCard({ label, value, sub, accent = 'var(--saffron)', icon, o
       <p style={{ fontFamily: "'Baloo 2', cursive", fontWeight: 800, fontSize: '1.6rem', color: dark ? '#FFFFFF' : 'var(--navy)', lineHeight: 1.1 }}>
         {value ?? '—'}
       </p>
-      {sub && <p style={{ fontSize: '0.72rem', color: dark ? '#B8C5D9' : 'var(--slate)', marginTop: 4 }}>{sub}</p>}
+      {sub && <p style={{ fontSize: '0.875rem', color: dark ? '#B8C5D9' : 'var(--slate)', marginTop: 4 }}>{sub}</p>}
     </div>
   );
 }
@@ -47,7 +47,7 @@ export function ProgressBar({ label, pct = 0, color = 'var(--saffron)', showPct 
     <div>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 5 }}>
         <span style={{ fontSize: '0.8rem', color: 'var(--navy)', fontWeight: 600 }}>{label}</span>
-        {showPct && <span style={{ fontSize: '0.72rem', color: 'var(--slate)', fontWeight: 700 }}>{safe}%</span>}
+        {showPct && <span style={{ fontSize: '0.875rem', color: 'var(--slate)', fontWeight: 700 }}>{safe}%</span>}
       </div>
       <div className="prog-track" style={{ height }}>
         <div className="prog-fill" style={{ width: `${safe}%`, background: color }} />
@@ -66,10 +66,10 @@ export function SectionHeader({ title, sub, children }: SectionHeaderProps) {
   return (
     <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12, marginBottom: 20 }}>
       <div>
-        <h1 style={{ fontFamily: "'Baloo 2', cursive", fontWeight: 800, fontSize: '1.35rem', color: 'var(--navy)', lineHeight: 1.2 }}>
+        <h1 style={{ fontFamily: "'Baloo 2', cursive", fontWeight: 800, fontSize: 'clamp(1.625rem, 2.1vw, 2rem)', color: 'var(--navy)', lineHeight: 1.2 }}>
           {title}
         </h1>
-        {sub && <p style={{ fontSize: '0.8rem', color: 'var(--slate)', marginTop: 3 }}>{sub}</p>}
+        {sub && <p style={{ fontSize: '1rem', fontWeight: 600, color: 'var(--slate)', marginTop: 3 }}>{sub}</p>}
       </div>
       {children && <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>{children}</div>}
     </div>
@@ -150,7 +150,7 @@ export function EmptyState({ icon = '📭', title, sub, action }: EmptyStateProp
       <p style={{ fontFamily: "'Baloo 2', cursive", fontWeight: 700, fontSize: '1rem', color: 'var(--navy)', marginBottom: 6 }}>
         {title}
       </p>
-      {sub && <p style={{ fontSize: '0.8rem', color: 'var(--slate)', marginBottom: 16 }}>{sub}</p>}
+      {sub && <p style={{ fontSize: '1rem', fontWeight: 600, color: 'var(--slate)', marginBottom: 16 }}>{sub}</p>}
       {action}
     </div>
   );
@@ -172,9 +172,9 @@ export function ActivityItem({ icon, title, sub, right, accent = 'var(--saffron-
       </div>
       <div style={{ flex: 1, minWidth: 0 }}>
         <p style={{ fontSize: '0.875rem', fontWeight: 600, color: 'var(--navy)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{title}</p>
-        {sub && <p style={{ fontSize: '0.72rem', color: 'var(--slate)', marginTop: 2 }}>{sub}</p>}
+        {sub && <p style={{ fontSize: '0.875rem', color: 'var(--slate)', marginTop: 2 }}>{sub}</p>}
       </div>
-      {right && <div style={{ flexShrink: 0, fontSize: '0.8rem', fontWeight: 700, color: 'var(--saffron)' }}>{right}</div>}
+      {right && <div style={{ flexShrink: 0, fontSize: '0.8rem', fontWeight: 700, color: 'var(--accent-ink)' }}>{right}</div>}
     </div>
   );
 }
@@ -250,12 +250,12 @@ export function LBRow({ rank, name = '', photo, xp, level, classLabel, isCurrent
       </div>
       <div style={{ flex: 1, minWidth: 0 }}>
         <p style={{ fontSize: '0.875rem', fontWeight: 700, color: 'var(--navy)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-          {name} {isCurrentUser && <span style={{ fontSize: '0.65rem', color: 'var(--saffron)' }}>YOU</span>}
+          {name} {isCurrentUser && <span style={{ fontSize: '0.65rem', color: 'var(--accent-ink)' }}>YOU</span>}
         </p>
         <p style={{ fontSize: '0.7rem', color: 'var(--slate)' }}>Class {classLabel} · Lv.{level}</p>
       </div>
       <div style={{ textAlign: 'right', flexShrink: 0 }}>
-        <p style={{ fontFamily: "'Baloo 2', cursive", fontWeight: 800, fontSize: '0.95rem', color: 'var(--saffron)' }}>{(xp || 0).toLocaleString('en-IN')}</p>
+        <p style={{ fontFamily: "'Baloo 2', cursive", fontWeight: 800, fontSize: '0.95rem', color: 'var(--accent-ink)' }}>{(xp || 0).toLocaleString('en-IN')}</p>
         <p style={{ fontSize: '0.65rem', color: 'var(--slate)' }}>XP</p>
       </div>
     </div>

@@ -104,7 +104,7 @@ export default function MySyllabus({ embedded = false }: { embedded?: boolean })
             {(['VIDEO','AUDIO','READ','PRACTICE','INTERACTIVE','IMAGE'] as const).map(format=>{
               const matches=format==='READ'?topic.assets?.filter(a=>['ARTICLE','PDF','DOCUMENT','WORKSHEET','QUESTION_PAPER'].includes(a.asset_kind)):format==='PRACTICE'?[]:topic.assets?.filter(a=>a.asset_kind===format);
               const tests=format==='PRACTICE'?topic.assessments:undefined;
-              return <div className="mt-3 rounded-lg bg-slate-50 p-3" key={format}><h5 className="font-semibold">{format==='READ'?'Read':format==='AUDIO'?'Listen':format==='VIDEO'?'Watch':format==='PRACTICE'?'Practice':format==='IMAGE'?'Explore':'Interact'}</h5>
+              return <div className="mt-3 rounded-lg vs-card p-3" key={format}><h5 className="font-semibold">{format==='READ'?'Read':format==='AUDIO'?'Listen':format==='VIDEO'?'Watch':format==='PRACTICE'?'Practice':format==='IMAGE'?'Explore':'Interact'}</h5>
                 {tests?.length ? (
                   tests.map(test => <p key={test.id} className="mt-1">{test.locked ? <span>🔒 {test.title} · Subscription required</span> : test.public_slug ? <Link className="underline" href={'/learn/practice/' + test.public_slug}>{test.title} →</Link> : <span>{test.title}</span>}</p>)
                 ) : matches?.length ? (
@@ -116,7 +116,7 @@ export default function MySyllabus({ embedded = false }: { embedded?: boolean })
             <Link className="mt-3 inline-flex rounded-lg border px-3 py-2 text-sm font-semibold" href={`/student?section=doubts&topicId=${encodeURIComponent(topic.id)}&topicTitle=${encodeURIComponent(topic.title)}`}>Ask a doubt about this topic</Link>
           </article>)}</div>
         </section>)}
-      </div> : <p className="mt-4 rounded-lg bg-slate-50 p-4">No verified topic list has been published for this subject yet.</p>}
+      </div> : <p className="mt-4 rounded-lg vs-card p-4">No verified topic list has been published for this subject yet.</p>}
       <h3 className="mt-6 text-lg font-bold">Source documents</h3>
       {selectedSubject.documents.length ? <ul className="mt-2 divide-y">{selectedSubject.documents.map(doc => <li className="py-3" key={doc.id}>
         <div className="font-semibold">{doc.title} <span className="text-sm font-normal">· {doc.academic_year}</span></div>
@@ -137,7 +137,7 @@ export default function MySyllabus({ embedded = false }: { embedded?: boolean })
           <span className="mt-2 block text-sm text-slate-600">{subject.topics.length} verified topics · {subject.documents.length} source documents · {data.subjectProgress?.[subject.id]?.percent||0}% complete</span>
           <span className="mt-3 block font-semibold text-orange-700">{subject.topics.length || subject.documents.length ? 'Open syllabus →' : 'Syllabus not published yet →'}</span>
         </button>)}</div>
-        {boardWideDocuments.length > 0 && <div className="mt-6 rounded-xl bg-slate-50 p-4"><h3 className="font-bold">Board-wide documents</h3><ul className="mt-2 list-inside list-disc">{boardWideDocuments.map(doc => <li key={doc.id}><a className="underline" href={doc.source_url} target="_blank" rel="noopener noreferrer">{doc.title} · {doc.academic_year} ↗</a></li>)}</ul></div>}
+        {boardWideDocuments.length > 0 && <div className="mt-6 rounded-xl vs-card p-4"><h3 className="font-bold">Board-wide documents</h3><ul className="mt-2 list-inside list-disc">{boardWideDocuments.map(doc => <li key={doc.id}><a className="underline" href={doc.source_url} target="_blank" rel="noopener noreferrer">{doc.title} · {doc.academic_year} ↗</a></li>)}</ul></div>}
         {data.version && <p className="mt-4 text-sm">Verified syllabus: {data.version.title} · {data.summary?.coveredTopics || 0} subjects/topics with learning materials</p>}
       </section>}
     </>}

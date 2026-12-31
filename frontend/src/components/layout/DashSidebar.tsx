@@ -52,10 +52,10 @@ export default function DashSidebar({
             display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 18,
           }}>{profile.avatar || '👤'}</div>
           <div style={{ minWidth: 0 }}>
-            <p style={{ fontSize: '0.8rem', fontWeight: 700, color: 'white', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+            <p style={{ fontSize: '1rem', fontWeight: 700, color: 'white', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
               {profile.name || user?.name || 'User'}
             </p>
-            <p style={{ fontSize: '0.65rem', color: 'rgba(255,255,255,0.4)', marginTop: 1 }}>
+            <p style={{ fontSize: '0.875rem', fontWeight: 600, color: '#D4E3F5', marginTop: 1 }}>
               {profile.subtitle || ''}
             </p>
           </div>
@@ -64,7 +64,7 @@ export default function DashSidebar({
           <div style={{
             display: 'inline-block', padding: '2px 8px', borderRadius: 20,
             background: `${accentColor}22`, border: `1px solid ${accentColor}44`,
-            fontSize: '0.65rem', fontWeight: 700, color: accentColor,
+            fontSize: '0.8125rem', fontWeight: 700, color: '#FFD0A8',
           }}>{profile.badge}</div>
         )}
       </div>

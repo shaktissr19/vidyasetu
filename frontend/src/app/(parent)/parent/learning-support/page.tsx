@@ -42,10 +42,10 @@ export default function ParentLearningSupportPage() {
         <h2 className="font-display font-bold text-xl mt-2" style={{ color:'var(--navy)' }}>{data.student.name}</h2>
         <p className="mt-3 leading-7" style={{ color:'var(--slate)' }}>{data.weeklyBrief}</p>
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mt-5">
-          <div className="p-3 rounded-xl bg-white"><b className="text-xl">{data.diagnostics.summary.strongConcepts}</b><div className="text-xs">{t('मजबूत कॉन्सेप्ट','Strong concepts')}</div></div>
-          <div className="p-3 rounded-xl bg-white"><b className="text-xl" style={{ color:'#B42318' }}>{data.diagnostics.summary.needsSupport}</b><div className="text-xs">{t('सहायता चाहिए','Need support')}</div></div>
-          <div className="p-3 rounded-xl bg-white"><b className="text-xl" style={{ color:'#9A6500' }}>{data.diagnostics.summary.reviewDue}</b><div className="text-xs">{t('रिवीजन बाकी','Review due')}</div></div>
-          <div className="p-3 rounded-xl bg-white"><b className="text-xl">{data.interventionSummary.active}</b><div className="text-xs">{t('सक्रिय सपोर्ट','Active support')}</div></div>
+          <div className="p-3 rounded-xl vs-card"><b className="text-xl">{data.diagnostics.summary.strongConcepts}</b><div className="text-xs">{t('मजबूत कॉन्सेप्ट','Strong concepts')}</div></div>
+          <div className="p-3 rounded-xl vs-card"><b className="text-xl" style={{ color:'#B42318' }}>{data.diagnostics.summary.needsSupport}</b><div className="text-xs">{t('सहायता चाहिए','Need support')}</div></div>
+          <div className="p-3 rounded-xl vs-card"><b className="text-xl" style={{ color:'#9A6500' }}>{data.diagnostics.summary.reviewDue}</b><div className="text-xs">{t('रिवीजन बाकी','Review due')}</div></div>
+          <div className="p-3 rounded-xl vs-card"><b className="text-xl">{data.interventionSummary.active}</b><div className="text-xs">{t('सक्रिय सपोर्ट','Active support')}</div></div>
         </div>
       </div>
 
