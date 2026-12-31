@@ -1,6 +1,7 @@
 import { Router, type RequestHandler } from 'express';
 import { z } from 'zod';
 import * as ctrl from '../controllers/school.controller';
+import * as parentMessages from '../controllers/teacherParentMessages.controller';
 import * as teacherCtrl from '../controllers/teacherSchool.controller';
 import * as enrollmentCtrl from '../controllers/enrollment.controller';
 import { authenticate, authorize } from '../middleware/auth.middleware';
@@ -11,6 +12,12 @@ const router = Router();
 
 router.use(authenticate);
 router.use(authorize('SCHOOL_ADMIN', 'SUPER_ADMIN', 'TEACHER'));
+
+const teacherOnly = authorize('TEACHER');
+const teacherMessageParams = z.object({studentId: z.string().uuid(), parentId: z.string().uuid()});
+router.get('/teacher-parent-messages', teacherOnly, parentMessages.list);
+router.get('/teacher-parent-messages/:studentId/:parentId', teacherOnly, validate(teacherMessageParams, 'params'), parentMessages.conversation);
+router.post('/teacher-parent-messages/:studentId/:parentId', teacherOnly, validate(teacherMessageParams, 'params'), validate(z.object({body: z.string().trim().min(2).max(1000)})), parentMessages.reply);
 
 const adminOnly = authorize('SCHOOL_ADMIN', 'SUPER_ADMIN');
 const teacherAware = (teacherHandler: RequestHandler, adminHandler: RequestHandler): RequestHandler =>

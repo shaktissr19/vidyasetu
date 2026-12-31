@@ -6,10 +6,11 @@ import { useParentChildContext } from '@/hooks/useParentChildContext';
 import { getChildAchievements } from '@/services/parentWorkflowService';
 import useLanguageStore from '@/store/languageStore';
 import { formatDate } from '@/utils/formatters';
+import { apiErrorText } from '@/utils/errors';
 
 export default function ParentAchievementsPage() {
   const { t } = useLanguageStore();
-  const { children, selectedChildId, selectedChild, setSelectedChildId, isLoading: childrenLoading } = useParentChildContext();
+  const { children, selectedChildId, selectedChild, setSelectedChildId, isLoading: childrenLoading, isError: childrenError, refetchChildren } = useParentChildContext();
 
   const achievementsQuery = useQuery({
     queryKey: ['parent-achievements', selectedChildId],
@@ -40,7 +41,7 @@ export default function ParentAchievementsPage() {
         className="mb-5"
       />
 
-      {selectedChild && (
+      {selectedChild && achievementsQuery.isSuccess && (
         <div className="grid grid-cols-2 md:grid-cols-3 gap-4 mb-5">
           <div className="card"><div className="text-xs" style={{ color: 'var(--slate)' }}>{t('कुल भागीदारी', 'Total participation')}</div><div className="text-2xl font-extrabold" style={{ color: 'var(--forest)' }}>{achievements.length}</div></div>
           <div className="card"><div className="text-xs" style={{ color: 'var(--slate)' }}>{t('पूर्ण परिणाम', 'Completed results')}</div><div className="text-2xl font-extrabold" style={{ color: 'var(--navy)' }}>{completed.length}</div></div>
@@ -50,7 +51,7 @@ export default function ParentAchievementsPage() {
 
       {childrenLoading || achievementsQuery.isLoading ? (
         <div className="grid md:grid-cols-2 gap-4">{[0, 1, 2, 3].map((item) => <div key={item} className="skeleton h-44 rounded-xl" />)}</div>
-      ) : !selectedChild ? (
+      ) : childrenError ? (<div role="alert" className="card">Could not load linked children. <button className="btn-outline" onClick={() => refetchChildren()}>Retry</button></div>) : achievementsQuery.isError ? (<div role="alert" className="card">{apiErrorText(achievementsQuery.error, 'Could not load achievements')} <button className="btn-outline" onClick={() => achievementsQuery.refetch()}>Retry</button></div>) : !selectedChild ? (
         <div className="card text-center py-10" style={{ color: 'var(--slate)' }}>{t('कोई लिंक किया हुआ बच्चा नहीं मिला', 'No linked child found')}</div>
       ) : achievements.length === 0 ? (
         <div className="card text-center py-10" style={{ color: 'var(--slate)' }}>{t('अभी कोई प्रतियोगिता भागीदारी नहीं है', 'No competition participation yet')}</div>

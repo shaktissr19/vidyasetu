@@ -15,7 +15,7 @@ export default function ParentDiagnosticPanel({ studentId }: { studentId: string
   });
 
   if (diagnosticQ.isLoading) return <div className="card"><div className="skeleton h-44 rounded-xl" /></div>;
-  if (diagnosticQ.isError) return <div className="card" style={{ color: '#B42318' }}>{apiErrorText(diagnosticQ.error, 'Could not load learning diagnostic guidance')}</div>;
+  if (diagnosticQ.isError) return <div role="alert" className="card" style={{ color: '#B42318' }}>{apiErrorText(diagnosticQ.error, 'Could not load learning diagnostic guidance')} <button className="btn-outline" onClick={() => diagnosticQ.refetch()}>Retry</button></div>;
   const data = diagnosticQ.data;
   if (!data) return null;
 

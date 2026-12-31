@@ -9,6 +9,7 @@ import { timeAgo } from '@/utils/formatters';
 import useLanguageStore from '@/store/languageStore';
 import useAuthStore from '@/store/authStore';
 import toast from 'react-hot-toast';
+import { apiErrorText } from '@/utils/errors';
 
 export default function MessagesPage() {
   const { t } = useLanguageStore();
@@ -18,7 +19,7 @@ export default function MessagesPage() {
   const [msgText, setMsgText] = useState('');
   const bottomRef = useRef<HTMLDivElement | null>(null);
 
-  const { data: teacher } = useQuery({
+  const teacherQ = useQuery({
     queryKey: ['parent-child-teacher', selectedChildId],
     queryFn: async () => {
       if (!selectedChildId) throw new Error('No child selected');
@@ -27,7 +28,7 @@ export default function MessagesPage() {
     enabled: !!selectedChildId,
   });
 
-  const { data: messages = [], isLoading } = useQuery({
+  const messagesQ = useQuery({
     queryKey: ['parent-messages', selectedChildId],
     queryFn: async () => {
       if (!selectedChildId) throw new Error('No child selected');
@@ -37,13 +38,15 @@ export default function MessagesPage() {
     refetchInterval: 15000,
   });
 
+  const teacher = teacherQ.data;
+  const messages = messagesQ.data || [];
+  const { isLoading } = messagesQ;
+  useEffect(() => { setMsgText(''); }, [selectedChildId]);
+
   const sendMut = useMutation({
-    mutationFn: async () => {
-      if (!selectedChildId) throw new Error('No child selected');
-      return sendMessage(selectedChildId, msgText.trim());
-    },
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['parent-messages', selectedChildId] });
+    mutationFn: async ({studentId, text}: {studentId:string; text:string}) => sendMessage(studentId, text),
+    onSuccess: (_response, variables) => {
+      qc.invalidateQueries({ queryKey: ['parent-messages', variables.studentId] });
       setMsgText('');
       toast.success(`📩 ${t('संदेश भेज दिया गया', 'Message sent')}`);
     },
@@ -59,7 +62,7 @@ export default function MessagesPage() {
       <ParentChildSwitcher
         children={children}
         selectedChildId={selectedChildId}
-        onSelect={setSelectedChildId}
+        onSelect={(childId) => { setMsgText(''); setSelectedChildId(childId); }}
         className="mb-4"
       />
 
@@ -69,13 +72,14 @@ export default function MessagesPage() {
             <div className="w-9 h-9 rounded-full flex items-center justify-center text-xl" style={{ background: 'rgba(255,255,255,0.2)' }}>👩‍🏫</div>
             <div className="flex-1">
               <p className="font-bold text-sm text-white">{teacher?.name || t('कक्षा शिक्षक', 'Class Teacher')}</p>
-              <p className="text-xs" style={{ color: 'rgba(255,255,255,0.65)' }}>{t('आमतौर पर 24 घंटे में जवाब देते हैं', 'Usually replies within 24 hours')}</p>
+              <p className="text-xs" style={{ color: '#fff' }}>{t('कक्षा शिक्षक', 'Class Teacher')}</p>
             </div>
             {teacher?.mobile && <span className="text-xs" style={{ color: 'rgba(255,255,255,0.7)' }}>📱 {teacher.mobile}</span>}
           </div>
 
           <div className="flex-1 overflow-y-auto p-4 flex flex-col gap-3">
-            {isLoading ? <div className="flex-1 flex items-center justify-center"><div className="text-sm" style={{ color: 'var(--slate)' }}>Loading...</div></div>
+            {teacherQ.isError && <div role="alert">{apiErrorText(teacherQ.error, 'Could not load the class teacher')} <button className="btn-outline" onClick={() => teacherQ.refetch()}>Retry</button></div>}
+            {messagesQ.isError ? <div role="alert">{apiErrorText(messagesQ.error, 'Could not load messages')} <button className="btn-outline" onClick={() => messagesQ.refetch()}>Retry</button></div> : isLoading ? <div className="flex-1 flex items-center justify-center"><div className="text-sm" style={{ color: 'var(--slate)' }}>Loading...</div></div>
               : messages.length === 0 ? (
                 <div className="flex-1 flex flex-col items-center justify-center text-center">
                   <div className="text-4xl mb-3">💬</div>
@@ -102,12 +106,12 @@ export default function MessagesPage() {
           </div>
 
           <div className="p-3 flex gap-2" style={{ borderTop: '1.5px solid var(--border)' }}>
-            <input value={msgText} onChange={(e) => setMsgText(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && !e.shiftKey && msgText.trim() && teacher && sendMut.mutate()}
-              placeholder={teacher ? `${t('संदेश लिखें', 'Type your message to')} ${teacher.name}...` : t('कक्षा शिक्षक उपलब्ध नहीं है', 'No class teacher assigned yet')}
-              disabled={!teacher}
+            <input value={msgText} onChange={(e) => setMsgText(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && !e.shiftKey && msgText.trim().length >= 2 && teacher && !sendMut.isPending && sendMut.mutate({studentId: selectedChildId!, text: msgText.trim()})}
+              maxLength={1000} placeholder={teacher ? `${t('संदेश लिखें', 'Type your message to')} ${teacher.name}...` : t('कक्षा शिक्षक उपलब्ध नहीं है', 'No class teacher assigned yet')}
+              disabled={!teacher || sendMut.isPending}
               className="input flex-1" />
-            <button onClick={() => msgText.trim() && teacher && sendMut.mutate()} disabled={!msgText.trim() || !teacher || sendMut.isPending}
-              className="btn-green px-4" style={{ opacity: !msgText.trim() || !teacher ? 0.5 : 1 }}>↗</button>
+            <button onClick={() => msgText.trim().length >= 2 && teacher && !sendMut.isPending && sendMut.mutate({studentId: selectedChildId!, text: msgText.trim()})} disabled={msgText.trim().length < 2 || !teacher || sendMut.isPending}
+              aria-label="Send message" className="btn-green px-4" style={{ opacity: !msgText.trim() || !teacher ? 0.5 : 1 }}>↗</button>
           </div>
         </div>
       )}

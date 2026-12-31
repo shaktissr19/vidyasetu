@@ -7,12 +7,13 @@ import { useParentChildContext } from '@/hooks/useParentChildContext';
 import { getChildHomework, type ParentHomeworkStatus } from '@/services/parentWorkflowService';
 import useLanguageStore from '@/store/languageStore';
 import { formatDate } from '@/utils/formatters';
+import { apiErrorText } from '@/utils/errors';
 
 const FILTERS: Array<'ALL' | ParentHomeworkStatus> = ['ALL', 'PENDING', 'SUBMITTED', 'REVIEWED'];
 
 export default function ParentHomeworkPage() {
   const { t } = useLanguageStore();
-  const { children, selectedChildId, selectedChild, setSelectedChildId, isLoading: childrenLoading } = useParentChildContext();
+  const { children, selectedChildId, selectedChild, setSelectedChildId, isLoading: childrenLoading, isError: childrenError, refetchChildren } = useParentChildContext();
   const [filter, setFilter] = useState<'ALL' | ParentHomeworkStatus>('ALL');
 
   const homeworkQuery = useQuery({
@@ -64,7 +65,7 @@ export default function ParentHomeworkPage() {
         <div className="grid md:grid-cols-2 gap-4">
           {[0, 1, 2, 3].map((item) => <div key={item} className="skeleton h-40 rounded-xl" />)}
         </div>
-      ) : !selectedChild ? (
+      ) : childrenError ? (<div role="alert" className="card">Could not load linked children. <button className="btn-outline" onClick={() => refetchChildren()}>Retry</button></div>) : homeworkQuery.isError ? (<div role="alert" className="card">{apiErrorText(homeworkQuery.error, 'Could not load homework')} <button className="btn-outline" onClick={() => homeworkQuery.refetch()}>Retry</button></div>) : !selectedChild ? (
         <div className="card text-center py-10" style={{ color: 'var(--slate)' }}>{t('कोई लिंक किया हुआ बच्चा नहीं मिला', 'No linked child found')}</div>
       ) : homework.length === 0 ? (
         <div className="card text-center py-10" style={{ color: 'var(--slate)' }}>{t('इस फ़िल्टर में कोई होमवर्क नहीं है', 'No homework in this filter')}</div>
@@ -80,7 +81,7 @@ export default function ParentHomeworkPage() {
                     <div className="text-xs font-bold uppercase" style={{ color: 'var(--slate)' }}>{item.subject_name || item.subject_code}</div>
                     <h2 className="font-display font-bold text-base" style={{ color: 'var(--navy)' }}>{item.title}</h2>
                   </div>
-                  <span className="text-xs font-bold px-2 py-1 rounded-lg" style={{ color: statusColor, background: `${statusColor}12` }}>
+                  <span className="text-xs font-bold px-2 py-1 rounded-lg" style={{ color: statusColor, background: 'var(--card-inset)' }}>
                     {overdue ? t('समय पार', 'Overdue') : item.learner_status}
                   </span>
                 </div>
