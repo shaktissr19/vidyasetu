@@ -28,6 +28,7 @@ before(async () => {
     CREATE TABLE teachers(id uuid,user_id uuid,school_id uuid,status text,employee_id text,designation text);
     CREATE TABLE teacher_assignments(id uuid,teacher_id uuid,school_id uuid,class_id uuid,subject_code text,academic_year text,is_class_teacher boolean);
     CREATE TABLE subjects(code text PRIMARY KEY,name text,name_hi text);
+    CREATE TABLE attendance_monthly_summary(student_id uuid,year int,month int,working_days int,present_days int,absent_days int,late_days int,half_days int,percentage numeric);
     CREATE TABLE announcements(id uuid,school_id uuid,created_by uuid,target_roles text[],target_classes text[],published_at timestamptz,expires_at timestamptz,is_pinned boolean,title text,body text);
     CREATE TABLE notifications(reference_id uuid,type text);
   `);
@@ -69,6 +70,19 @@ test('teacher results and student detail are limited to assigned class and subje
   const detail = await teacherService.getTeacherResultDetail(id(1),id(50),id(100));
   assert.deepEqual(detail.students.map(r=>r.class_id),[id(11)]);
   assert.equal((await teacherService.getTeacherResultDetail(id(1),id(50),id(100),undefined,undefined,undefined,id(12))).students.length,0);
+});
+test('teacher student details show only assigned subject and school results',async()=>{
+ await db.query("INSERT INTO exams(id,school_id,title,total_questions,marks_per_question,start_time,end_time,status,subject_codes,class_names) VALUES($1,$2,'Other subject',10,10,NOW(),NOW()+interval '1 hour','COMPLETED',ARRAY['SCI'],ARRAY['8'])",[id(103),id(1)]);
+ await db.query("INSERT INTO exam_attempts(id,exam_id,student_id,school_id,status,total_marks,submitted_at) VALUES($1,$2,$3,$4,'SCORED',50,NOW())",[id(104),id(103),id(31),id(1)]);
+ const detail=await teacherService.getAssignedStudentDetail(id(1),id(50),id(31));
+ assert.deepEqual(detail.results.map(r=>r.id),[id(100)]);
+ await assert.rejects(teacherService.getAssignedStudentDetail(id(1),id(50),id(32)), /scope/);
+});
+test('teacher assignments exclude old academic years',async()=>{
+ await db.query("INSERT INTO teacher_assignments VALUES($1,$2,$3,$4,'MATH','2025-26',true)",[id(53),id(51),id(1),id(14)]);
+ const context=await teacherService.getTeacherContext(id(1),id(50));
+ assert.deepEqual(context.assignments.map(x=>x.class_id),[id(11)]);
+ await assert.rejects(teacherService.assertTeacherClassAccess(id(1),id(50),id(14)),/assigned/);
 });
 test('teacher announcement feed excludes parent-only, other classes, expired and other school notices',async()=>{
   const rows=await service.getAnnouncements(id(1),['8']);
