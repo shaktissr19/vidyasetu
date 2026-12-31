@@ -41,9 +41,9 @@ const ADMIN_MENU = (t: Translate) => [
 
 const TEACHER_MENU = (t: Translate) => [
   { section: 'Daily work', href: '/school/overview', icon: '🏠', label: t('ओवरव्यू', 'Dashboard'), exact: true },
-  { href: '/school/students', icon: '👨‍🎓', label: t('छात्र', 'Students') },
-  { href: '/school/staff', icon: '🧑‍💼', label: t('मेरी उपस्थिति और छुट्टी', 'My Attendance & Leave') },
-  { href: '/teacher-workflows', icon: '📤', label: t('शिक्षक सामग्री और छात्र', 'Content & connections') },
+  { href: '/school/students', icon: '👨‍🎓', label: t('मेरे छात्र', 'My Students') },
+  { href: '/school/staff', icon: '🧑‍💼', label: t('मेरी उपस्थिति', 'My Attendance') },
+  { href: '/school/my-content', icon: '📤', label: t('मेरी सामग्री', 'My Content') },
   { section: 'Teaching & learning', href: '/school/academic-workspace', icon: '🎯', label: t('अकादमिक वर्कस्पेस', 'Academic Workspace') },
   { href: '/school/learning-insights', icon: '🧭', label: t('लर्निंग इनसाइट्स', 'Learning Insights') },
   { href: '/school/learning-reviews', icon: '📚', label: t('लर्निंग समीक्षा', 'Learning Reviews') },

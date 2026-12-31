@@ -204,7 +204,7 @@ export async function governanceOptions() {
 
 export async function reviewerWorkspace(userId:string) {
   const {rows}=await query(`SELECT DISTINCT sc.id AS class_id,sc.class_name,sc.section,cs.subject_code,sub.name AS subject_name,
-    ct.id AS topic_id,ct.title AS topic,cc.title AS chapter,COALESCE(scc.status,'NOT_COVERED') AS teacher_status
+    ct.id AS topic_id,ct.title AS topic,cc.title AS chapter,cu.sort_order AS unit_sort_order,ct.sort_order AS topic_sort_order,COALESCE(scc.status,'NOT_COVERED') AS teacher_status
     FROM teachers t JOIN teacher_assignments ta ON ta.teacher_id=t.id AND ta.school_id=t.school_id
     JOIN school_classes sc ON sc.id=ta.class_id AND sc.school_id=ta.school_id AND sc.is_active=TRUE
     JOIN schools sch ON sch.id=t.school_id
@@ -215,7 +215,7 @@ export async function reviewerWorkspace(userId:string) {
     JOIN curriculum_units cu ON cu.curriculum_subject_id=cs.id JOIN curriculum_topics ct ON ct.curriculum_unit_id=cu.id AND ct.is_retired=FALSE
     LEFT JOIN curriculum_chapters cc ON cc.id=ct.chapter_id
     LEFT JOIN syllabus_class_coverage scc ON scc.school_id=sc.school_id AND scc.class_name=egl.code AND scc.section=COALESCE(sc.section,'') AND scc.topic_id=ct.id
-    WHERE t.user_id=$1::uuid AND t.status='ACTIVE' ORDER BY sc.class_name,sc.section,subject_name,cu.sort_order,ct.sort_order`,[userId]);
+    WHERE t.user_id=$1::uuid AND t.status='ACTIVE' ORDER BY sc.class_name,sc.section,subject_name,unit_sort_order,topic_sort_order`,[userId]);
   return rows;
 }
 

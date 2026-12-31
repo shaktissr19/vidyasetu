@@ -43,6 +43,7 @@ function TeacherStaffWorkspace() {
   const [year, setYear] = useState(now.getFullYear());
   const [month, setMonth] = useState(now.getMonth() + 1);
   const [form, setForm] = useState({ startDate: '', endDate: '', reason: '' });
+  const [teacherTab, setTeacherTab] = useState<'attendance' | 'leave'>('attendance');
 
   const leavesQ = useQuery({ queryKey: ['staff-my-leaves'], queryFn: () => getMyStaffLeaves().then((r) => r.data.data || []) });
   const attendanceQ = useQuery({ queryKey: ['staff-my-attendance', year, month], queryFn: () => getMyStaffAttendance(year, month).then((r) => r.data.data) });
@@ -72,7 +73,11 @@ function TeacherStaffWorkspace() {
   }
 
   return <div className="animate-fade-up">
-    <SectionHeader title="👩‍🏫 My Attendance & Leave" sub="Your dated School attendance, leave requests and School calendar" />
+    <SectionHeader title="👩‍🏫 My Attendance" sub="Your attendance, leave requests and school calendar" />
+    <div className="flex gap-2 mb-5" role="tablist" aria-label="My attendance">
+      {(['attendance','leave'] as const).map(tab=><button key={tab} role="tab" aria-selected={teacherTab===tab} className={teacherTab===tab?'btn-primary':'btn-outline'} onClick={()=>setTeacherTab(tab)}>{tab==='attendance'?'Attendance':'Leave'}</button>)}
+    </div>
+    {teacherTab==='attendance'&&<>
 
     <div className="grid md:grid-cols-4 gap-3 mb-5">
       {[
@@ -83,6 +88,8 @@ function TeacherStaffWorkspace() {
       ].map(([label, value, color]) => <div className="card" key={String(label)}><div className="text-xs font-bold" style={{ color: 'var(--slate)' }}>{label}</div><div className="text-2xl font-display font-bold mt-1" style={{ color: String(color) }}>{value}</div><div className="text-xs mt-1" style={{ color: 'var(--slate)' }}>{monthLabel}</div></div>)}
     </div>
 
+    </>}
+    {teacherTab==='leave'&&<>
     <div className="grid lg:grid-cols-[1fr_1.2fr] gap-5 mb-5">
       <div className="card">
         <h3 className="font-display font-bold mb-3" style={{ color: 'var(--navy)' }}>Request Leave</h3>
@@ -104,10 +111,11 @@ function TeacherStaffWorkspace() {
       {leavesQ.isLoading ? <TableSkeleton rows={4} cols={5} /> : <div className="overflow-x-auto"><table className="tbl"><thead><tr><th>Dates</th><th>Reason</th><th>Status</th><th>Review</th><th></th></tr></thead><tbody>{(leavesQ.data || []).map((leave) => <tr key={leave.id}><td>{dateText(leave.start_date)}{leave.end_date !== leave.start_date ? ` – ${dateText(leave.end_date)}` : ''}</td><td className="max-w-xs">{leave.reason}</td><td><LeaveBadge status={leave.status} /></td><td>{leave.review_note || '—'}</td><td>{leave.status === 'PENDING' && <button className="text-xs font-bold" style={{ color: '#C62828' }} disabled={cancelLeave.isPending} onClick={() => cancelLeave.mutate(leave.id)}>Cancel</button>}</td></tr>)}</tbody></table>{!leavesQ.data?.length && <div className="py-8 text-center" style={{ color: 'var(--slate)' }}>No leave requests yet.</div>}</div>}
     </div>
 
-    <div className="card">
+    </>}
+    {teacherTab==='attendance'&&<div className="card">
       <div className="flex items-center justify-between mb-3"><h3 className="font-display font-bold" style={{ color: 'var(--navy)' }}>My Attendance · {monthLabel}</h3><div className="flex gap-2"><button className="btn-ghost" onClick={() => moveMonth(-1)}>←</button><button className="btn-ghost" onClick={() => moveMonth(1)}>→</button></div></div>
       {attendanceQ.isLoading ? <TableSkeleton rows={5} cols={3} /> : <div className="overflow-x-auto"><table className="tbl"><thead><tr><th>Date</th><th>Status</th><th>Remark</th></tr></thead><tbody>{(attendanceQ.data?.records || []).map((row) => <tr key={row.date}><td>{dateText(row.date)}</td><td><b style={{ color: STATUS_COLOR[row.status] || 'var(--navy)' }}>{row.status.replaceAll('_', ' ')}</b></td><td>{row.remark || '—'}</td></tr>)}</tbody></table>{!attendanceQ.data?.records.length && <div className="py-8 text-center" style={{ color: 'var(--slate)' }}>No attendance recorded for this month yet.</div>}</div>}
-    </div>
+    </div>}
   </div>;
 }
 

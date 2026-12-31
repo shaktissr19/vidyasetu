@@ -108,3 +108,18 @@
   .stat { transition:none; }
 }
 @media print { .report { background: white !important; color: #14213d !important; } }
+
+.profileName, .profileMeta { overflow-wrap: anywhere; }
+.profileMeta, .navLabel { color: #E4EFFC; }
+.navLabel { font-size: 14px; font-weight: 800; }
+.main {
+  margin-left: var(--student-sidebar-width, 286px);
+  width: calc(100% - var(--student-sidebar-width, 286px));
+}
+.table th { background: #243B63; color: #fff; }
+.table tbody tr:nth-child(odd) { background: #E8EFF8; }
+.table tbody tr:nth-child(even) { background: #F5F7FB; }
+@media (max-width: 1100px), print {
+  .sidebar { width: min(286px, 86vw) !important; }
+  .main { margin-left: 0; width: 100%; }
+}
