@@ -14,7 +14,7 @@ const TREND_LABEL: Record<ParentSubjectPerformance['trend'], { label: string; co
   IMPROVING: { label: '↑ Improving', color: 'var(--forest)' },
   STEADY: { label: '→ Steady', color: 'var(--slate)' },
   DECLINING: { label: '↓ Needs attention', color: '#C62828' },
-  NEW: { label: 'New', color: 'var(--saffron)' },
+  NEW: { label: 'New', color: 'var(--accent-ink)' },
 };
 
 const MASTERY_LABEL: Record<LearningMasteryState, { label: string; bg: string; color: string }> = {

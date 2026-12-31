@@ -15,17 +15,19 @@
   --navy:          #0D1B3E;
   --navy-mid:      #1A2F5E;
   --white:         #FAFAF8;
-  --page-bg:       #F3F6FA;
-  --surface:       #FFFFFF;
-  --surface-muted: #F8FAFC;
-  --surface-border:#D9E2EE;
+  --page-bg:       #E2E9F2;
+  --surface:       #CCD9E9;
+  --card-inset:    #D6E2F0;
+  --surface-muted: #D6E2F0;
+  --surface-border:#A8BBD1;
   --border:        #E2E4EC;
-  --slate:         #5A6278;
+  --slate:         #354B65;
+  --accent-ink:    #943B00;
   --gold:          #F5C518;
   --radius:        14px;
   --shadow:        0 5px 18px rgba(13,27,62,0.075);
   --surface-shadow:0 4px 16px rgba(13,27,62,0.06);
-  --public-card-bg: #FFFFFF;
+  --public-card-bg: #CCD9E9;
   --public-card-border: #AEBFD1;
   --public-card-ink: #14213D;
   --public-card-muted: #40516A;
@@ -40,9 +42,9 @@ body { font-family: 'Noto Sans', sans-serif; background: var(--page-bg); color: 
 .dash-layout { display: flex; height: calc(100dvh - var(--dashboard-topbar-height, 61px)); overflow: hidden; }
 .dash-sidebar { width: 240px; flex-shrink: 0; background: var(--navy); overflow-y: auto; padding: 16px 0; scrollbar-width: none; }
 .dash-sidebar::-webkit-scrollbar { display: none; }
-.dash-main { flex: 1; min-width: 0; overflow-y: auto; padding: 24px; background: #F3F6FA; }
-.admin-main { background: #F3F6FA; color: var(--navy); }
-.parent-main { background: #F3F6FA; }
+.dash-main { flex: 1; min-width: 0; overflow-y: auto; padding: 24px; background: var(--page-bg); }
+.admin-main { background: var(--page-bg); color: var(--navy); }
+.parent-main { background: var(--page-bg); }
 .card { background: var(--surface); border: 1px solid var(--surface-border); border-radius: var(--radius); padding: 20px; box-shadow: var(--surface-shadow); }
 .card-navy { background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); border-radius: var(--radius); padding: 20px; color: white; }
 /* Give standard white card markup the same surface treatment on every role page. */
@@ -332,21 +334,21 @@ img, video, iframe { max-width: 100%; }
 .public-editor-publish { background: #FF8A3D !important; }
 
 /* School workspace surfaces and navigation */
-.school-portal .dash-main { background: #e5ecf3; color: #102345; }
+.school-portal .dash-main { background: var(--page-bg); color: #102345; }
 .school-portal .dash-sidebar { background: #193455; }
 .school-portal .sidebar-link { color: #e2eaf5; font-weight: 600; }
 .school-portal .sidebar-link:hover,
 .school-portal .sidebar-link.active { color: #ffad70; background: #343b50; }
-.school-portal .card { background: #f8fafc; border-color: #c3cfdd; }
+.school-portal .card { background: var(--surface); border-color: var(--surface-border); }
 .school-portal .input { background: #fff; color: #102345; border-color: #aab9cb; }
 .school-portal :focus-visible { outline: 2px solid #b64b00; outline-offset: 2px; }
 
-.school-portal .sidebar-section-label { padding: 18px 18px 5px; font-size: .67rem; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: #b9cee4; }
-.school-portal .stat-card { border-top-width: 1px !important; border-left: 4px solid var(--school-stat-color, #275b8c); background: var(--school-stat-bg, #eaf3fb); height: 100%; }
-.school-portal .grid > :nth-child(4n+1) { --school-stat-color: #276aab; --school-stat-bg: #eaf3fb; }
-.school-portal .grid > :nth-child(4n+2) { --school-stat-color: #16823c; --school-stat-bg: #e8f5ed; }
-.school-portal .grid > :nth-child(4n+3) { --school-stat-color: #7535a1; --school-stat-bg: #f2ebfa; }
-.school-portal .grid > :nth-child(4n+4) { --school-stat-color: #cf6209; --school-stat-bg: #fff1e4; }
+.school-portal .sidebar-section-label { padding: 18px 18px 5px; font-size: .75rem; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: #d1e0f2; }
+.school-portal .stat-card { border-top-width: 1px !important; border-left: 4px solid var(--school-stat-color, #275b8c); background: var(--school-stat-bg, #c5d9ed); height: 100%; }
+.school-portal .grid > :nth-child(4n+1) { --school-stat-color: #276aab; --school-stat-bg: #c5d9ed; }
+.school-portal .grid > :nth-child(4n+2) { --school-stat-color: #16823c; --school-stat-bg: #c6e2d3; }
+.school-portal .grid > :nth-child(4n+3) { --school-stat-color: #7535a1; --school-stat-bg: #dbd1ea; }
+.school-portal .grid > :nth-child(4n+4) { --school-stat-color: #cf6209; --school-stat-bg: #f0d9c4; }
 .school-portal .school-stat-link:hover .stat-card { box-shadow: 0 4px 14px #17345522; }
 @media print {
   body:has(.school-results-page #school-result-detail) .responsive-dashboard-shell > :not(.dash-layout),
@@ -358,3 +360,30 @@ img, video, iframe { max-width: 100%; }
   .school-results-page #school-result-detail { border: 0; box-shadow: none; background: white; }
   .school-results-page #school-result-detail .overflow-x-auto { overflow: visible; }
 }
+
+
+/* Shared card and typography rules for role workspaces and standalone workflows. */
+.vs-card {
+  background-color: var(--surface) !important;
+  border-color: var(--surface-border) !important;
+  color: #142846;
+}
+.vs-card .vs-card { background-color: var(--card-inset) !important; }
+.card { color: #142846; }
+.dash-main { font-size: 1rem; line-height: 1.55; }
+.dash-main h1 { font-size: clamp(1.75rem, 2.1vw, 2.125rem); line-height: 1.2; }
+.dash-main h2 { font-size: 1.5rem; line-height: 1.3; }
+.dash-main h3 { font-size: 1.25rem; line-height: 1.35; }
+.dash-main .text-xs { font-size: .875rem; line-height: 1.45; }
+.dash-main .text-sm { font-size: .9375rem; line-height: 1.5; }
+.dash-main .stat-card p:last-child { line-height: 1.45; }
+.dash-main .text-slate-500, .dash-main .text-slate-600 { color: var(--slate); }
+.dash-sidebar .sidebar-link { font-size: .9375rem; font-weight: 600; }
+@media (max-width: 640px) {
+  .dash-main h1 { font-size: 1.625rem; }
+  .dash-main h2 { font-size: 1.375rem; }
+  .dash-main h3 { font-size: 1.125rem; }
+}
+
+/* Keep small orange links readable on the light card surfaces. */
+.dash-main .text-orange-500, .dash-main .text-orange-400 { color: var(--accent-ink); }

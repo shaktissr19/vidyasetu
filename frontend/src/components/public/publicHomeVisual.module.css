@@ -73,7 +73,7 @@
 .sectionIntroCompact h2 { font-size: clamp(29px, 2.8vw, 42px); }
 .centerHeading p,
 .sectionIntro p,
-.sectionIntroCompact p { color: #657089; line-height: 1.6; }
+.sectionIntroCompact p { color: #354B65; line-height: 1.6; }
 .centerHeading p,
 .sectionIntroCompact p { font-size: 15px; margin: 9px 0 0; }
 
@@ -262,7 +262,7 @@
 .discoveryCard {
   --discovery-accent: #2377d5;
   overflow: hidden;
-  background: #fff;
+  background: var(--surface);
   border: 1px solid color-mix(in srgb, var(--discovery-accent) 26%, #dce6ef);
   border-radius: 20px;
   text-decoration: none;
@@ -289,9 +289,9 @@
 .discoveryPhoto { width: 100%; height: 100%; object-fit: cover; display: block; }
 
 .discoveryBody { padding: 19px 20px 21px; display:flex; flex-direction:column; flex:1; }
-.discoveryMeta { font-size: 11px; letter-spacing: .10em; font-weight: 850; color: var(--discovery-accent); text-transform: uppercase; }
+.discoveryMeta { font-size: 14px; letter-spacing: .10em; font-weight: 850; color: var(--discovery-accent); text-transform: uppercase; }
 .discoveryCard h3 { font-family:'Baloo 2',cursive; font-size:21px; line-height:1.16; margin:8px 0 6px; }
-.discoveryCard p { font-size:13.5px; line-height:1.52; color:#657089; margin:0; }
+.discoveryCard p { font-size:13.5px; line-height:1.52; color:#354B65; margin:0; }
 .discoveryBody > span { display:block; margin-top:auto; padding-top:15px; color:#087b6e; font-size:12px; font-weight:850; }
 
 .discoveryBlue { --discovery-accent:#2377d5; }
@@ -304,7 +304,7 @@
   border: 1px dashed #b8c8d9;
   border-radius: 17px;
   background: #fff;
-  color: #657089;
+  color: #354B65;
 }
 
 .sectionAction { text-align: right; margin-top: 20px; }
@@ -384,16 +384,16 @@
 .liveSection { padding: 62px 0; background:#f4f7fb; }
 .liveGrid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:50px; }
 .stack { display:grid; gap:10px; }
-.listCard { display:flex; justify-content:space-between; align-items:center; gap:18px; background:#fff; border:1px solid #dfe7f0; border-radius:13px; padding:14px 16px; }
+.listCard { display:flex; justify-content:space-between; align-items:center; gap:18px; background:var(--surface); border:1px solid #dfe7f0; border-radius:13px; padding:14px 16px; }
 .listCard strong { font-size:13.5px; }
-.listCard span { font-size:11.5px; color:#657089; text-align:right; }
+.listCard span { font-size:11.5px; color:#354B65; text-align:right; }
 .inlineLink { display:inline-flex; margin-top:15px; font-size:13px; }
 
 .whySection { padding:60px 0; background:var(--page-bg, #F3F6FA); }
 .whyGrid { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:13px; }
 .whyCard { padding:19px 17px; border-radius:17px; border:1px solid #d9e2eb; background:#f5f8fc; box-shadow:0 8px 20px rgba(13,27,62,.045); }
 .whyCard:nth-child(2){background:#eff8f0}.whyCard:nth-child(3){background:#fff4eb}.whyCard:nth-child(4){background:#f4effd}.whyCard:nth-child(5){background:#eaf7f9}
-.whyCard>div{font-size:24px;margin-bottom:9px}.whyCard strong{font-family:'Baloo 2',cursive;font-size:17px}.whyCard p{font-size:12.5px;line-height:1.5;color:#657089;margin:5px 0 0}
+.whyCard>div{font-size:24px;margin-bottom:9px}.whyCard strong{font-family:'Baloo 2',cursive;font-size:17px}.whyCard p{font-size:12.5px;line-height:1.5;color:#354B65;margin:5px 0 0}
 
 .finalCta { padding:54px 0; background:#f6f9fc; }
 .finalCtaInner { background:linear-gradient(120deg,#10264f,#224e83); border-radius:24px; padding:34px 38px; color:#fff; display:flex; justify-content:space-between; align-items:center; gap:30px; }
@@ -404,7 +404,7 @@
 .ctaActions a:first-child { background:#FF8A3D; color:#14213D; }
 .finalCtaInner span { color:#FFC299; }
 .ctaActions a:last-child { background:#14213D; color:#fff; border:1px solid rgba(255,255,255,.55); }
-.footer { text-align:center; padding:24px; color:#6b7488; font-size:12px; background:#f8fafc; }
+.footer { text-align:center; padding:24px; color:#354B65; font-size:12px; background:#f8fafc; }
 
 @media(max-width:1050px) {
   .benefitGrid { grid-template-columns:repeat(2,1fr); }
@@ -455,24 +455,24 @@
   border-color: #91a5bc;
   box-shadow: 0 12px 28px rgba(13,27,62,.11);
 }
-.moduleCard { background: #fff; }
+.moduleCard { background: var(--surface); }
 .moduleBody { background: #fff; }
 .moduleBody p,.discoveryCard p,.journeyCard p,.listCard span,.whyCard p { color: #40516a; font-size: 15px; line-height: 1.6; }
 .moduleBody strong { font-size: 23px; font-weight: 800; }
 .moduleBody > span,.sectionAction a,.inlineLink { font-size: 14px; font-weight: 900; }
-.benefitCard { background: #fff; }
+.benefitCard { background: var(--surface); }
 .benefitCard p { color: #40516a; font-size: 15px; line-height: 1.6; }
-.discoveryCard { background: #fff; }
-.discoveryMeta { font-size: 13px; font-weight: 900; }
+.discoveryCard { background: var(--surface); }
+.discoveryMeta { font-size: 14px; font-weight: 900; }
 .discoveryCard h3 { font-size: 23px; font-weight: 800; }
 .discoveryBody > span { font-size: 14px; }
-.journeyCard { background: #fff; }
+.journeyCard { background: var(--surface); }
 .journeyCard h3 { font-size: 21px; font-weight: 800; }
 .liveGrid .sectionIntro p { color: #263954; }
-.listCard { background: #fff; }
+.listCard { background: var(--surface); }
 .listCard strong { font-size: 16px; font-weight: 800; }
 .listCard span { font-size: 14px; }
-.whyCard { background: #fff; }
+.whyCard { background: var(--surface); }
 .whyCard strong { font-size: 19px; font-weight: 800; }
 .whyCard p { font-size: 14px; }
 .heroBenefits span { font-size: 13px; }
@@ -483,7 +483,7 @@
 .discoveryCard { border-color: #91a5bc; box-shadow: 0 14px 33px rgba(13,27,62,.11); }
 .discoveryBody { background: #fff; }
 .discoveryCard p,.journeyCard p,.listCard span,.whyCard p { color: #40516a; }
-.journeyCard,.listCard { border-color: #91a5bc; background: #fff; }
+.journeyCard,.listCard { border-color: #91a5bc; background: var(--surface); }
 .listCard { box-shadow: 0 12px 28px rgba(13,27,62,.11); }
 .whyCard { border-color: #91a5bc; box-shadow: 0 12px 28px rgba(13,27,62,.11); }
 .whyCard strong { color: #14213d; }
@@ -493,7 +493,7 @@
 
 /* Public Home cards use white surfaces with a defined edge on the cool page canvas. */
 .moduleCard,.benefitCard,.discoveryCard,.journeyCard,.listCard,.whyCard {
-  background: #FFFFFF;
+  background: var(--surface);
   border-color: #AEBFD1;
   color: #14213D;
   box-shadow: 0 10px 24px rgba(13,27,62,.08);

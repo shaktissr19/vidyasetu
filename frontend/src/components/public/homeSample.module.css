@@ -254,7 +254,7 @@
   min-width: 0;
   border: 1px solid #dce5ef;
   border-radius: 12px;
-  background: #fff;
+  background: var(--surface);
   color: #12284d;
   text-decoration: none;
   box-shadow: 0 5px 16px rgba(19,40,73,.035);
@@ -325,7 +325,7 @@
   border: 1px dashed #AAB7C8;
   border-radius: 10px;
   color: #34445F;
-  background: #FFFFFF;
+  background: var(--surface);
   font-size: 13px;
   line-height: 1.5;
 }
@@ -470,7 +470,7 @@
 .moduleHeading h2 { font-size: 30px; line-height: 1.1; }
 .eyebrow { font-size: 14px; font-weight: 900; }
 .moduleHeading p { color: #263954; font-size: 16px; line-height: 1.5; font-weight: 600; }
-.moduleCard { border-color: #91a5bc; background: #fff; box-shadow: 0 12px 28px rgba(19,40,73,.11); }
+.moduleCard { border-color: #91a5bc; background: var(--surface); box-shadow: 0 12px 28px rgba(19,40,73,.11); }
 .moduleMedia { background: #E5ECF4; }
 .moduleBody { background: #fff; padding: 17px 18px 18px; }
 .moduleBody strong { font-size: 18px; font-weight: 800; }
@@ -514,7 +514,7 @@
 }
 
 /* Home audience cards use the same blue surface as the public modules. */
-.moduleCard { background: #fff; border-color: #AEBFD1; color: #14213D; box-shadow: 0 10px 24px rgba(13,27,62,.08); }
+.moduleCard { background: var(--surface); border-color: #AEBFD1; color: #14213D; box-shadow: 0 10px 24px rgba(13,27,62,.08); }
 .moduleBody { background: #fff; color: #14213D; }
 .moduleBody strong { color: #14213D; }
 .moduleBody p { color: #40516A; }
@@ -547,7 +547,7 @@
   .videoPlaceholderCopy { padding: 14px; }
   .videoPlaceholderCopy span { margin-top: 8px; font-size: 12px; }
 }
-.statsStrip { background: #fff; border-color: #AEBFD1; box-shadow: 0 10px 24px rgba(13,27,62,.08); }
+.statsStrip { background: var(--surface); border-color: #AEBFD1; box-shadow: 0 10px 24px rgba(13,27,62,.08); }
 .statCopy strong,.statCopy b { color: #14213D !important; }
 .statCopy small { color: #526078 !important; }
 .stat:not(:last-child)::after { background: #D6DFE9; }

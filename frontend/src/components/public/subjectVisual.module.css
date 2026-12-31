@@ -138,8 +138,8 @@
   padding-top:11px;
   border-top:1px solid color-mix(in srgb,var(--subject) 13%,transparent);
 }
-.caption strong { font-size:12px;line-height:1.2;color:var(--subject);letter-spacing:.045em;text-transform:uppercase; }
-.caption span { font-size:11px;line-height:1.2;color:#566981;font-weight:850; }
+.caption strong { font-size:14px;line-height:1.2;color:var(--subject);letter-spacing:.045em;text-transform:uppercase; }
+.caption span { font-size:14px;line-height:1.2;color:#566981;font-weight:850; }
 
 .compact { min-height:132px;border-radius:15px;padding:13px;grid-template-columns:48px 1fr;gap:10px 12px; }
 .compact .mainIcon { width:48px;height:48px;border-radius:14px; }

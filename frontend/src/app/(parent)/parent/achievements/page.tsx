@@ -44,7 +44,7 @@ export default function ParentAchievementsPage() {
         <div className="grid grid-cols-2 md:grid-cols-3 gap-4 mb-5">
           <div className="card"><div className="text-xs" style={{ color: 'var(--slate)' }}>{t('कुल भागीदारी', 'Total participation')}</div><div className="text-2xl font-extrabold" style={{ color: 'var(--forest)' }}>{achievements.length}</div></div>
           <div className="card"><div className="text-xs" style={{ color: 'var(--slate)' }}>{t('पूर्ण परिणाम', 'Completed results')}</div><div className="text-2xl font-extrabold" style={{ color: 'var(--navy)' }}>{completed.length}</div></div>
-          <div className="card"><div className="text-xs" style={{ color: 'var(--slate)' }}>{t('आगामी / पंजीकृत', 'Upcoming / registered')}</div><div className="text-2xl font-extrabold" style={{ color: 'var(--saffron)' }}>{registered.length}</div></div>
+          <div className="card"><div className="text-xs" style={{ color: 'var(--slate)' }}>{t('आगामी / पंजीकृत', 'Upcoming / registered')}</div><div className="text-2xl font-extrabold" style={{ color: 'var(--accent-ink)' }}>{registered.length}</div></div>
         </div>
       )}
 
