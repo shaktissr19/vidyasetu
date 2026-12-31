@@ -3,14 +3,14 @@
 import { useEffect, useState, type KeyboardEvent, type PointerEvent } from 'react';
 
 const STORAGE_KEY = 'vidyasetu-sidebar-width';
-const MIN = 220;
+const MIN = 200;
 const MAX = 420;
 
 function clamp(value: number) {
   return Math.round(Math.max(MIN, Math.min(MAX, window.innerWidth * 0.38, value)));
 }
 
-export function useSidebarWidth(defaultWidth = 240) {
+export function useSidebarWidth(defaultWidth = 210) {
   const [width, setWidth] = useState(defaultWidth);
   useEffect(() => {
     const restore = () => {

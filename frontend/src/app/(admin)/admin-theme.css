@@ -467,3 +467,6 @@
 .admin-shell .admin-main .tbl th { background: #243B63 !important; color: #FFFFFF !important; }
 .admin-shell .admin-main .tbl tbody tr:nth-child(odd) { background: #E8EFF8; }
 .admin-shell .admin-main .tbl tbody tr:nth-child(even) { background: #F5F7FB; }
+
+.admin-shell .admin-main h1 { font-size: clamp(22px, 1.75vw, 27px) !important; }
+.admin-shell .admin-main h2 { font-size: 18px !important; }

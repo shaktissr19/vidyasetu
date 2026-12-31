@@ -117,6 +117,7 @@ const ROLE_MORE_PAGES: Record<UserRole, Page[]> = {
     { section: "School connection", label: "PTM & follow-up", path: "/parent/ptm", icon: "◷" },
     { section: "School connection", label: "Attendance", path: "/parent/attendance", icon: "✓" },
     { section: "School connection", label: "Leave & calendar", path: "/parent/leave", icon: "◷" },
+    { section: "School connection", label: "Teacher connections", path: "/teacher-workflows", icon: "◉" },
     { section: "School connection", label: "Transport & safety", path: "/parent/transport", icon: "▰" },
     { section: "School connection", label: "Records & certificates", path: "/parent/documents", icon: "▧" },
     { section: "School connection", label: "Fees", path: "/parent/fees", icon: "₹" },
@@ -370,20 +371,20 @@ const APP_LAYOUT_CSS = `
     color: ${MOBILE_NAV_THEME.mutedInk} !important;
   }
   html.vidyasetu-native-app .dash-main { font-size: 1rem; line-height: 1.55; }
-  html.vidyasetu-native-app .dash-main .text-xs { font-size: .875rem; }
+  html.vidyasetu-native-app .dash-main .text-xs { font-size: max(.875rem, 13px); }
   html.vidyasetu-native-app :focus-visible { outline: 2px solid ${MOBILE_NAV_THEME.accentInk}; outline-offset: 2px; }
   @media (max-width: 1024px) {
     html.vidyasetu-native-app .dash-main { padding: 20px 18px 32px !important; }
-    html.vidyasetu-native-app h1 { font-size: clamp(30px, 4.5vw, 42px) !important; line-height: 1.14 !important; }
-    html.vidyasetu-native-app h2 { font-size: clamp(24px, 3.2vw, 32px) !important; line-height: 1.2 !important; }
-    html.vidyasetu-native-app h3 { font-size: clamp(20px, 2.8vw, 27px) !important; line-height: 1.25 !important; }
+    html.vidyasetu-native-app h1 { font-size: clamp(26px, 4vw, 37px) !important; line-height: 1.14 !important; }
+    html.vidyasetu-native-app h2 { font-size: clamp(21px, 2.8vw, 28px) !important; line-height: 1.2 !important; }
+    html.vidyasetu-native-app h3 { font-size: clamp(18px, 2.5vw, 24px) !important; line-height: 1.25 !important; }
     html.vidyasetu-native-app .card { padding: 20px !important; }
   }
   @media (max-width: 760px) {
     html.vidyasetu-native-app .dash-main { padding: 18px 16px 30px !important; }
-    html.vidyasetu-native-app h1 { font-size: clamp(27px, 7vw, 34px) !important; line-height: 1.12 !important; }
-    html.vidyasetu-native-app h2 { font-size: clamp(21px, 5.5vw, 27px) !important; line-height: 1.2 !important; }
-    html.vidyasetu-native-app h3 { font-size: clamp(18px, 4.8vw, 22px) !important; line-height: 1.25 !important; }
+    html.vidyasetu-native-app h1 { font-size: clamp(24px, 6.1vw, 30px) !important; line-height: 1.12 !important; }
+    html.vidyasetu-native-app h2 { font-size: clamp(19px, 4.8vw, 24px) !important; line-height: 1.2 !important; }
+    html.vidyasetu-native-app h3 { font-size: clamp(16px, 4.2vw, 20px) !important; line-height: 1.25 !important; }
     html.vidyasetu-native-app p, html.vidyasetu-native-app li { line-height: 1.55 !important; }
     html.vidyasetu-native-app .card { padding: 16px !important; border-radius: 14px !important; }
     html.vidyasetu-native-app [class*="StudentPortal_card"],
@@ -928,7 +929,7 @@ const styles = StyleSheet.create({
   },
   menuSearchWrap: { paddingHorizontal: 16, paddingVertical: 12, backgroundColor: MOBILE_NAV_THEME.page },
   menuSearch: { minHeight: 46, paddingHorizontal: 14, borderRadius: 12, borderWidth: 1, borderColor: "#D7DEE8", color: MOBILE_NAV_THEME.ink, backgroundColor: "#F8FAFC", fontSize: 16 },
-  menuSectionTitle: { marginTop: 15, marginBottom: 7, paddingHorizontal: 4, color: MOBILE_NAV_THEME.accentInk, fontSize: 14, fontWeight: "900", letterSpacing: 0.7, textTransform: "uppercase" },
+  menuSectionTitle: { marginTop: 15, marginBottom: 7, paddingHorizontal: 4, color: MOBILE_NAV_THEME.accentInk, fontSize: 13, fontWeight: "900", letterSpacing: 0.7, textTransform: "uppercase" },
   menuEyebrow: {
     color: "#C84F00",
     fontSize: 11,
@@ -973,7 +974,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   menuIcon: { color: "#C84F00", fontSize: 18, fontWeight: "700" },
-  menuItemText: { flex: 1, color: MOBILE_NAV_THEME.ink, fontSize: 16, fontWeight: "600" },
+  menuItemText: { flex: 1, color: MOBILE_NAV_THEME.ink, fontSize: 14, fontWeight: "600" },
   menuChevron: { color: MOBILE_NAV_THEME.mutedInk, fontSize: 24 },
   menuFootnote: {
     marginTop: 12,

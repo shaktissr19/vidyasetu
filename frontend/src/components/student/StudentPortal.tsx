@@ -59,7 +59,7 @@ export default function StudentPortal({ initialSection = 'dashboard' }: StudentP
   const { user } = useAuthStore();
   const [section, setSection] = useState<StudentSectionId>(initialSection);
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const { width: sidebarWidth, update: resizeSidebar } = useSidebarWidth(286);
+  const { width: sidebarWidth, update: resizeSidebar } = useSidebarWidth(250);
   const [toast, setToast] = useState('');
   const [usingOfflineSnapshot, setUsingOfflineSnapshot] = useState(false);
 
