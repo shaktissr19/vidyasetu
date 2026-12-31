@@ -15,9 +15,9 @@ const factory = read(learning + 'factory/page.tsx');
 const library = read(learning + 'page.tsx');
 const theme = read(admin + 'admin-theme.css');
 
-test('admin hides the overlapping version label without altering other sidebar defaults', () => {
+test('sidebar hides the overlapping version label by default', () => {
   assert.match(layout, /showVersion=\{false\}/);
-  assert.match(sidebar, /showVersion = true/);
+  assert.match(sidebar, /showVersion = false/);
   assert.match(sidebar, /\{showVersion && <div/);
 });
 test('all learning tools remain reachable and owner authorization remains in place', () => {

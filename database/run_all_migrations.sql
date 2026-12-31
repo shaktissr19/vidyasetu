@@ -2493,6 +2493,12 @@ COMMIT;
 
 
 -- Academic operations use the same migration for fresh and existing databases.
+\ir migrations/029_absence_school_calendar.sql
+\ir migrations/030_staff_attendance_leave.sql
+\ir migrations/062_homepage_content_and_platform_admins.sql
+\ir migrations/063_public_page_content.sql
+\ir migrations/064_platform_admin_scoped_permissions.sql
+\ir migrations/065_public_content_revisions.sql
 \ir migrations/066_school_academic_operations.sql
 
 \ir migrations/067_teacher_portal_workflows.sql

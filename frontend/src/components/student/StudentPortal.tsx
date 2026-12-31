@@ -11,6 +11,7 @@ import { apiErrorStatus, apiErrorText } from '@/utils/errors';
 import type { StudentDashboard } from '@/types/api';
 import type { StudentSectionId, StudentSectionProps } from '@/types/studentPortal';
 import GlobalTopbar from '@/components/layout/GlobalTopbar';
+import { SidebarResize, useSidebarWidth } from '@/components/layout/SidebarResize';
 import GroupsHub from '@/components/groups/GroupsHub';
 import DashboardSection from './sections/DashboardSection';
 import LearningSection from './sections/LearningSection';
@@ -58,6 +59,7 @@ export default function StudentPortal({ initialSection = 'dashboard' }: StudentP
   const { user } = useAuthStore();
   const [section, setSection] = useState<StudentSectionId>(initialSection);
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const { width: sidebarWidth, update: resizeSidebar } = useSidebarWidth(286);
   const [toast, setToast] = useState('');
   const [usingOfflineSnapshot, setUsingOfflineSnapshot] = useState(false);
 
@@ -146,7 +148,7 @@ export default function StudentPortal({ initialSection = 'dashboard' }: StudentP
     {usingOfflineSnapshot && <div style={{ margin: '10px 18px 0', padding: '10px 14px', borderRadius: 10, background: '#FFF7E8', border: '1px solid #F7D79A', color: '#6B4A0B', display: 'flex', gap: 12, alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap' }}><span>📶 You are viewing the last saved Student dashboard. Saved lessons and queued learning progress remain available in Offline Mode.</span><button className={styles.secondary} onClick={() => goSection('offline')}>Open Offline Mode</button></div>}
     <div className={styles.layout}>
       {sidebarOpen && <button type="button" className={styles.sidebarBackdrop} aria-label="Close Student navigation" onClick={() => setSidebarOpen(false)} />}
-      <aside id="student-navigation" className={`${styles.sidebar} ${sidebarOpen ? styles.sidebarOpen : ''}`}>
+      <aside id="student-navigation" style={{ width: sidebarWidth }} className={`${styles.sidebar} ${sidebarOpen ? styles.sidebarOpen : ''}`}>
         <div className={styles.profile}><div className={styles.avatar}>{(student?.name || user?.name || 'Student').split(/\s+/).slice(0,2).map(word => word[0]).join('').toUpperCase()}</div><div className={styles.profileName}>{student?.name || user?.name || 'Student'}</div><div className={styles.profileMeta}>{student?.classLabel || `Class ${student?.gradeLevel || '—'}`}{student?.schoolName ? ` · ${student.schoolName}` : ''}</div><div className={styles.xpPill} style={{ background: '#EEF4FF', color: '#0D1B3E' }}>ID: {student?.studentCode || '—'}</div>{student?.schoolLinkStatus === 'PENDING' && <div className={styles.profileMeta} style={{ marginTop: 7 }}>⏳ School approval pending</div>}{student?.schoolLinkStatus === 'APPROVED' && <div className={styles.profileMeta} style={{ marginTop: 7 }}>✅ School verified</div>}</div>
         <nav className={styles.sideNav} aria-label="Student module">
           {([
@@ -161,7 +163,8 @@ export default function StudentPortal({ initialSection = 'dashboard' }: StudentP
           </div>)}
         </nav>
       </aside>
-      <main className={styles.main}>{dashboardQuery.isError && !['dashboard','school'].includes(section) && <div role="alert" className={styles.error}>Some dashboard information is unavailable. <button className={styles.secondary} onClick={() => dashboardQuery.refetch()}>Retry dashboard</button></div>}{content}</main>
+      <SidebarResize width={sidebarWidth} update={resizeSidebar} student />
+      <main className={styles.main} style={{ "--student-sidebar-width": `${sidebarWidth}px` } as React.CSSProperties}>{dashboardQuery.isError && !['dashboard','school'].includes(section) && <div role="alert" className={styles.error}>Some dashboard information is unavailable. <button className={styles.secondary} onClick={() => dashboardQuery.refetch()}>Retry dashboard</button></div>}{content}</main>
     </div>
     {toast && <div role="status" className={styles.toast}>{toast}</div>}
   </div>;

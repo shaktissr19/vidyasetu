@@ -15,19 +15,19 @@
   --navy:          #0D1B3E;
   --navy-mid:      #1A2F5E;
   --white:         #FAFAF8;
-  --page-bg:       #E2E9F2;
-  --surface:       #CCD9E9;
-  --card-inset:    #D6E2F0;
-  --surface-muted: #D6E2F0;
-  --surface-border:#A8BBD1;
+  --page-bg:       #EDF1F6;
+  --surface:       #FFFFFF;
+  --card-inset:    #E8EFF8;
+  --surface-muted: #E8EFF8;
+  --surface-border:#A7B8CC;
   --border:        #E2E4EC;
-  --slate:         #354B65;
+  --slate:         #243B55;
   --accent-ink:    #943B00;
   --gold:          #F5C518;
   --radius:        14px;
   --shadow:        0 5px 18px rgba(13,27,62,0.075);
   --surface-shadow:0 4px 16px rgba(13,27,62,0.06);
-  --public-card-bg: #CCD9E9;
+  --public-card-bg: #FFFFFF;
   --public-card-border: #AEBFD1;
   --public-card-ink: #14213D;
   --public-card-muted: #40516A;
@@ -387,3 +387,61 @@ img, video, iframe { max-width: 100%; }
 
 /* Keep small orange links readable on the light card surfaces. */
 .dash-main .text-orange-500, .dash-main .text-orange-400 { color: var(--accent-ink); }
+
+/* Shared portal surfaces and navigation */
+:root {
+  --page-bg: #EDF1F6;
+  --surface: #FFFFFF;
+  --card-inset: #E8EFF8;
+  --surface-muted: #E8EFF8;
+  --surface-border: #A7B8CC;
+  --slate: #243B55;
+  --public-card-bg: #FFFFFF;
+  --public-card-border: #A7B8CC;
+  --public-card-muted: #243B55;
+}
+.dash-layout { position: relative; }
+.sidebar-resize {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 7px;
+  z-index: 20;
+  cursor: col-resize;
+  touch-action: none;
+  outline: none;
+}
+.sidebar-resize:hover, .sidebar-resize:focus-visible { background: #FF8A3D; }
+.sidebar-resize-student {
+  position: fixed;
+  top: var(--student-topbar-height, 68px);
+}
+.dash-sidebar .sidebar-section-label,
+.school-portal .sidebar-section-label,
+.admin-shell .sidebar-section-label {
+  font-size: 0.875rem;
+  line-height: 1.4;
+  font-weight: 800;
+  letter-spacing: .06em;
+  color: #E4EFFC !important;
+}
+.dash-main .text-slate-600, .vs-card .text-slate-600,
+.dash-main .text-gray-600, .vs-card .text-gray-600 { color: #243B55; }
+.dash-main .tbl th, .dash-main table thead th {
+  background: #243B63;
+  color: #FFFFFF;
+  border-bottom: 1px solid #A7B8CC;
+}
+.dash-main .tbl tbody tr:nth-child(odd), .dash-main table tbody tr:nth-child(odd) { background: #E8EFF8; }
+.dash-main .tbl tbody tr:nth-child(even), .dash-main table tbody tr:nth-child(even) { background: #F5F7FB; }
+.dash-main table tbody td { border-bottom-color: #A7B8CC; }
+.dash-main .tbl tbody tr:hover td { background: #DCE7F4; }
+@media (min-width: 1025px) and (max-width: 1100px) {
+  .sidebar-resize-student { display: none; }
+}
+@media (max-width: 1024px), print {
+  .sidebar-resize { display: none; }
+  .responsive-dashboard-shell .dash-sidebar, .admin-shell .dash-sidebar { width: min(290px, 86vw) !important; }
+}
+
+.dash-main .text-slate-500, .vs-card .text-slate-500, .dash-main .text-gray-500, .vs-card .text-gray-500 { color: #243B55; }

@@ -2,6 +2,7 @@
 import { useState, type FormEvent } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import api from '@/services/api';
 import useAuthStore from '@/store/authStore';
 import { apiErrorText } from '@/utils/errors';
@@ -14,7 +15,8 @@ const empty={title:'',subjectId:'',gradeNumber:'',topic:'',boardCode:'',mediaTyp
 const get=async <T,>(path:string):Promise<T> => (await api.get('/teacher-workflows'+path)).data.data;
 const post=async (path:string,data:unknown)=>(await api.post('/teacher-workflows'+path,data)).data;
 
-export default function TeacherWorkflows() {
+export default function TeacherWorkflows({ view = 'all' }: { view?: 'all' | 'content' | 'create' }) {
+ const router=useRouter();
  const {user,isLoggedIn}=useAuthStore();
  const role=user?.role;
  const teacher=role==='TEACHER', admin=role==='SUPER_ADMIN'||role==='PLATFORM_ADMIN';
@@ -52,8 +54,9 @@ export default function TeacherWorkflows() {
   if(editing) await api.patch('/teacher-workflows/content/'+editing,data,config);
   else await api.post('/teacher-workflows/content',data,config);
   setForm(empty);setFile(null);setEditing('');setRights(false);
+  if(view==='create') router.push('/school/my-content');
  });
- const edit=(c:Content)=>{setEditing(c.id);setForm({title:c.title,topic:c.topic,gradeNumber:String(c.grade_number),boardCode:c.board_code,subjectId:c.subject_id,mediaType:c.media_type,body:c.body||''});setFile(null);setRights(false);window.scrollTo(0,0);};
+ const edit=(c:Content)=>{setEditing(c.id);setForm({title:c.title,topic:c.topic,gradeNumber:String(c.grade_number),boardCode:c.board_code,subjectId:c.subject_id,mediaType:c.media_type,body:c.body||''});setFile(null);setRights(false);document.querySelector('.dash-main')?.scrollTo(0,0);window.scrollTo(0,0);};
  const preview=(id:string)=>run(async()=>{
   const r=await get<{url:string|null;body:string|null}>('/content/'+id+'/preview');
   if(r.url) window.open(r.url,'_blank','noopener,noreferrer');
@@ -62,12 +65,15 @@ export default function TeacherWorkflows() {
  const busy=action.isPending;
  const field='input';
  if(!isLoggedIn) return <main className="p-6"><Link href="/login">Sign in to continue</Link></main>;
+ if(view!=='all'&&!teacher) return <p role="alert">This page is available to teachers.</p>;
  const err=(q:{isError:boolean;error:unknown;refetch:()=>unknown})=>q.isError?<p role="alert">{apiErrorText(q.error)} <button className="btn-secondary" onClick={()=>q.refetch()}>Retry</button></p>:null;
- return <main className="mx-auto max-w-5xl p-4 md:p-8 space-y-6 text-slate-900">
-  <div className="rounded-2xl bg-[#243b63] p-6 text-white"><h1 className="text-2xl md:text-3xl font-bold">{admin?'Teacher reviews':'Content & teacher connections'}</h1><p className="mt-2 text-slate-100">Manage lessons, approvals and student connections in one place.</p></div>
-  <p><Link className="btn-secondary" href={teacher||role==='SCHOOL_ADMIN'?'/school/overview':admin?'/admin/analytics':role==='PARENT'?'/parent/dashboard':'/student'}>Back to dashboard</Link></p>
+ return <main className={view === 'all' ? "mx-auto max-w-5xl p-4 md:p-8 space-y-6 text-slate-900" : "space-y-6 text-slate-900"}>
+  <div className="rounded-2xl bg-[#243b63] p-6 text-white"><h1 className="text-2xl md:text-3xl font-bold">{view==='content'?'My Content':view==='create'?'Create content':admin?'Teacher reviews':'Content & teacher connections'}</h1><p className="mt-2 text-slate-100">Manage lessons, approvals and student connections in one place.</p></div>
+  {view==='all'&&<p><Link className="btn-secondary" href={teacher||role==='SCHOOL_ADMIN'?'/school/overview':admin?'/admin/analytics':role==='PARENT'?'/parent/dashboard':'/student'}>Back to dashboard</Link></p>}
+  {view==='create'&&<p><Link className="btn-secondary" href="/school/my-content">Back to My Content</Link></p>}
+  {view==='content'&&<div className="card flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-xl font-bold">Your drafts and published lessons</h2><p className="text-sm font-semibold" style={{color:'var(--slate)'}}>Manage submissions and track review status.</p></div><Link className="btn-primary" href="/school/my-content/create">Create content</Link></div>}
   {message&&<p role="status" className="rounded-xl border border-blue-300 bg-blue-50 p-3">{message}</p>}
-  {teacher&&<section className="rounded-2xl border border-slate-300 vs-card p-5 space-y-4">
+  {teacher&&(view!=='content'||!!editing)&&<section className="rounded-2xl border border-slate-300 vs-card p-5 space-y-4">
    <h2 className="text-xl font-bold">{editing?'Edit submission':'Create or upload content'}</h2>
    {err(options)}
    <form className="grid gap-3 md:grid-cols-2" onSubmit={(e:FormEvent)=>{e.preventDefault();save(true);}}>
@@ -82,7 +88,7 @@ export default function TeacherWorkflows() {
     <div className="md:col-span-2 flex flex-wrap gap-2"><button className="btn-primary" disabled={busy||!rights}>Submit for review</button><button type="button" className="btn-secondary" disabled={busy} onClick={()=>{const f=document.querySelector('form');if(f?.reportValidity()) save(false);}}>Save draft</button>{editing&&<button type="button" className="btn-secondary" onClick={()=>{setEditing('');setForm(empty);setFile(null);}}>Cancel edit</button>}</div>
    </form>
   </section>}
-  {(teacher||admin)&&<section className="rounded-2xl border border-slate-300 vs-card p-5 space-y-4"><h2 className="text-xl font-bold">{admin?'Content review queue':'My content'}</h2>{err(content)}
+  {view!=='create'&&(teacher||admin)&&<section className="rounded-2xl border border-slate-300 vs-card p-5 space-y-4"><h2 className="text-xl font-bold">{admin?'Content review queue':'My content'}</h2>{err(content)}
    {content.isLoading?<p>Loading…</p>:!content.data?.length?<p>No submissions yet.</p>:content.data.map(c=><article key={c.id} className="rounded-xl border border-slate-300 vs-card p-4 space-y-2">
     <h3 className="font-bold text-lg">{c.title}</h3><p>{c.topic} · Class {c.grade_number} · {c.media_type} · <strong>{c.status}</strong>{admin?' · '+c.teacher_name:''}</p>
     {c.review_note&&<p>Review: {c.review_note}</p>}
@@ -102,7 +108,8 @@ export default function TeacherWorkflows() {
    <label>Subject<select className={field} value={subject} onChange={e=>setSubject(e.target.value)}><option value="">Select subject</option>{directory.data?.find(p=>p.id===selectedTeacher)?.subjects?.map(s=><option key={s}>{s}</option>)}</select></label>
    <button className="btn-primary" disabled={busy||!selectedTeacher||!subject||(role==='SCHOOL_ADMIN'&&!student)} onClick={()=>run(()=>post('/connections',{teacherUserId:selectedTeacher,studentUserId:student||undefined,subjectCode:subject}))}>Request connection</button>
   </section>}
-  <section className="rounded-2xl border border-slate-300 vs-card p-5 space-y-4"><h2 className="text-xl font-bold">Student connections</h2>{err(connections)}
+  {view!=='create'&&<section className="rounded-2xl border border-slate-300 vs-card p-5 space-y-4"><h2 className="text-xl font-bold">Student connections</h2>
+   {view==='content'&&<div className="grid sm:grid-cols-3 gap-3">{[['Total',connections.data?.length||0],['Active',connections.data?.filter(c=>c.status==='ACTIVE').length||0],['Pending',connections.data?.filter(c=>c.status==='PENDING').length||0]].map(([label,count])=><div key={label} className="card"><strong className="text-2xl">{count}</strong><p className="font-semibold" style={{color:'var(--slate)'}}>{label}</p></div>)}</div>}{err(connections)}
    {connections.isLoading?<p>Loading…</p>:!connections.data?.length?<p>No connections yet.</p>:connections.data.map(c=><article key={c.id} className="rounded-xl vs-card border border-slate-300 p-4 space-y-2">
     <h3 className="font-bold">{c.student_name} · {c.teacher_name}</h3><p>{c.subject_code} · {c.status}</p>
     <p className="text-sm">Student {c.student_consented?'✓':'pending'} · Teacher {c.teacher_consented?'✓':'pending'} · School {c.school_id?(c.school_consented?'✓':'pending'):'not required'} · Guardian {c.guardian_required?(c.guardian_consented?'✓':'pending'):'not required'} · Platform {c.platform_approved?'✓':'pending'}</p>
@@ -116,7 +123,7 @@ export default function TeacherWorkflows() {
      {teacher&&<><select className={field} value={resource} onChange={e=>setResource(e.target.value)}><option value="">Select published lesson</option>{content.data?.filter(x=>x.status==='PUBLISHED'&&!!x.resource_id).map(x=><option key={x.id} value={x.resource_id||''}>{x.title}</option>)}</select><button className="btn-primary" disabled={!resource||busy} onClick={()=>run(()=>post('/connections/'+c.id+'/resources',{resourceId:resource}))}>Share lesson</button></>}
     </div>}
    </article>)}
-  </section>
+  </section>}
   {admin&&<section className="rounded-2xl border border-slate-300 vs-card p-5 space-y-3"><h2 className="text-xl font-bold">Verify independent guardian</h2><p>Verify the relationship through your established identity process before linking accounts.</p>
    <input className={field} placeholder="Student user ID" value={guardianStudent} onChange={e=>setGuardianStudent(e.target.value)}/><input className={field} placeholder="Guardian user ID" value={guardianUser} onChange={e=>setGuardianUser(e.target.value)}/>
    <label className="flex gap-2"><input type="checkbox" checked={verified} onChange={e=>setVerified(e.target.checked)}/> Relationship verified</label>

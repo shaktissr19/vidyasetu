@@ -462,3 +462,8 @@
   border-color: var(--surface-border);
 }
 .admin-shell .admin-main .admin-list-item[aria-pressed="true"] { background: #FFF1E6; }
+
+.admin-shell { --admin-surface: #FFFFFF; --admin-surface-muted: #E8EFF8; }
+.admin-shell .admin-main .tbl th { background: #243B63 !important; color: #FFFFFF !important; }
+.admin-shell .admin-main .tbl tbody tr:nth-child(odd) { background: #E8EFF8; }
+.admin-shell .admin-main .tbl tbody tr:nth-child(even) { background: #F5F7FB; }
