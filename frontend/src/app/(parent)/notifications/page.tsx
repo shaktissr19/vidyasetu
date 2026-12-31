@@ -4,6 +4,8 @@ import { getNotifications, markAllNotificationsRead, markNotificationRead } from
 import { NotifItem } from '@/components/ui/index';
 import { timeAgo } from '@/utils/formatters';
 import useLanguageStore from '@/store/languageStore';
+import { apiErrorText } from '@/utils/errors';
+import toast from 'react-hot-toast';
 
 const NOTIF_ICONS: Record<string, string> = {
   ATTENDANCE_ABSENT: '📅', ATTENDANCE_LATE: '⏰',
@@ -16,7 +18,7 @@ const NOTIF_ICONS: Record<string, string> = {
 export default function NotificationsPage() {
   const { t } = useLanguageStore();
   const qc = useQueryClient();
-  const { data: notifs = [], isLoading } = useQuery({
+  const { data: notifs = [], isLoading, isError, error, refetch } = useQuery({
     queryKey: ['parent-notifications'],
     queryFn: () => getNotifications().then((r) => r.data.data),
   });
@@ -24,10 +26,12 @@ export default function NotificationsPage() {
   const markOne = useMutation({
     mutationFn: (notificationId: string) => markNotificationRead(notificationId),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['parent-notifications'] }),
+    onError: (error: unknown) => toast.error(apiErrorText(error, 'Could not update notification')),
   });
   const markAll = useMutation({
     mutationFn: () => markAllNotificationsRead(),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['parent-notifications'] }),
+    onError: (error: unknown) => toast.error(apiErrorText(error, 'Could not update notification')),
   });
 
   const unreadCount = notifs.filter((notification) => !notification.read_at).length;
@@ -54,7 +58,7 @@ export default function NotificationsPage() {
 
       {isLoading ? (
         <div className="space-y-2">{[...Array(5)].map((_, i) => <div key={i} className="skeleton h-20 rounded-xl" />)}</div>
-      ) : notifs.length === 0 ? (
+      ) : isError ? (<div role="alert" className="card">{apiErrorText(error, 'Could not load notifications')} <button className="btn-outline" onClick={() => refetch()}>Retry</button></div>) : notifs.length === 0 ? (
         <div className="card text-center py-12">
           <div className="text-4xl mb-3">🔔</div>
           <p className="font-display font-bold" style={{ color: 'var(--navy)' }}>{t('कोई सूचना नहीं', 'No notifications yet')}</p>
