@@ -187,14 +187,14 @@ export async function getTeacherOverview(schoolId: UUID, userId: UUID, teacherId
       query(
         `SELECT COUNT(*)::int AS count FROM homework_assignments ha
          WHERE ha.school_id=$1 AND ha.status='PUBLISHED'
-           AND EXISTS (SELECT 1 FROM teacher_assignments ta WHERE ta.teacher_id=$2 AND ta.school_id=ha.school_id AND ta.class_id=ha.class_id AND ta.subject_code=ha.subject_code)`,
+           AND EXISTS (SELECT 1 FROM teacher_assignments ta JOIN school_classes sc ON sc.id=ta.class_id AND sc.school_id=ta.school_id WHERE ta.teacher_id=$2 AND ta.school_id=ha.school_id AND ta.class_id=ha.class_id AND ta.subject_code=ha.subject_code AND sc.is_active=TRUE AND sc.academic_year=(SELECT academic_year FROM schools WHERE id=$1) AND ta.academic_year=sc.academic_year)`,
         [schoolId, teacher.id],
       ),
       query(
         `SELECT COUNT(*)::int AS count FROM homework_submissions hs
          JOIN homework_assignments ha ON ha.id=hs.homework_id
          WHERE ha.school_id=$1 AND hs.status IN ('SUBMITTED','LATE')
-           AND EXISTS (SELECT 1 FROM teacher_assignments ta WHERE ta.teacher_id=$2 AND ta.school_id=ha.school_id AND ta.class_id=ha.class_id AND ta.subject_code=ha.subject_code)`,
+           AND EXISTS (SELECT 1 FROM teacher_assignments ta JOIN school_classes sc ON sc.id=ta.class_id AND sc.school_id=ta.school_id WHERE ta.teacher_id=$2 AND ta.school_id=ha.school_id AND ta.class_id=ha.class_id AND ta.subject_code=ha.subject_code AND sc.is_active=TRUE AND sc.academic_year=(SELECT academic_year FROM schools WHERE id=$1) AND ta.academic_year=sc.academic_year)`,
         [schoolId, teacher.id],
       ),
       query(
@@ -257,6 +257,7 @@ export async function getAssignedClasses(schoolId: UUID, userId: UUID, teacherId
      JOIN school_classes sc ON sc.id=ta.class_id AND sc.school_id=ta.school_id
      LEFT JOIN students st ON st.class_id=sc.id
      WHERE ta.teacher_id=$1 AND ta.school_id=$2 AND sc.is_active=TRUE
+       AND ta.academic_year=sc.academic_year AND sc.academic_year=(SELECT academic_year FROM schools WHERE id=$2)
      GROUP BY sc.id ORDER BY sc.class_name,sc.section`,
     [teacher.id, schoolId],
   )).rows;
@@ -268,8 +269,10 @@ export async function getAssignedSubjects(schoolId: UUID, userId: UUID, teacherI
     `SELECT DISTINCT sub.id,ta.subject_code AS code,COALESCE(sub.name,ta.subject_code) AS name,
             sub.name_hi,sub.color_hex,sub.board
      FROM teacher_assignments ta
+     JOIN school_classes sc ON sc.id=ta.class_id AND sc.school_id=ta.school_id
      LEFT JOIN subjects sub ON sub.code=ta.subject_code
-     WHERE ta.teacher_id=$1 AND ta.school_id=$2
+     WHERE ta.teacher_id=$1 AND ta.school_id=$2 AND sc.is_active=TRUE
+       AND ta.academic_year=sc.academic_year AND sc.academic_year=(SELECT academic_year FROM schools WHERE id=$2)
      ORDER BY name,code`,
     [teacher.id, schoolId],
   )).rows;
@@ -438,8 +441,9 @@ export async function getTeacherResults(schoolId: UUID, userId: UUID, teacherId?
      JOIN exam_attempts ea ON ea.exam_id=e.id AND ea.status='SCORED'
      WHERE e.school_id=$1 AND ea.school_id=$1
        AND EXISTS (
-         SELECT 1 FROM teacher_assignments ta
+         SELECT 1 FROM teacher_assignments ta JOIN school_classes sc ON sc.id=ta.class_id AND sc.school_id=ta.school_id
          WHERE ta.teacher_id=$2 AND ta.school_id=$1 AND ta.class_id=ea.class_id_at_attempt
+           AND sc.is_active=TRUE AND sc.academic_year=(SELECT academic_year FROM schools WHERE id=$1) AND ta.academic_year=sc.academic_year
            AND (COALESCE(cardinality(e.subject_codes),0)=0 OR ta.subject_code=ANY(e.subject_codes))
        )
      GROUP BY e.id,ea.class_id_at_attempt,ea.class_name_at_attempt,ea.section_at_attempt,ea.academic_year_at_attempt ORDER BY e.start_time DESC,ea.class_name_at_attempt,ea.section_at_attempt`,
@@ -463,7 +467,8 @@ export async function getTeacherResultDetail(
      WHERE e.id=$1 AND e.school_id=$2 AND EXISTS (
        SELECT 1 FROM teacher_assignments ta
        JOIN school_classes sc ON sc.id=ta.class_id AND sc.school_id=ta.school_id
-       WHERE ta.teacher_id=$3 AND ta.school_id=$2
+       WHERE ta.teacher_id=$3 AND ta.school_id=$2 AND sc.is_active=TRUE
+         AND ta.academic_year=sc.academic_year AND sc.academic_year=(SELECT academic_year FROM schools WHERE id=$2)
          AND (COALESCE(cardinality(e.class_names),0)=0 OR sc.class_name=ANY(e.class_names))
          AND (COALESCE(cardinality(e.subject_codes),0)=0 OR ta.subject_code=ANY(e.subject_codes))
      )`,
@@ -484,7 +489,9 @@ export async function getTeacherResultDetail(
        AND EXISTS (
          SELECT 1 FROM teacher_assignments ta
          JOIN exams ex ON ex.id=$1
+         JOIN school_classes sc ON sc.id=ta.class_id AND sc.school_id=ta.school_id
          WHERE ta.teacher_id=$3 AND ta.school_id=$2 AND ta.class_id=ea.class_id_at_attempt
+           AND sc.is_active=TRUE AND ta.academic_year=sc.academic_year AND sc.academic_year=(SELECT academic_year FROM schools WHERE id=$2)
            AND (COALESCE(cardinality(ex.subject_codes),0)=0 OR ta.subject_code=ANY(ex.subject_codes))
        )
      ORDER BY ea.total_marks DESC,ea.submitted_at`,

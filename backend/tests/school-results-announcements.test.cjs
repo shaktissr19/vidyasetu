@@ -83,6 +83,8 @@ test('teacher assignments exclude old academic years',async()=>{
  const context=await teacherService.getTeacherContext(id(1),id(50));
  assert.deepEqual(context.assignments.map(x=>x.class_id),[id(11)]);
  await assert.rejects(teacherService.assertTeacherClassAccess(id(1),id(50),id(14)),/assigned/);
+ assert.deepEqual((await teacherService.getTeacherResults(id(1),id(50))).map(r=>r.class_id),[id(11)]);
+ assert.deepEqual((await teacherService.getTeacherResultDetail(id(1),id(50),id(100))).students.map(r=>r.class_id),[id(11)]);
 });
 test('teacher announcement feed excludes parent-only, other classes, expired and other school notices',async()=>{
   const rows=await service.getAnnouncements(id(1),['8']);
