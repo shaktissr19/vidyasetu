@@ -12,7 +12,7 @@ import * as R from '../utils/response';
 
 const router = Router();
 router.use(authenticate);
-const wrap = (fn: (req: Request,res: Response) => Promise<unknown>) => (req: Request,res: Response,next: NextFunction) => { fn(req,res).catch(next); };
+const wrap = (fn: (req: Request,res: Response) => Promise<unknown>) => (req: Request,res: Response,next: NextFunction) => { fn(req,res).catch(error=>next(error instanceof z.ZodError ? fail(error.issues.map(i=>i.message).join('; ')) : error)); };
 const fail = (message: string,statusCode=400) => Object.assign(new Error(message),{statusCode});
 const uuid = (v: unknown) => z.string().uuid().parse(v);
 const user = (req: Request) => req.user!.userId;
@@ -132,6 +132,11 @@ router.post('/content/:id/review',...admin,wrap(async (req,res) => {
    VALUES($1,$2,$3,$4::learning_resource_type,'ACADEMIC','PUBLIC','PUBLISHED','en',$5,$5,$6,$7,'VIDYASETU_ORIGINAL',$8,$9,'PUBLIC',$10,$11,now(),now(),'VIDYASETU_ORIGINAL','VERIFIED',$11,now(),$12) RETURNING id`,
    ['teacher-'+id,s.title,s.body,s.media_type,s.grade_number,s.subject_id,src.id,'Teacher contribution',s.storage_key,s.teacher_user_id,user(req),s.topic]);
    resourceId=r.id;
+   const {rows:[asset]}=await c.query(`INSERT INTO learning_content_assets
+    (resource_id,asset_kind,delivery_mode,provider_code,storage_key,mime_type,processing_status,rights_status,licence,attribution_text,verified_by,verified_at,created_by,metadata)
+    VALUES($1,$2,'VIDYASETU_ORIGINAL','TEACHER_CREATED',$3,$4,$5,'VERIFIED','VIDYASETU_ORIGINAL','Teacher contribution',$6,now(),$7,$8::jsonb) RETURNING id`,
+    [r.id,s.media_type,s.storage_key,s.mime_type,s.storage_key?'READY':'METADATA_ONLY',user(req),s.teacher_user_id,JSON.stringify({submissionId:id,topic:s.topic})]);
+   await c.query('UPDATE learning_resources SET asset_id=$2 WHERE id=$1',[r.id,asset.id]);
    await c.query('INSERT INTO learning_resource_boards(resource_id,board_id) SELECT $1,id FROM education_boards WHERE code=$2',[r.id,s.board_code]);
    await c.query('INSERT INTO learning_resource_grades(resource_id,grade_id) SELECT $1,id FROM education_grade_levels WHERE code=$2',[r.id,'CLASS_'+s.grade_number]);
    await c.query("INSERT INTO learning_resource_reviews(resource_id,reviewer_id,to_status,review_note) VALUES($1,$2,'PUBLISHED',$3)",[r.id,user(req),p.note||'Teacher content reviewed and approved']);
@@ -143,9 +148,9 @@ router.post('/content/:id/review',...admin,wrap(async (req,res) => {
  return R.ok(res,{status:p.approve?'PUBLISHED':'REJECTED'});
 }));
 
-router.get('/teachers',authorize('STUDENT','SCHOOL_ADMIN'),wrap(async (_req,res) => {
+router.get('/teachers',authorize('STUDENT','SCHOOL_ADMIN'),wrap(async (req,res) => {
  const {rows}=await query(`SELECT u.id,u.name,ARRAY(SELECT DISTINCT ta.subject_code FROM teacher_assignments ta JOIN schools sc ON sc.id=ta.school_id AND sc.academic_year=ta.academic_year WHERE ta.teacher_id=t.id) subjects
- FROM teachers t JOIN users u ON u.id=t.user_id JOIN schools s ON s.id=t.school_id WHERE t.status='ACTIVE' AND u.status='ACTIVE' AND s.status='ACTIVE' ORDER BY u.name`);
+ FROM teachers t JOIN users u ON u.id=t.user_id JOIN schools s ON s.id=t.school_id WHERE t.status='ACTIVE' AND u.status='ACTIVE' AND s.status='ACTIVE' AND ($1::uuid IS NULL OR t.school_id=$1) ORDER BY u.name`,[req.user!.schoolId||null]);
  return R.ok(res,rows);
 }));
 router.get('/connections',wrap(async (req,res) => {
@@ -178,7 +183,7 @@ router.post('/connections',authorize('STUDENT','SCHOOL_ADMIN'),wrap(async (req,r
   const {rows:[subject]}=await c.query(`SELECT 1 FROM teacher_assignments a JOIN schools sc ON sc.id=a.school_id AND sc.academic_year=a.academic_year
     WHERE a.teacher_id=$1 AND a.subject_code=$2 AND ($3::uuid IS NULL OR a.class_id=$3) LIMIT 1`,[t.id,p.subjectCode,enrol?.class_id||null]);
   if(!subject) throw fail('Teacher is not assigned this subject or class');
-  const {rows:[existing]}=await c.query('SELECT id,status FROM teacher_student_connections WHERE teacher_user_id=$1 AND student_user_id=$2 AND subject_code=$3 FOR UPDATE',[p.teacherUserId,student,p.subjectCode]);
+  const {rows:[existing]}=await c.query(`SELECT id,status FROM teacher_student_connections WHERE teacher_user_id=$1 AND student_user_id=$2 AND subject_code=$3 AND status IN ('PENDING','ACTIVE') FOR UPDATE`,[p.teacherUserId,student,p.subjectCode]);
   if(existing) throw fail('A connection already exists for this subject. Review its status in the list.',409);
   const {rows:[r]}=await c.query(`INSERT INTO teacher_student_connections(teacher_user_id,student_user_id,school_id,class_id,subject_code,student_consented,school_consented,guardian_required)
    VALUES($1,$2,$3,$4,$5,$6,$7,CASE WHEN $8::date IS NULL THEN TRUE ELSE $8::date > CURRENT_DATE - INTERVAL '18 years' END) RETURNING *`,

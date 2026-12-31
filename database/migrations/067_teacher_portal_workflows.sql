@@ -45,9 +45,9 @@ CREATE TABLE IF NOT EXISTS teacher_student_connections (
  status varchar(16) NOT NULL DEFAULT 'PENDING' CHECK(status IN ('PENDING','ACTIVE','REJECTED','REVOKED')),
  review_note text,
  created_at timestamptz NOT NULL DEFAULT now(),
- updated_at timestamptz NOT NULL DEFAULT now(),
- UNIQUE(teacher_user_id,student_user_id,subject_code)
+ updated_at timestamptz NOT NULL DEFAULT now()
 );
+CREATE UNIQUE INDEX IF NOT EXISTS uq_teacher_connection_open ON teacher_student_connections(teacher_user_id,student_user_id,subject_code) WHERE status IN ('PENDING','ACTIVE');
 CREATE TABLE IF NOT EXISTS teacher_connection_resources (
  connection_id uuid NOT NULL REFERENCES teacher_student_connections(id),
  resource_id uuid NOT NULL REFERENCES learning_resources(id),

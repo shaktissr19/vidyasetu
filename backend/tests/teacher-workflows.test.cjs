@@ -26,6 +26,8 @@ before(async()=>{
  CREATE TABLE learning_content_sources(id uuid PRIMARY KEY,code text,is_active boolean);
  CREATE TYPE learning_resource_type AS ENUM ('ARTICLE','PDF','AUDIO','VIDEO');
  CREATE TABLE learning_resources(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),public_slug text,title text,body_markdown text,resource_type learning_resource_type,category text,visibility text,review_status text,language text,class_min int,class_max int,subject_id uuid,source_id uuid,licence text,attribution_text text,file_key text,access_requirement text,created_by uuid,reviewed_by uuid,reviewed_at timestamptz,published_at timestamptz,delivery_mode text,rights_status text,rights_verified_by uuid,rights_verified_at timestamptz,topic_label text);
+ CREATE TABLE learning_content_assets(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),resource_id uuid,asset_kind text,delivery_mode text,provider_code text,storage_key text,mime_type text,processing_status text,rights_status text,licence text,attribution_text text,verified_by uuid,verified_at timestamptz,created_by uuid,metadata jsonb);
+ ALTER TABLE learning_resources ADD COLUMN asset_id uuid;
  CREATE TABLE learning_resource_boards(resource_id uuid,board_id uuid);
  CREATE TABLE learning_resource_grades(resource_id uuid,grade_id uuid);
  CREATE TABLE learning_resource_reviews(resource_id uuid,reviewer_id uuid,to_status text,review_note text);
