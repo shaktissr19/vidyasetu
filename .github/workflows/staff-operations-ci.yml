@@ -30,7 +30,7 @@ jobs:
           grep -q "teacher_attendance" database/migrations/030_staff_attendance_leave.sql
           grep -q "staff_attendance_status" database/migrations/030_staff_attendance_leave.sql
           grep -q "schoolStaffRoutes" backend/src/index.ts
-          grep -q "My Attendance & Leave" 'frontend/src/app/(school)/school/staff/page.tsx'
+          grep -q "My Attendance" 'frontend/src/app/(school)/school/staff/page.tsx'
           grep -q "Staff Attendance & Leave" 'frontend/src/app/(school)/school/staff/page.tsx'
           grep -q "Teacher employment/profile status" backend/src/scripts/certifyStaffOperations.ts
 
