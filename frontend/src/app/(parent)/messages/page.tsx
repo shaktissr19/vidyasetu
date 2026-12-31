@@ -64,7 +64,7 @@ export default function MessagesPage() {
       />
 
       {selectedChildId && (
-        <div className="flex-1 flex flex-col rounded-2xl overflow-hidden" style={{ background: 'white', border: '1.5px solid var(--border)' }}>
+        <div className="flex-1 flex flex-col rounded-2xl overflow-hidden" style={{ background: 'var(--surface)', border: '1.5px solid var(--border)' }}>
           <div className="px-4 py-3 flex items-center gap-3" style={{ background: 'linear-gradient(135deg, var(--forest), var(--forest-light))', borderBottom: '1px solid rgba(255,255,255,0.1)' }}>
             <div className="w-9 h-9 rounded-full flex items-center justify-center text-xl" style={{ background: 'rgba(255,255,255,0.2)' }}>👩‍🏫</div>
             <div className="flex-1">

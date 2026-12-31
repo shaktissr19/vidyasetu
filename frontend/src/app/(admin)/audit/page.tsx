@@ -48,9 +48,9 @@ export default function AdminAuditPage() {
       <div className="card-navy mb-5">
         <div className="flex flex-wrap gap-3">
           <input value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} placeholder="🔍 Actor, school, action or entity ID..."
-            className="input flex-1 min-w-[220px]" style={{ background: '#F8FAFD', border: '1px solid #C9D6E7', color: '#14213D' }} />
+            className="input flex-1 min-w-[220px]" style={{ background: 'var(--card-inset)', border: '1px solid #C9D6E7', color: '#14213D' }} />
           <input value={action} onChange={(e) => { setAction(e.target.value.toUpperCase()); setPage(1); }} placeholder="Exact action, e.g. CONFIG_UPDATE"
-            className="input min-w-[220px]" style={{ background: '#F8FAFD', border: '1px solid #C9D6E7', color: '#14213D' }} />
+            className="input min-w-[220px]" style={{ background: 'var(--card-inset)', border: '1px solid #C9D6E7', color: '#14213D' }} />
           <select value={entityType} onChange={(e) => { setEntityType(e.target.value); setPage(1); }} className="input select"
             style={{ background: '#FFFFFF', border: '1px solid #C9D6E7', color: '#14213D', width: 'auto' }}>
             {ENTITY_TYPES.map((type) => <option key={type || 'all'} value={type}>{type ? type.replaceAll('_', ' ') : 'All entities'}</option>)}
@@ -64,7 +64,7 @@ export default function AdminAuditPage() {
         ) : entries.length === 0 ? <EmptyState icon="🧾" title="No audit events" sub="No events match the current filters" /> : (
           <div className="overflow-x-auto">
             <table className="tbl" style={{ color: '#53627B' }}>
-              <thead><tr>{['When', 'Actor', 'Action', 'Entity', 'School', 'Change'].map((header) => <th key={header} style={{ color: '#53627B', background: '#F8FAFD' }}>{header}</th>)}</tr></thead>
+              <thead><tr>{['When', 'Actor', 'Action', 'Entity', 'School', 'Change'].map((header) => <th key={header} style={{ color: '#53627B', background: 'var(--card-inset)' }}>{header}</th>)}</tr></thead>
               <tbody>
                 {entries.map((entry) => (
                   <tr key={entry.id} style={{ borderBottom: '1px solid rgba(255,255,255,0.06)' }}>
@@ -99,7 +99,7 @@ export default function AdminAuditPage() {
             <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3 mb-5">
               {[
                 ['Actor', selected.actor_name || 'System'], ['Role', selected.actor_role || 'SYSTEM'], ['Entity', selected.entity_type || '—'], ['School', selected.school_name || 'Platform'],
-              ].map(([label, value]) => <div key={label} className="p-3 rounded-xl" style={{ background: '#F8FAFD' }}><div className="text-[11px]" style={{ color: '#53627B' }}>{label}</div><div className="text-sm font-bold text-white mt-1 break-words">{value}</div></div>)}
+              ].map(([label, value]) => <div key={label} className="p-3 rounded-xl" style={{ background: 'var(--card-inset)' }}><div className="text-[11px]" style={{ color: '#53627B' }}>{label}</div><div className="text-sm font-bold text-white mt-1 break-words">{value}</div></div>)}
             </div>
             <div className="grid md:grid-cols-2 gap-4">
               <div><div className="text-xs font-bold mb-2" style={{ color: '#53627B' }}>BEFORE</div><pre className="text-xs rounded-xl p-3 overflow-auto min-h-28" style={{ background: 'rgba(194,40,40,0.08)', color: '#912018', border: '1px solid rgba(194,40,40,0.16)' }}>{pretty(selected.old_value)}</pre></div>

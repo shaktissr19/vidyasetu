@@ -42,7 +42,7 @@ export default function TeacherRegistrationRequests() {
         <span className="badge badge-orange">{requestsQ.isLoading ? 'Checking…' : `${requests.length} pending`}</span>
       </div>
       {requestsQ.isLoading ? <div className="text-sm" style={{ color: 'var(--slate)' }}>Loading Teacher requests…</div> : <div className="space-y-2">
-        {requests.map((request) => <div key={request.id} className="p-3 rounded-xl flex flex-wrap items-center justify-between gap-3" style={{ background: '#fff', border: '1px solid var(--border)' }}>
+        {requests.map((request) => <div key={request.id} className="p-3 rounded-xl flex flex-wrap items-center justify-between gap-3" style={{ background: 'var(--card-inset)', border: '1px solid var(--border)' }}>
           <div>
             <div className="font-semibold text-sm" style={{ color: 'var(--navy)' }}>{request.name || 'Teacher applicant'} {request.employee_id ? <span className="font-normal" style={{ color: 'var(--slate)' }}>· {request.employee_id}</span> : null}</div>
             <div className="text-xs mt-1" style={{ color: 'var(--slate)' }}>{request.designation || 'Teacher'}{request.qualification ? ` · ${request.qualification}` : ''}{request.experience_yrs ? ` · ${request.experience_yrs} yrs` : ''}</div>

@@ -67,9 +67,9 @@ export default function StudentParentRelationships() {
         <button className="btn-ghost text-xs" onClick={() => setShowInvite((value) => !value)}>{showInvite ? 'Cancel invitation' : '+ Invite Parent'}</button>
       </div>
 
-      {notice && <div className="text-xs mt-3 p-3 rounded-lg" style={{ background: '#F5F8FC', border: '1px solid #DDE5EF', color: '#465269' }}>{notice}</div>}
+      {notice && <div className="text-xs mt-3 p-3 rounded-lg" style={{ background: 'var(--card-inset)', border: '1px solid #DDE5EF', color: '#465269' }}>{notice}</div>}
 
-      {showInvite && <div className="mt-4 p-4 rounded-xl" style={{ background: '#F7F8FA' }}>
+      {showInvite && <div className="mt-4 p-4 rounded-xl" style={{ background: 'var(--card-inset)' }}>
         <div className="grid md:grid-cols-2 gap-3">
           <div><label className="block text-xs font-semibold mb-1">Parent name</label><input className="input" value={form.parentName} onChange={(e) => setForm((value) => ({ ...value, parentName: e.target.value }))} /></div>
           <div><label className="block text-xs font-semibold mb-1">Relation</label><select className="input select" value={form.parentRelation} onChange={(e) => setForm((value) => ({ ...value, parentRelation: e.target.value as typeof value.parentRelation }))}><option value="PARENT">Parent</option><option value="FATHER">Father</option><option value="MOTHER">Mother</option><option value="GUARDIAN">Guardian</option></select></div>

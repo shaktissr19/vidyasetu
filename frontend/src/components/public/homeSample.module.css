@@ -472,7 +472,7 @@
 .moduleHeading p { color: #263954; font-size: 16px; line-height: 1.5; font-weight: 600; }
 .moduleCard { border-color: #91a5bc; background: var(--surface); box-shadow: 0 12px 28px rgba(19,40,73,.11); }
 .moduleMedia { background: #E5ECF4; }
-.moduleBody { background: #fff; padding: 17px 18px 18px; }
+.moduleBody { background: var(--card-inset); padding: 17px 18px 18px; }
 .moduleBody strong { font-size: 18px; font-weight: 800; }
 .moduleBody p { color: #40516a; font-size: 15px; line-height: 1.55; }
 .moduleTitleRow { display:flex; align-items:center; justify-content:space-between; gap:12px; }
@@ -493,7 +493,7 @@
 /* Keep Home card surfaces distinct from the cool section background. */
 .modulesSection { background: #DCE5EF; }
 .moduleCard { border-color: #91a5bc; box-shadow: 0 12px 28px rgba(19,40,73,.11); }
-.moduleBody { background: #fff; }
+.moduleBody { background: var(--card-inset); }
 .moduleBody p { color: #40516a; }
 .statsStrip { border-color: #e8c5a8; box-shadow: 0 8px 22px rgba(19,40,73,.06); }
 .statCopy b { color: #14213d; }
@@ -515,7 +515,7 @@
 
 /* Home audience cards use the same blue surface as the public modules. */
 .moduleCard { background: var(--surface); border-color: #AEBFD1; color: #14213D; box-shadow: 0 10px 24px rgba(13,27,62,.08); }
-.moduleBody { background: #fff; color: #14213D; }
+.moduleBody { background: var(--card-inset); color: #14213D; }
 .moduleBody strong { color: #14213D; }
 .moduleBody p { color: #40516A; }
 .moduleExplore { background: #FF8A3D; color: #14213D; }

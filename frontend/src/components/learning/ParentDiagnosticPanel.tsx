@@ -26,11 +26,11 @@ export default function ParentDiagnosticPanel({ studentId }: { studentId: string
           <h2 className="font-display font-bold text-lg" style={{ color: 'var(--navy)' }}>🧠 {t('समझ और रिविज़न मार्गदर्शन', 'Understanding & Revision Guidance')}</h2>
           <p className="text-sm mt-1" style={{ color: 'var(--slate)' }}>{data.headline}</p>
         </div>
-        <span className="text-xs px-3 py-1.5 rounded-full font-bold" style={{ background: '#F4F6F9', color: 'var(--slate)' }}>{t('माता-पिता के लिए सरल सार', 'Parent-friendly summary')}</span>
+        <span className="text-xs px-3 py-1.5 rounded-full font-bold" style={{ background: 'var(--card-inset)', color: 'var(--slate)' }}>{t('माता-पिता के लिए सरल सार', 'Parent-friendly summary')}</span>
       </div>
 
       <div className="grid sm:grid-cols-2 lg:grid-cols-5 gap-3">
-        <div className="p-3 rounded-xl" style={{ background: '#F4F6F9' }}><div className="text-2xl font-black" style={{ color: 'var(--navy)' }}>{data.summary.conceptsAssessed}</div><div className="text-xs">{t('जाँचे गए कॉन्सेप्ट', 'Concepts assessed')}</div></div>
+        <div className="p-3 rounded-xl" style={{ background: 'var(--card-inset)' }}><div className="text-2xl font-black" style={{ color: 'var(--navy)' }}>{data.summary.conceptsAssessed}</div><div className="text-xs">{t('जाँचे गए कॉन्सेप्ट', 'Concepts assessed')}</div></div>
         <div className="p-3 rounded-xl" style={{ background: '#ECF8F0' }}><div className="text-2xl font-black" style={{ color: '#176B3A' }}>{data.summary.strongConcepts}</div><div className="text-xs">{t('मज़बूत', 'Strong')}</div></div>
         <div className="p-3 rounded-xl" style={{ background: '#FFF0F0' }}><div className="text-2xl font-black" style={{ color: '#B42318' }}>{data.summary.needsSupport}</div><div className="text-xs">{t('अतिरिक्त सहायता', 'Need support')}</div></div>
         <div className="p-3 rounded-xl" style={{ background: '#EEF4FF' }}><div className="text-2xl font-black" style={{ color: '#2457A6' }}>{data.summary.reviewDue}</div><div className="text-xs">{t('रिविज़न ड्यू', 'Review due')}</div></div>
@@ -61,7 +61,7 @@ export default function ParentDiagnosticPanel({ studentId }: { studentId: string
         </div>
       ) : null}
 
-      <div className="text-xs mt-4 p-3 rounded-xl" style={{ background: '#F4F6F9', color: 'var(--slate)' }}>
+      <div className="text-xs mt-4 p-3 rounded-xl" style={{ background: 'var(--card-inset)', color: 'var(--slate)' }}>
         {t('Proficiency और confidence अलग हैं: एक अच्छा स्कोर भी कम confidence के साथ हो सकता है यदि प्रमाण बहुत कम हो। Mastery मिलने के बाद revision due होने से mastery हटती नहीं है।', 'Proficiency and confidence are separate: a good score can still have low confidence when evidence is thin. A review-due signal never removes previously earned mastery.')}
       </div>
     </div>

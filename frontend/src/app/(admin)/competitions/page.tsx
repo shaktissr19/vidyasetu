@@ -154,10 +154,10 @@ export default function AdminCompetitionsPage() {
           <h3 className="font-display font-bold text-base text-white mb-4">Create governed Competition DRAFT</h3>
           <div className="grid md:grid-cols-2 gap-4">
             <label className="text-xs font-bold" style={{ color: '#53627B' }}>Title (English) *
-              <input value={form.title} onChange={(event) => setForm((current) => ({ ...current, title: event.target.value }))} className="input mt-1.5" style={{ background: '#F8FAFD', color: '#14213D' }} />
+              <input value={form.title} onChange={(event) => setForm((current) => ({ ...current, title: event.target.value }))} className="input mt-1.5" style={{ background: 'var(--card-inset)', color: '#14213D' }} />
             </label>
             <label className="text-xs font-bold" style={{ color: '#53627B' }}>शीर्षक (Hindi) — required before publication
-              <input value={form.titleHi} onChange={(event) => setForm((current) => ({ ...current, titleHi: event.target.value }))} className="input mt-1.5" style={{ background: '#F8FAFD', color: '#14213D' }} />
+              <input value={form.titleHi} onChange={(event) => setForm((current) => ({ ...current, titleHi: event.target.value }))} className="input mt-1.5" style={{ background: 'var(--card-inset)', color: '#14213D' }} />
             </label>
             <label className="text-xs font-bold" style={{ color: '#53627B' }}>Target Classes
               <select value={classGroup} onChange={(event) => setClassGroup(event.target.value)} className="input select mt-1.5" style={{ background: '#FFFFFF', color: '#14213D' }}>{Object.keys(CLASS_GROUPS).map((group) => <option key={group}>{group}</option>)}</select>
@@ -166,34 +166,34 @@ export default function AdminCompetitionsPage() {
               <select value={subjectCode} onChange={(event) => setSubjectCode(event.target.value)} className="input select mt-1.5" style={{ background: '#FFFFFF', color: '#14213D' }}>{SUBJECTS.map(([code, name]) => <option key={code} value={code}>{name}</option>)}<option value="ALL">All Subjects</option></select>
             </label>
             <label className="text-xs font-bold" style={{ color: '#53627B' }}>Registration opens
-              <input type="datetime-local" value={form.registrationStart} onChange={(event) => setForm((current) => ({ ...current, registrationStart: event.target.value }))} className="input mt-1.5" style={{ background: '#F8FAFD', color: '#14213D' }} />
+              <input type="datetime-local" value={form.registrationStart} onChange={(event) => setForm((current) => ({ ...current, registrationStart: event.target.value }))} className="input mt-1.5" style={{ background: 'var(--card-inset)', color: '#14213D' }} />
             </label>
             <label className="text-xs font-bold" style={{ color: '#53627B' }}>Registration closes
-              <input type="datetime-local" value={form.registrationEnd} onChange={(event) => setForm((current) => ({ ...current, registrationEnd: event.target.value }))} className="input mt-1.5" style={{ background: '#F8FAFD', color: '#14213D' }} />
+              <input type="datetime-local" value={form.registrationEnd} onChange={(event) => setForm((current) => ({ ...current, registrationEnd: event.target.value }))} className="input mt-1.5" style={{ background: 'var(--card-inset)', color: '#14213D' }} />
             </label>
             <label className="text-xs font-bold" style={{ color: '#53627B' }}>Competition starts *
-              <input type="datetime-local" value={form.startTime} onChange={(event) => setForm((current) => ({ ...current, startTime: event.target.value }))} className="input mt-1.5" style={{ background: '#F8FAFD', color: '#14213D' }} />
+              <input type="datetime-local" value={form.startTime} onChange={(event) => setForm((current) => ({ ...current, startTime: event.target.value }))} className="input mt-1.5" style={{ background: 'var(--card-inset)', color: '#14213D' }} />
             </label>
             <label className="text-xs font-bold" style={{ color: '#53627B' }}>Competition ends *
-              <input type="datetime-local" value={form.endTime} onChange={(event) => setForm((current) => ({ ...current, endTime: event.target.value }))} className="input mt-1.5" style={{ background: '#F8FAFD', color: '#14213D' }} />
+              <input type="datetime-local" value={form.endTime} onChange={(event) => setForm((current) => ({ ...current, endTime: event.target.value }))} className="input mt-1.5" style={{ background: 'var(--card-inset)', color: '#14213D' }} />
             </label>
             <label className="text-xs font-bold" style={{ color: '#53627B' }}>Official results release
-              <input type="datetime-local" value={form.resultsAt} onChange={(event) => setForm((current) => ({ ...current, resultsAt: event.target.value }))} className="input mt-1.5" style={{ background: '#F8FAFD', color: '#14213D' }} />
+              <input type="datetime-local" value={form.resultsAt} onChange={(event) => setForm((current) => ({ ...current, resultsAt: event.target.value }))} className="input mt-1.5" style={{ background: 'var(--card-inset)', color: '#14213D' }} />
             </label>
             <label className="text-xs font-bold" style={{ color: '#53627B' }}>Prize / recognition pool (₹)
-              <input type="number" min={0} value={form.prizePool} onChange={(event) => setForm((current) => ({ ...current, prizePool: event.target.value }))} className="input mt-1.5" style={{ background: '#F8FAFD', color: '#14213D' }} />
+              <input type="number" min={0} value={form.prizePool} onChange={(event) => setForm((current) => ({ ...current, prizePool: event.target.value }))} className="input mt-1.5" style={{ background: 'var(--card-inset)', color: '#14213D' }} />
             </label>
             <label className="text-xs font-bold" style={{ color: '#53627B' }}>Duration (minutes)
-              <input type="number" min={1} max={360} value={form.durationMins} onChange={(event) => setForm((current) => ({ ...current, durationMins: Number(event.target.value) }))} className="input mt-1.5" style={{ background: '#F8FAFD', color: '#14213D' }} />
+              <input type="number" min={1} max={360} value={form.durationMins} onChange={(event) => setForm((current) => ({ ...current, durationMins: Number(event.target.value) }))} className="input mt-1.5" style={{ background: 'var(--card-inset)', color: '#14213D' }} />
             </label>
             <label className="text-xs font-bold" style={{ color: '#53627B' }}>Planned questions
-              <input type="number" min={5} max={100} value={form.totalQuestions} onChange={(event) => setForm((current) => ({ ...current, totalQuestions: Number(event.target.value) }))} className="input mt-1.5" style={{ background: '#F8FAFD', color: '#14213D' }} />
+              <input type="number" min={5} max={100} value={form.totalQuestions} onChange={(event) => setForm((current) => ({ ...current, totalQuestions: Number(event.target.value) }))} className="input mt-1.5" style={{ background: 'var(--card-inset)', color: '#14213D' }} />
             </label>
             <label className="text-xs font-bold md:col-span-2" style={{ color: '#53627B' }}>Instructions (English)
-              <textarea value={form.instructions} onChange={(event) => setForm((current) => ({ ...current, instructions: event.target.value }))} rows={2} className="input mt-1.5" style={{ background: '#F8FAFD', color: '#14213D', resize: 'vertical' }} />
+              <textarea value={form.instructions} onChange={(event) => setForm((current) => ({ ...current, instructions: event.target.value }))} rows={2} className="input mt-1.5" style={{ background: 'var(--card-inset)', color: '#14213D', resize: 'vertical' }} />
             </label>
             <label className="text-xs font-bold md:col-span-2" style={{ color: '#53627B' }}>निर्देश (Hindi)
-              <textarea value={form.instructionsHi} onChange={(event) => setForm((current) => ({ ...current, instructionsHi: event.target.value }))} rows={2} className="input mt-1.5" style={{ background: '#F8FAFD', color: '#14213D', resize: 'vertical' }} />
+              <textarea value={form.instructionsHi} onChange={(event) => setForm((current) => ({ ...current, instructionsHi: event.target.value }))} rows={2} className="input mt-1.5" style={{ background: 'var(--card-inset)', color: '#14213D', resize: 'vertical' }} />
             </label>
           </div>
           <button className="btn-primary mt-4" disabled={!form.title.trim() || !form.startTime || !form.endTime || createMut.isPending} onClick={() => createMut.mutate()}>{createMut.isPending ? 'Creating…' : '🏆 Create DRAFT & build question set'}</button>

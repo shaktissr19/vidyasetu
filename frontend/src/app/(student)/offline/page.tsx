@@ -87,7 +87,7 @@ export default function OfflinePage() {
         })}
       </div>
 
-      <div className="card mt-5" style={{ background: '#F8F9FC', border: 'none' }}>
+      <div className="card mt-5" style={{ background: 'var(--card-inset)', border: 'none' }}>
         <h3 className="font-display font-bold text-sm mb-3" style={{ color: 'var(--navy)' }}>💡 {t('ऑफलाइन टिप्स', 'Offline Tips')}</h3>
         <ul className="space-y-2">
           {[

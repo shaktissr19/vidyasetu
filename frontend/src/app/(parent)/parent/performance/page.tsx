@@ -129,7 +129,7 @@ export default function ParentPerformancePage() {
                   <h2 className="font-display font-bold text-lg" style={{ color: 'var(--navy)' }}>🧭 {t('कॉन्सेप्ट लर्निंग इनसाइट्स', 'Concept Learning Insights')}</h2>
                   <p className="text-xs mt-1" style={{ color: 'var(--slate)' }}>{learningQ.data.headline}</p>
                 </div>
-                <span className="text-xs px-3 py-1.5 rounded-full font-bold" style={{ background: '#F4F6F9', color: 'var(--slate)' }}>{t('केवल देखने के लिए', 'Read only')}</span>
+                <span className="text-xs px-3 py-1.5 rounded-full font-bold" style={{ background: 'var(--card-inset)', color: 'var(--slate)' }}>{t('केवल देखने के लिए', 'Read only')}</span>
               </div>
 
               <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">

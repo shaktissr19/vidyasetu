@@ -177,7 +177,7 @@ export default function SchoolHomeworkPage() {
             <div><label className="text-xs font-bold mb-1.5 block">Maximum marks <span className="font-normal">(optional)</span></label><input className="input" type="number" min="0" step="0.5" value={form.maxMarks} onChange={e => setForm(f => ({ ...f, maxMarks: e.target.value }))} /></div>
             <div className="md:col-span-2"><label className="text-xs font-bold mb-1.5 block">Attachment link <span className="font-normal">(optional)</span></label><input className="input" value={form.attachmentUrl} onChange={e => setForm(f => ({ ...f, attachmentUrl: e.target.value }))} placeholder="https://…" /></div>
           </div>
-          <div className="text-xs my-4 p-3 rounded-xl" style={{ background: '#F7F8FA', color: 'var(--slate)' }}>Creating saves a private DRAFT. Students receive nothing until you press Publish.</div>
+          <div className="text-xs my-4 p-3 rounded-xl" style={{ background: 'var(--card-inset)', color: 'var(--slate)' }}>Creating saves a private DRAFT. Students receive nothing until you press Publish.</div>
           <button className="btn-primary w-full justify-center py-3" disabled={createMut.isPending}>{createMut.isPending ? 'Creating…' : 'Save Homework Draft'}</button>
         </form>
       )}

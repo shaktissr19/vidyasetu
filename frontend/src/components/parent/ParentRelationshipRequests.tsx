@@ -63,7 +63,7 @@ export default function ParentRelationshipRequests() {
         <span className="badge badge-green">Verified relationships only</span>
       </div>
 
-      <div className="grid md:grid-cols-[1fr_180px_auto] gap-2 items-end p-3 rounded-xl mb-4" style={{ background: '#F7F8FA' }}>
+      <div className="grid md:grid-cols-[1fr_180px_auto] gap-2 items-end p-3 rounded-xl mb-4" style={{ background: 'var(--card-inset)' }}>
         <div>
           <label className="block text-xs font-semibold mb-1">Connect another child by Student ID</label>
           <input className="input" value={studentCode} onChange={(e) => setStudentCode(e.target.value.toUpperCase())} placeholder="Permanent VidyaSetu Student ID" />

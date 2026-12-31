@@ -222,7 +222,7 @@ export default function DiagnosticBuilderPage() {
         {assessmentsQ.isError ? <div style={{ color: '#B42318' }}>{apiErrorText(assessmentsQ.error, 'Could not load diagnostics')}</div> : (assessmentsQ.data || []).length === 0 ? <div style={{ color: '#53627B' }}>No diagnostics authored yet.</div> : (
           <div style={{ display: 'grid', gap: 8 }}>
             {(assessmentsQ.data || []).map((assessment) => (
-              <div key={assessment.id} style={{ padding: 11, borderRadius: 9, background: '#FFFFFF', display: 'flex', justifyContent: 'space-between', gap: 10 }}>
+              <div key={assessment.id} style={{ padding: 11, borderRadius: 9, background: 'var(--card-inset)', display: 'flex', justifyContent: 'space-between', gap: 10 }}>
                 <div><strong>{assessment.title}</strong><div style={{ color: '#53627B', fontSize: 11, marginTop: 3 }}>{assessment.title_hi} · {assessment.question_count} questions · {assessment.published_question_count} published</div></div>
                 <span style={{ color: assessment.review_status === 'PUBLISHED' ? '#166534' : '#92400E', fontSize: 11, fontWeight: 900 }}>{assessment.review_status.replaceAll('_', ' ')}</span>
               </div>

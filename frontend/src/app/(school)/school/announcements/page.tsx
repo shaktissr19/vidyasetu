@@ -88,7 +88,7 @@ export default function SchoolAnnouncementsPage() {
             <div><label className="text-xs font-bold mb-1.5 block" style={{ color: 'var(--slate)' }}>Expiry <span className="font-normal">(optional)</span></label><input className="input" type="datetime-local" value={form.expiresAt} onChange={(e) => setForm((f) => ({ ...f, expiresAt: e.target.value }))} /></div>
             <div className="flex flex-col justify-end gap-2 pb-1"><label className="flex items-center gap-2 text-sm cursor-pointer"><input type="checkbox" checked={form.isPinned} onChange={(e) => setForm((f) => ({ ...f, isPinned: e.target.checked }))} /> Pin announcement</label><label className="flex items-center gap-2 text-sm cursor-pointer"><input type="checkbox" checked={form.sendWhatsapp} onChange={(e) => setForm((f) => ({ ...f, sendWhatsapp: e.target.checked }))} /> Send WhatsApp to targeted Parents</label></div>
           </div>
-          <div className="text-xs mb-4 p-3 rounded-xl" style={{ background: '#F7F8FA', color: 'var(--slate)' }}>In-app notifications are generated for targeted accounts. WhatsApp requires an enabled provider; delivery is not guaranteed.</div>
+          <div className="text-xs mb-4 p-3 rounded-xl" style={{ background: 'var(--card-inset)', color: 'var(--slate)' }}>In-app notifications are generated for targeted accounts. WhatsApp requires an enabled provider; delivery is not guaranteed.</div>
           <button className="btn-primary w-full justify-center py-3" disabled={publishMut.isPending}>{publishMut.isPending ? 'Publishing…' : '📢 Publish & Notify'}</button>
         </form>
       )}

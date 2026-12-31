@@ -456,7 +456,7 @@ export default function GroupsHub({ title = 'Education Communities', subtitle = 
                         {post.attachment_url && <button className="btn-ghost text-xs mt-3" onClick={() => openAttachment(post.attachment_url || '')}>📎 Open resource</button>}
                         <div className="mt-4 pt-3 space-y-2" style={{ borderTop: '1px solid var(--border)' }}>
                           {post.comments.map((comment) => (
-                            <div key={comment.id} className="rounded-xl px-3 py-2" style={{ background: '#F7F9FC' }}>
+                            <div key={comment.id} className="rounded-xl px-3 py-2" style={{ background: 'var(--card-inset)' }}>
                               <div className="flex flex-wrap justify-between gap-2">
                                 <span className="text-xs font-bold" style={{ color: 'var(--navy)' }}>{comment.author_name || 'Member'} · {comment.author_role}</span>
                                 <div className="flex gap-2">
@@ -514,7 +514,7 @@ export default function GroupsHub({ title = 'Education Communities', subtitle = 
                     <h3 className="font-display font-bold" style={{ color: 'var(--navy)' }}>{isModerator ? 'Invite a Member' : 'Nominate a Member'}</h3>
                     <p className="text-sm mt-1 mb-4" style={{ color: 'var(--slate)' }}>{isModerator ? 'The recipient must accept before becoming a member.' : 'The owner approves your nomination first; then the recipient decides whether to join.'}</p>
                     <input className="input" value={inviteSearch} onChange={(e) => setInviteSearch(e.target.value)} placeholder="Search eligible users by name, mobile or email…" />
-                    {inviteSearch.trim().length < 2 ? <p className="text-xs mt-3" style={{ color: 'var(--slate)' }}>Enter at least 2 characters.</p> : eligibleQuery.isLoading ? <div className="skeleton h-24 rounded-xl mt-3" /> : <div className="mt-3 space-y-2">{(eligibleQuery.data || []).length === 0 ? <p className="text-sm" style={{ color: 'var(--slate)' }}>No eligible users found.</p> : (eligibleQuery.data || []).map((candidate) => <div key={candidate.id} className="flex items-center justify-between gap-3 p-3 rounded-xl" style={{ background: '#F7F9FC' }}><div><div className="font-semibold text-sm">{candidate.name || candidate.mobile}</div><div className="text-xs" style={{ color: 'var(--slate)' }}>{candidate.role} · {candidate.mobile}</div></div><button className="btn-green text-xs" onClick={() => inviteMutation.mutate(candidate.id)}>{isModerator ? 'Invite' : 'Nominate'}</button></div>)}</div>}
+                    {inviteSearch.trim().length < 2 ? <p className="text-xs mt-3" style={{ color: 'var(--slate)' }}>Enter at least 2 characters.</p> : eligibleQuery.isLoading ? <div className="skeleton h-24 rounded-xl mt-3" /> : <div className="mt-3 space-y-2">{(eligibleQuery.data || []).length === 0 ? <p className="text-sm" style={{ color: 'var(--slate)' }}>No eligible users found.</p> : (eligibleQuery.data || []).map((candidate) => <div key={candidate.id} className="flex items-center justify-between gap-3 p-3 rounded-xl" style={{ background: 'var(--card-inset)' }}><div><div className="font-semibold text-sm">{candidate.name || candidate.mobile}</div><div className="text-xs" style={{ color: 'var(--slate)' }}>{candidate.role} · {candidate.mobile}</div></div><button className="btn-green text-xs" onClick={() => inviteMutation.mutate(candidate.id)}>{isModerator ? 'Invite' : 'Nominate'}</button></div>)}</div>}
                   </div>
                 )}
               </>

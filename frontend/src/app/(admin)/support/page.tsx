@@ -68,7 +68,7 @@ export default function AdminSupportPage() {
             onChange={(e) => { setSearch(e.target.value); setPage(1); }}
             placeholder="🔍 Search subject, school, requester..."
             className="input flex-1 min-w-[220px]"
-            style={{ background: '#F8FAFD', border: '1px solid #C9D6E7', color: '#14213D' }}
+            style={{ background: 'var(--card-inset)', border: '1px solid #C9D6E7', color: '#14213D' }}
           />
           <select value={priority} onChange={(e) => { setPriority(e.target.value); setPage(1); }} className="input select"
             style={{ background: '#FFFFFF', border: '1px solid #C9D6E7', color: '#14213D', width: 'auto' }}>
@@ -141,7 +141,7 @@ export default function AdminSupportPage() {
                 <div className="pt-2">
                   <label className="text-[11px] font-bold block mb-1" style={{ color: '#53627B' }}>RESOLUTION NOTE</label>
                   <textarea value={resolution} onChange={(e) => setResolution(e.target.value)} placeholder="Document the diagnosis and resolution..." rows={4}
-                    className="w-full rounded-lg p-2.5 text-sm" style={{ background: '#F8FAFD', border: '1px solid #C9D6E7', color: '#14213D', resize: 'vertical' }} />
+                    className="w-full rounded-lg p-2.5 text-sm" style={{ background: 'var(--card-inset)', border: '1px solid #C9D6E7', color: '#14213D', resize: 'vertical' }} />
                 </div>
               )}
 

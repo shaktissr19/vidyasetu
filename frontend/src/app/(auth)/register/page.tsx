@@ -91,7 +91,7 @@ function errorText(err: unknown, fallback: string): string {
   return err instanceof Error ? err.message || fallback : fallback;
 }
 
-const infoBox = { background: '#F5F8FC', border: '1px solid #DDE5EF', color: '#465269' } as const;
+const infoBox = { background: 'var(--card-inset)', border: '1px solid #DDE5EF', color: '#465269' } as const;
 const warningBox = { background: '#FFF8E1', border: '1px solid #F0D88A', color: '#735400' } as const;
 const successBox = { background: '#EEF9F1', border: '1px solid #B9DEC2', color: '#235B31' } as const;
 
@@ -369,7 +369,7 @@ export default function RegisterPage() {
   if (pendingResult) {
     const isTeacher = pendingResult.user.role === 'TEACHER';
     return (
-      <div className="min-h-[calc(100vh-66px)] py-10 px-4" style={{ background: '#F7F8FA' }}>
+      <div className="min-h-[calc(100vh-66px)] py-10 px-4" style={{ background: 'var(--card-inset)' }}>
         <div className="w-full max-w-[680px] mx-auto card p-8 text-center">
           <div className="text-5xl mb-4">{isTeacher ? '👩‍🏫' : '🏫'}</div>
           <h1 className="font-display font-extrabold text-3xl" style={{ color: 'var(--navy)' }}>
@@ -396,7 +396,7 @@ export default function RegisterPage() {
   }
 
   return (
-    <div className="min-h-[calc(100vh-66px)] py-8 px-4" style={{ background: '#F7F8FA' }}>
+    <div className="min-h-[calc(100vh-66px)] py-8 px-4" style={{ background: 'var(--card-inset)' }}>
       <div className="w-full max-w-[1040px] mx-auto">
         <div className="mb-6">
           <h1 className="font-display font-extrabold text-3xl" style={{ color: 'var(--navy)' }}>
