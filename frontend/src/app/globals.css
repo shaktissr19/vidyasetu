@@ -446,35 +446,30 @@ img, video, iframe { max-width: 100%; }
 
 .dash-main .text-slate-500, .vs-card .text-slate-500, .dash-main .text-gray-500, .vs-card .text-gray-500 { color: #243B55; }
 
-/* Parent workspace surfaces remain distinct at each nesting level. */
-.parent-portal .parent-main { background: #F1F4F8; color: #14213D; }
-.parent-portal .parent-main .card,
-.parent-portal .parent-main .vs-card {
-  background-color: #E2EBF5;
-  border-color: #9BAFC5;
-  color: #14213D;
-}
-.parent-portal .parent-main .card .card,
-.parent-portal .parent-main .card .vs-card {
-  background-color: #F1F6FB !important;
-}
+
+/* The parent workspace uses neutral cards and distinct status summaries. */
+.parent-portal .parent-main { background: #E7EDF4; color: #14213D; }
+.parent-portal .parent-main .card { border-color: #A7B8CC; }
+.parent-portal .parent-main .stat-card:nth-child(4n+1) { background: #EAF4FF; }
+.parent-portal .parent-main .stat-card:nth-child(4n+2) { background: #E8F5EE; }
+.parent-portal .parent-main .stat-card:nth-child(4n+3) { background: #F2ECFA; }
+.parent-portal .parent-main .stat-card:nth-child(4n+4) { background: #FFF1E3; }
 .parent-portal .dash-sidebar .sidebar-link { color: #E4EFFC; }
 .parent-portal .dash-sidebar .sidebar-link.active { color: #FFD1A7; }
-@media print {
-  .parent-portal .parent-main, .parent-portal .parent-main .card { background: #fff !important; color: #000; }
-}
-.parent-portal .parent-main :is(section,article,div)[class~="bg-white"][class~="rounded-lg"],
-.parent-portal .parent-main :is(section,article,div)[class~="bg-white"][class~="rounded-xl"],
-.parent-portal .parent-main :is(section,article,div)[class~="bg-white"][class~="rounded-2xl"],
-.parent-portal .parent-main .vs-card { background-color: #E2EBF5 !important; border-color: #9BAFC5 !important; }
 .parent-portal .btn-green { background: #176642; color: #fff; }
 .parent-portal .btn-green:hover { background: #104C32; }
-html.vidyasetu-native-app .parent-portal .dash-main :is(.card:not(.card-navy):not(.stat-card), .vs-card) {
-  background-color: #E2EBF5 !important;
-  border-color: #9BAFC5 !important;
+
+/* Scale role workspaces using the browser's base font size, keeping user zoom functional. */
+html:has(.dash-layout),
+html:has(.role-workflow-page),
+html:has([class*="StudentPortal_shell"]) { font-size: 85%; }
+.dash-sidebar .sidebar-section-label { padding: 16px 18px 5px; }
+.dash-main .text-xs { font-size: max(.875rem, 13px); }
+.dash-main .text-sm { font-size: max(.9375rem, 14px); }
+@media (max-width: 1024px) {
+  .dash-main :is(input, select, textarea) { font-size: 16px; }
+  .dash-main :is(button, a.btn-primary, a.btn-outline) { min-height: 44px; }
 }
-.parent-portal .parent-main .card { background-color: #E2EBF5 !important; }
 @media print {
-  .parent-portal .parent-main .card,
-  html.vidyasetu-native-app .parent-portal .dash-main .card { background-color: #fff !important; }
+  .parent-portal .parent-main, .parent-portal .parent-main .card { background: #fff !important; color: #000; }
 }

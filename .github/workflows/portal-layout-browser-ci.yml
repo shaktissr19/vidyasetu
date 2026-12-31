@@ -1,0 +1,43 @@
+name: Portal layout browser checks
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  portal-layout:
+    name: Role layouts and responsive sidebar
+    runs-on: ubuntu-22.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Build shared contracts
+        working-directory: shared/contracts
+        run: npm install --no-audit --no-fund && npm run build
+      - name: Install frontend and browser driver
+        run: |
+          cd frontend
+          npm install --package-lock=false --no-audit --no-fund
+          npm install --prefix "$RUNNER_TEMP/portal-test" --no-save --no-audit --no-fund playwright-core@1.52.0
+      - name: Start frontend
+        run: |
+          cd frontend
+          npm run dev -- --hostname 127.0.0.1 --port 3108 > "$RUNNER_TEMP/portal-frontend.log" 2>&1 &
+          for i in $(seq 1 90); do
+            if curl -fsS http://127.0.0.1:3108/ >/dev/null; then exit 0; fi
+            sleep 2
+          done
+          cat "$RUNNER_TEMP/portal-frontend.log"
+          exit 1
+      - name: Check desktop and mobile role layouts
+        env:
+          NODE_PATH: ${{ runner.temp }}/portal-test/node_modules
+          CHROME_BIN: /usr/bin/google-chrome
+        run: node scripts/portal-layout-browser.cjs
+      - name: Frontend logs on failure
+        if: failure()
+        run: cat "$RUNNER_TEMP/portal-frontend.log" || true
