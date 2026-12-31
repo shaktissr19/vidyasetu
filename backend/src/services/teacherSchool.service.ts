@@ -162,7 +162,8 @@ export async function getTeacherOverview(schoolId: UUID, userId: UUID, teacherId
     query(
       `SELECT COUNT(DISTINCT st.id) FILTER(WHERE st.status='ACTIVE' AND st.school_link_status='APPROVED')::int AS total_students,
               COUNT(DISTINCT st.id) FILTER(WHERE st.status='ACTIVE' AND st.school_link_status='APPROVED')::int AS attendance_denominator,
-              COUNT(DISTINCT a.student_id) FILTER(WHERE st.status='ACTIVE' AND st.school_link_status='APPROVED' AND a.status IN ('PRESENT','LATE','HALF_DAY'))::int AS attended_today
+              COUNT(DISTINCT a.student_id) FILTER(WHERE st.status='ACTIVE' AND st.school_link_status='APPROVED' AND a.status IN ('PRESENT','LATE','HALF_DAY'))::int AS attended_today,
+              COUNT(DISTINCT a.student_id) FILTER(WHERE st.status='ACTIVE' AND st.school_link_status='APPROVED')::int AS marked_today
        FROM students st
        LEFT JOIN attendance a ON a.student_id=st.id AND a.school_id=st.school_id AND a.class_id=st.class_id AND a.date=CURRENT_DATE
        WHERE st.school_id=$1 AND st.class_id=ANY($2::uuid[])`,
