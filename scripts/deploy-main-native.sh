@@ -119,6 +119,9 @@ PLATFORM_ADMIN_ACCESS_SCHEMA="$(psql -h 127.0.0.1 -p "$DB_PORT" -U "$DB_USER" -d
 PUBLIC_CONTENT_HISTORY_SCHEMA="$(psql -h 127.0.0.1 -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAME" -Atc "SELECT to_regclass('public.public_content_revisions') IS NOT NULL AND EXISTS(SELECT 1 FROM pg_indexes WHERE schemaname='public' AND indexname='idx_public_content_revisions_page_version');")"
 [[ "$PUBLIC_CONTENT_HISTORY_SCHEMA" == "t" ]] || fail "Public content revision schema 065 is missing. Run scripts/prepare-registration-release.sh before deployment. No migration was attempted."
 
+TEACHER_WORKFLOW_SCHEMA="$(psql -h 127.0.0.1 -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAME" -Atc "SELECT to_regclass('public.teacher_content_submissions') IS NOT NULL AND to_regclass('public.teacher_student_connections') IS NOT NULL AND to_regclass('public.teacher_connection_resources') IS NOT NULL AND EXISTS(SELECT 1 FROM pg_constraint WHERE conname='platform_admin_permissions_permission_check' AND pg_get_constraintdef(oid) LIKE '%TEACHER_REVIEW%');")"
+[[ "$TEACHER_WORKFLOW_SCHEMA" == "t" ]] || fail "Teacher workflow schema 067 is missing. Run scripts/prepare-registration-release.sh before deployment. No migration was attempted."
+
 TEACHER_ENUM="$(psql -h 127.0.0.1 -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAME" -Atc "SELECT COUNT(*) FROM pg_enum e JOIN pg_type t ON t.oid=e.enumtypid WHERE t.typname='user_role' AND e.enumlabel='TEACHER';")"
 [[ "$TEACHER_ENUM" == "1" ]] || fail "TEACHER role is missing. No migration was attempted."
 NULL_USERNAMES="$(psql -h 127.0.0.1 -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAME" -Atc "SELECT COUNT(*) FROM users WHERE username IS NULL OR BTRIM(username)='';")"

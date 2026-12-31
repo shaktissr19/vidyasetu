@@ -37,6 +37,7 @@ export default function SchoolAnnouncementsPage() {
   const classesQ = useQuery({
     queryKey: ['school-classes'],
     queryFn: () => getClasses().then((r) => r.data.data || []),
+    enabled: canPublish,
   });
 
   const publishMut = useMutation({
@@ -70,7 +71,7 @@ export default function SchoolAnnouncementsPage() {
 
   return (
     <div className="animate-fade-up">
-      <SectionHeader title={`📢 ${t('घोषणाएँ', 'Announcements')}`} sub={t('छात्र, अभिभावक और शिक्षकों तक स्कूल अपडेट पहुँचाएँ', 'Publish School updates to Students, Parents and Teachers')}>
+      <SectionHeader title={`📢 ${t('घोषणाएँ', 'Announcements')}`} sub={canPublish ? t('छात्र, अभिभावक और शिक्षकों तक स्कूल अपडेट पहुँचाएँ', 'Publish School updates to Students, Parents and Teachers') : t('आपके लिए स्कूल की घोषणाएँ', 'School announcements for you')}>
         {canPublish && <button className="btn-primary" onClick={() => setShowForm((v) => !v)}>{showForm ? '✕ Cancel' : `+ ${t('नई घोषणा', 'New Announcement')}`}</button>}
       </SectionHeader>
 
@@ -92,7 +93,7 @@ export default function SchoolAnnouncementsPage() {
         </form>
       )}
 
-      <div className="flex gap-2 mb-4 flex-wrap">{AUDIENCES.map((audience) => <button key={audience.value} onClick={() => setFilter(audience.value)} className="px-4 py-1.5 rounded-full text-sm font-bold" style={{ background: filter === audience.value ? 'var(--navy)' : '#F0F4F8', color: filter === audience.value ? 'white' : 'var(--slate)' }}>{audience.value === 'ALL' ? t('सभी घोषणाएँ', 'All Announcements') : lang === 'hi' ? audience.hi : audience.label}</button>)}</div>
+      {canPublish && <div className="flex gap-2 mb-4 flex-wrap">{AUDIENCES.map((audience) => <button key={audience.value} onClick={() => setFilter(audience.value)} className="px-4 py-1.5 rounded-full text-sm font-bold" style={{ background: filter === audience.value ? 'var(--navy)' : '#F0F4F8', color: filter === audience.value ? 'white' : 'var(--slate)' }}>{audience.value === 'ALL' ? t('सभी घोषणाएँ', 'All Announcements') : lang === 'hi' ? audience.hi : audience.label}</button>)}</div>}
 
       {announcementsQ.isLoading ? <div className="space-y-3">{[...Array(4)].map((_, i) => <div key={i} className="skeleton h-28 rounded-xl" />)}</div> : announcementsQ.isError ? <div className="card" style={{ color: '#C62828' }}>{apiErrorText(announcementsQ.error)}</div> : visible.length === 0 ? <div className="card text-center py-12"><div className="text-4xl mb-3">📢</div><p className="font-display font-bold" style={{ color: 'var(--navy)' }}>No announcements found</p></div> : (
         <div className="space-y-3 stagger">{visible.map((announcement) => {

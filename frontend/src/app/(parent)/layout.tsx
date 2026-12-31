@@ -9,6 +9,7 @@ import useLanguageStore from '@/store/languageStore';
 type Translate = (hi: string, en?: string) => string;
 
 const MENU = (t: Translate) => [
+  { href: '/teacher-workflows', icon: '👩‍🏫', label: 'Teacher connections' },
   { href: '/parent/dashboard', icon: '🏠', label: t('अवलोकन', 'Overview'), exact: true },
   { href: '/parent/homework', icon: '📚', label: t('होमवर्क', 'Homework') },
   { href: '/parent/learning-support', icon: '🤝', label: t('लर्निंग सपोर्ट', 'Learning Support') },

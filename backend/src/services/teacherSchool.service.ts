@@ -66,6 +66,7 @@ export async function getTeacherContext(
      JOIN school_classes sc ON sc.id=ta.class_id AND sc.school_id=ta.school_id AND sc.is_active=TRUE
      LEFT JOIN subjects sub ON sub.code=ta.subject_code
      WHERE ta.teacher_id=$1 AND ta.school_id=$2
+       AND ta.academic_year=sc.academic_year AND sc.academic_year=(SELECT academic_year FROM schools WHERE id=$2)
      ORDER BY ta.academic_year DESC,sc.class_name,sc.section,ta.subject_code`,
     [teacher.id, schoolId],
   );
@@ -161,21 +162,22 @@ export async function getTeacherOverview(schoolId: UUID, userId: UUID, teacherId
     query(
       `SELECT COUNT(DISTINCT st.id) FILTER(WHERE st.status='ACTIVE' AND st.school_link_status='APPROVED')::int AS total_students,
               COUNT(DISTINCT st.id) FILTER(WHERE st.status='ACTIVE' AND st.school_link_status='APPROVED')::int AS attendance_denominator,
-              COUNT(DISTINCT a.student_id) FILTER(WHERE a.status IN ('PRESENT','LATE','HALF_DAY'))::int AS attended_today
+              COUNT(DISTINCT a.student_id) FILTER(WHERE st.status='ACTIVE' AND st.school_link_status='APPROVED' AND a.status IN ('PRESENT','LATE','HALF_DAY'))::int AS attended_today,
+              COUNT(DISTINCT a.student_id) FILTER(WHERE st.status='ACTIVE' AND st.school_link_status='APPROVED')::int AS marked_today
        FROM students st
-       LEFT JOIN attendance a ON a.student_id=st.id AND a.date=CURRENT_DATE
+       LEFT JOIN attendance a ON a.student_id=st.id AND a.school_id=st.school_id AND a.class_id=st.class_id AND a.date=CURRENT_DATE
        WHERE st.school_id=$1 AND st.class_id=ANY($2::uuid[])`,
       [schoolId, classIds],
     ).then((result) => result.rows),
     query(
       `SELECT sc.id,sc.class_name,sc.section,
               COUNT(st.id) FILTER(WHERE st.status='ACTIVE' AND st.school_link_status='APPROVED')::int AS total,
-              COUNT(a.id) FILTER(WHERE a.status IN ('PRESENT','LATE','HALF_DAY'))::int AS present,
-              COUNT(a.id) FILTER(WHERE a.status='ABSENT')::int AS absent,
-              COUNT(a.id) FILTER(WHERE a.status='EXCUSED')::int AS excused
+              COUNT(a.id) FILTER(WHERE st.status='ACTIVE' AND st.school_link_status='APPROVED' AND a.status IN ('PRESENT','LATE','HALF_DAY'))::int AS present,
+              COUNT(a.id) FILTER(WHERE st.status='ACTIVE' AND st.school_link_status='APPROVED' AND a.status='ABSENT')::int AS absent,
+              COUNT(a.id) FILTER(WHERE st.status='ACTIVE' AND st.school_link_status='APPROVED' AND a.status='EXCUSED')::int AS excused
        FROM school_classes sc
        LEFT JOIN students st ON st.class_id=sc.id
-       LEFT JOIN attendance a ON a.student_id=st.id AND a.date=CURRENT_DATE
+       LEFT JOIN attendance a ON a.student_id=st.id AND a.school_id=st.school_id AND a.class_id=st.class_id AND a.date=CURRENT_DATE
        WHERE sc.school_id=$1 AND sc.id=ANY($2::uuid[]) AND sc.is_active=TRUE
        GROUP BY sc.id ORDER BY sc.class_name,sc.section`,
       [schoolId, classIds],
@@ -185,14 +187,14 @@ export async function getTeacherOverview(schoolId: UUID, userId: UUID, teacherId
       query(
         `SELECT COUNT(*)::int AS count FROM homework_assignments ha
          WHERE ha.school_id=$1 AND ha.status='PUBLISHED'
-           AND EXISTS (SELECT 1 FROM teacher_assignments ta WHERE ta.teacher_id=$2 AND ta.school_id=ha.school_id AND ta.class_id=ha.class_id AND ta.subject_code=ha.subject_code)`,
+           AND EXISTS (SELECT 1 FROM teacher_assignments ta JOIN school_classes sc ON sc.id=ta.class_id AND sc.school_id=ta.school_id WHERE ta.teacher_id=$2 AND ta.school_id=ha.school_id AND ta.class_id=ha.class_id AND ta.subject_code=ha.subject_code AND sc.is_active=TRUE AND sc.academic_year=(SELECT academic_year FROM schools WHERE id=$1) AND ta.academic_year=sc.academic_year)`,
         [schoolId, teacher.id],
       ),
       query(
         `SELECT COUNT(*)::int AS count FROM homework_submissions hs
          JOIN homework_assignments ha ON ha.id=hs.homework_id
          WHERE ha.school_id=$1 AND hs.status IN ('SUBMITTED','LATE')
-           AND EXISTS (SELECT 1 FROM teacher_assignments ta WHERE ta.teacher_id=$2 AND ta.school_id=ha.school_id AND ta.class_id=ha.class_id AND ta.subject_code=ha.subject_code)`,
+           AND EXISTS (SELECT 1 FROM teacher_assignments ta JOIN school_classes sc ON sc.id=ta.class_id AND sc.school_id=ta.school_id WHERE ta.teacher_id=$2 AND ta.school_id=ha.school_id AND ta.class_id=ha.class_id AND ta.subject_code=ha.subject_code AND sc.is_active=TRUE AND sc.academic_year=(SELECT academic_year FROM schools WHERE id=$1) AND ta.academic_year=sc.academic_year)`,
         [schoolId, teacher.id],
       ),
       query(
@@ -207,7 +209,7 @@ export async function getTeacherOverview(schoolId: UUID, userId: UUID, teacherId
        FROM timetable_periods tp
        JOIN school_classes sc ON sc.id=tp.class_id
        LEFT JOIN subjects sub ON sub.code=tp.subject_code
-       WHERE tp.school_id=$1 AND tp.teacher_id=$2
+       WHERE tp.school_id=$1 AND tp.teacher_id=$2 AND tp.academic_year=(SELECT academic_year FROM schools WHERE id=$1) AND sc.is_active=TRUE
          AND tp.day::text=CASE EXTRACT(ISODOW FROM CURRENT_DATE)::int
            WHEN 1 THEN 'MON' WHEN 2 THEN 'TUE' WHEN 3 THEN 'WED'
            WHEN 4 THEN 'THU' WHEN 5 THEN 'FRI' WHEN 6 THEN 'SAT' ELSE 'SUN' END
@@ -255,6 +257,7 @@ export async function getAssignedClasses(schoolId: UUID, userId: UUID, teacherId
      JOIN school_classes sc ON sc.id=ta.class_id AND sc.school_id=ta.school_id
      LEFT JOIN students st ON st.class_id=sc.id
      WHERE ta.teacher_id=$1 AND ta.school_id=$2 AND sc.is_active=TRUE
+       AND ta.academic_year=sc.academic_year AND sc.academic_year=(SELECT academic_year FROM schools WHERE id=$2)
      GROUP BY sc.id ORDER BY sc.class_name,sc.section`,
     [teacher.id, schoolId],
   )).rows;
@@ -266,8 +269,10 @@ export async function getAssignedSubjects(schoolId: UUID, userId: UUID, teacherI
     `SELECT DISTINCT sub.id,ta.subject_code AS code,COALESCE(sub.name,ta.subject_code) AS name,
             sub.name_hi,sub.color_hex,sub.board
      FROM teacher_assignments ta
+     JOIN school_classes sc ON sc.id=ta.class_id AND sc.school_id=ta.school_id
      LEFT JOIN subjects sub ON sub.code=ta.subject_code
-     WHERE ta.teacher_id=$1 AND ta.school_id=$2
+     WHERE ta.teacher_id=$1 AND ta.school_id=$2 AND sc.is_active=TRUE
+       AND ta.academic_year=sc.academic_year AND sc.academic_year=(SELECT academic_year FROM schools WHERE id=$2)
      ORDER BY name,code`,
     [teacher.id, schoolId],
   )).rows;
@@ -351,8 +356,14 @@ export async function getAssignedStudentDetail(schoolId: UUID, userId: UUID, stu
       `SELECT e.id,e.title,e.subject_codes,ea.total_marks,ea.correct_count,ea.wrong_count,ea.rank_school,ea.submitted_at,
               ROUND((ea.total_marks/NULLIF(e.total_questions*e.marks_per_question,0))*100,1) AS percentage
        FROM exam_attempts ea JOIN exams e ON e.id=ea.exam_id
-       WHERE ea.student_id=$1 AND ea.status='SCORED' ORDER BY ea.submitted_at DESC LIMIT 10`,
-      [studentId],
+       WHERE ea.student_id=$1 AND ea.school_id=$2 AND e.school_id=$2 AND ea.status='SCORED'
+         AND EXISTS (SELECT 1 FROM teacher_assignments ta JOIN school_classes sc ON sc.id=ta.class_id AND sc.school_id=ta.school_id
+           WHERE ta.teacher_id=$3 AND ta.school_id=$2 AND ta.class_id=ea.class_id_at_attempt
+             AND ta.academic_year=sc.academic_year AND sc.is_active=TRUE
+             AND sc.academic_year=(SELECT academic_year FROM schools WHERE id=$2)
+             AND (COALESCE(cardinality(e.subject_codes),0)=0 OR ta.subject_code=ANY(e.subject_codes)))
+       ORDER BY ea.submitted_at DESC LIMIT 10`,
+      [studentId, schoolId, (await getTeacherContext(schoolId,userId,teacherId)).teacher.id],
     ).then((result) => result.rows),
   ]);
   return { ...student, attendance, results, parents: [] };
@@ -388,15 +399,15 @@ export async function getAttendanceSummary(schoolId: UUID, userId: UUID, date: s
   return (await query(
     `SELECT sc.id,sc.class_name,sc.section,
             COUNT(st.id) FILTER(WHERE st.status='ACTIVE' AND st.school_link_status='APPROVED')::int AS total_students,
-            COUNT(a.id) FILTER(WHERE a.status='PRESENT')::int AS present,
-            COUNT(a.id) FILTER(WHERE a.status='ABSENT')::int AS absent,
-            COUNT(a.id) FILTER(WHERE a.status='EXCUSED')::int AS excused,
-            COUNT(a.id) FILTER(WHERE a.status='LATE')::int AS late,
-            COUNT(a.id) FILTER(WHERE a.status='HALF_DAY')::int AS half_day,
-            COUNT(a.id) FILTER(WHERE a.status='HOLIDAY')::int AS holiday
+            COUNT(a.id) FILTER(WHERE st.status='ACTIVE' AND st.school_link_status='APPROVED' AND a.status='PRESENT')::int AS present,
+            COUNT(a.id) FILTER(WHERE st.status='ACTIVE' AND st.school_link_status='APPROVED' AND a.status='ABSENT')::int AS absent,
+            COUNT(a.id) FILTER(WHERE st.status='ACTIVE' AND st.school_link_status='APPROVED' AND a.status='EXCUSED')::int AS excused,
+            COUNT(a.id) FILTER(WHERE st.status='ACTIVE' AND st.school_link_status='APPROVED' AND a.status='LATE')::int AS late,
+            COUNT(a.id) FILTER(WHERE st.status='ACTIVE' AND st.school_link_status='APPROVED' AND a.status='HALF_DAY')::int AS half_day,
+            COUNT(a.id) FILTER(WHERE st.status='ACTIVE' AND st.school_link_status='APPROVED' AND a.status='HOLIDAY')::int AS holiday
      FROM school_classes sc
      LEFT JOIN students st ON st.class_id=sc.id
-     LEFT JOIN attendance a ON a.student_id=st.id AND a.date=$3
+     LEFT JOIN attendance a ON a.student_id=st.id AND a.school_id=st.school_id AND a.class_id=st.class_id AND a.date=$3
      WHERE sc.school_id=$1 AND sc.id=ANY($2::uuid[]) AND sc.is_active=TRUE
      GROUP BY sc.id ORDER BY sc.class_name,sc.section`,
     [schoolId, classIds, date],
@@ -430,8 +441,9 @@ export async function getTeacherResults(schoolId: UUID, userId: UUID, teacherId?
      JOIN exam_attempts ea ON ea.exam_id=e.id AND ea.status='SCORED'
      WHERE e.school_id=$1 AND ea.school_id=$1
        AND EXISTS (
-         SELECT 1 FROM teacher_assignments ta
+         SELECT 1 FROM teacher_assignments ta JOIN school_classes sc ON sc.id=ta.class_id AND sc.school_id=ta.school_id
          WHERE ta.teacher_id=$2 AND ta.school_id=$1 AND ta.class_id=ea.class_id_at_attempt
+           AND sc.is_active=TRUE AND sc.academic_year=(SELECT academic_year FROM schools WHERE id=$1) AND ta.academic_year=sc.academic_year
            AND (COALESCE(cardinality(e.subject_codes),0)=0 OR ta.subject_code=ANY(e.subject_codes))
        )
      GROUP BY e.id,ea.class_id_at_attempt,ea.class_name_at_attempt,ea.section_at_attempt,ea.academic_year_at_attempt ORDER BY e.start_time DESC,ea.class_name_at_attempt,ea.section_at_attempt`,
@@ -455,7 +467,8 @@ export async function getTeacherResultDetail(
      WHERE e.id=$1 AND e.school_id=$2 AND EXISTS (
        SELECT 1 FROM teacher_assignments ta
        JOIN school_classes sc ON sc.id=ta.class_id AND sc.school_id=ta.school_id
-       WHERE ta.teacher_id=$3 AND ta.school_id=$2
+       WHERE ta.teacher_id=$3 AND ta.school_id=$2 AND sc.is_active=TRUE
+         AND ta.academic_year=sc.academic_year AND sc.academic_year=(SELECT academic_year FROM schools WHERE id=$2)
          AND (COALESCE(cardinality(e.class_names),0)=0 OR sc.class_name=ANY(e.class_names))
          AND (COALESCE(cardinality(e.subject_codes),0)=0 OR ta.subject_code=ANY(e.subject_codes))
      )`,
@@ -476,7 +489,9 @@ export async function getTeacherResultDetail(
        AND EXISTS (
          SELECT 1 FROM teacher_assignments ta
          JOIN exams ex ON ex.id=$1
+         JOIN school_classes sc ON sc.id=ta.class_id AND sc.school_id=ta.school_id
          WHERE ta.teacher_id=$3 AND ta.school_id=$2 AND ta.class_id=ea.class_id_at_attempt
+           AND sc.is_active=TRUE AND ta.academic_year=sc.academic_year AND sc.academic_year=(SELECT academic_year FROM schools WHERE id=$2)
            AND (COALESCE(cardinality(ex.subject_codes),0)=0 OR ta.subject_code=ANY(ex.subject_codes))
        )
      ORDER BY ea.total_marks DESC,ea.submitted_at`,

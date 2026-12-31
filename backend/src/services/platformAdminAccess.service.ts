@@ -3,7 +3,7 @@ import type { RequestHandler } from 'express';
 import type { UUID, UserRole } from '@vidyasetu/contracts';
 import { query, transaction } from '../config/db';
 
-export const PLATFORM_ADMIN_CAPABILITIES = ['SCHOOLS', 'USERS', 'CONTENT_ANALYTICS', 'COMPETITIONS', 'SUPPORT'] as const;
+export const PLATFORM_ADMIN_CAPABILITIES = ['SCHOOLS', 'USERS', 'CONTENT_ANALYTICS', 'COMPETITIONS', 'SUPPORT', 'TEACHER_REVIEW'] as const;
 export type PlatformAdminCapability = typeof PLATFORM_ADMIN_CAPABILITIES[number];
 export type AdminCapability = 'ANALYTICS' | PlatformAdminCapability;
 
