@@ -164,6 +164,9 @@ export default function SchoolHomeworkPage() {
       {showForm && (
         <form onSubmit={submit} className="card mb-5 animate-fade-up" style={{ border: '2px solid var(--saffron)' }}>
           <h3 className="font-display font-bold text-base mb-4" style={{ color: 'var(--navy)' }}>✍️ Create Homework Draft</h3>
+          {targetsQ.isLoading && <p>Loading classes and subjects…</p>}
+          {targetsQ.isError && <p role="alert" style={{color:'#B42318'}}>{apiErrorText(targetsQ.error)} <button type="button" className="btn-outline" onClick={() => targetsQ.refetch()}>Retry</button></p>}
+          {!targetsQ.isLoading && !targetsQ.isError && !targets.length && <p>No assigned class and subject found. Ask your School Administrator to add an assignment.</p>}
           <div className="grid md:grid-cols-2 gap-4">
             <div><label className="text-xs font-bold mb-1.5 block">Class *</label><select className="input select" required value={form.classId} onChange={e => setForm(f => ({ ...f, classId: e.target.value, subjectCode: '' }))}><option value="">Select class</option>{classOptions.map(target => <option key={target.class_id} value={target.class_id}>{target.class_name}{target.section ? `-${target.section}` : ''}</option>)}</select></div>
             <div><label className="text-xs font-bold mb-1.5 block">Subject *</label><select className="input select" required value={form.subjectCode} onChange={e => setForm(f => ({ ...f, subjectCode: e.target.value }))} disabled={!form.classId}><option value="">Select subject</option>{subjectOptions.map(target => <option key={`${target.class_id}-${target.subject_code}`} value={target.subject_code}>{target.subject_name}</option>)}</select></div>
