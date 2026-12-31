@@ -2494,3 +2494,5 @@ COMMIT;
 
 -- Academic operations use the same migration for fresh and existing databases.
 \ir migrations/066_school_academic_operations.sql
+
+\ir migrations/067_teacher_portal_workflows.sql

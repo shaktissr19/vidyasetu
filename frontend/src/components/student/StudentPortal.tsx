@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
 import useAuthStore from '@/store/authStore';
@@ -141,6 +142,7 @@ export default function StudentPortal({ initialSection = 'dashboard' }: StudentP
 
   return <div className={styles.shell}>
     <GlobalTopbar mobileMenuOpen={sidebarOpen} mobileMenuControlsId="student-navigation" onMobileMenuToggle={() => setSidebarOpen((open) => !open)} />
+    <div className="px-4 py-2"><Link className="font-semibold underline text-[#243b63]" href="/teacher-workflows">Teacher connections</Link></div>
     {usingOfflineSnapshot && <div style={{ margin: '10px 18px 0', padding: '10px 14px', borderRadius: 10, background: '#FFF7E8', border: '1px solid #F7D79A', color: '#6B4A0B', display: 'flex', gap: 12, alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap' }}><span>📶 You are viewing the last saved Student dashboard. Saved lessons and queued learning progress remain available in Offline Mode.</span><button className={styles.secondary} onClick={() => goSection('offline')}>Open Offline Mode</button></div>}
     <div className={styles.layout}>
       {sidebarOpen && <button type="button" className={styles.sidebarBackdrop} aria-label="Close Student navigation" onClick={() => setSidebarOpen(false)} />}

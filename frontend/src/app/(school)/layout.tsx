@@ -12,6 +12,7 @@ type Translate = (hi: string, en?: string) => string;
 
 const ADMIN_MENU = (t: Translate) => [
   { section: 'Overview', href: '/school/overview', icon: '🏠', label: t('ओवरव्यू', 'Overview'), exact: true },
+  { href: '/teacher-workflows', icon: '👩‍🏫', label: t('शिक्षक और छात्र', 'Teacher connections') },
   { section: 'People & enrollment', href: '/school/enrollments', icon: '✅', label: t('नामांकन अनुरोध', 'Enrollment Requests') },
   { href: '/school/students', icon: '👨‍🎓', label: t('छात्र', 'Students') },
   { href: '/school/classes', icon: '🏷️', label: t('कक्षाएँ और सेक्शन', 'Classes & Sections') },
@@ -42,6 +43,7 @@ const TEACHER_MENU = (t: Translate) => [
   { section: 'Daily work', href: '/school/overview', icon: '🏠', label: t('ओवरव्यू', 'Dashboard'), exact: true },
   { href: '/school/students', icon: '👨‍🎓', label: t('छात्र', 'Students') },
   { href: '/school/staff', icon: '🧑‍💼', label: t('मेरी उपस्थिति और छुट्टी', 'My Attendance & Leave') },
+  { href: '/teacher-workflows', icon: '📤', label: t('शिक्षक सामग्री और छात्र', 'Content & connections') },
   { section: 'Teaching & learning', href: '/school/academic-workspace', icon: '🎯', label: t('अकादमिक वर्कस्पेस', 'Academic Workspace') },
   { href: '/school/learning-insights', icon: '🧭', label: t('लर्निंग इनसाइट्स', 'Learning Insights') },
   { href: '/school/learning-reviews', icon: '📚', label: t('लर्निंग समीक्षा', 'Learning Reviews') },

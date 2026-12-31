@@ -26,6 +26,7 @@ function menuLabel(text: string,count?: number): ReactNode {
 const OWNER_ONLY_PATHS = ['/admin/homepage', '/admin/public-pages', '/admin/revenue', '/admin/audit', '/admin/settings', '/admin/learning', '/admin/groups', '/admin/grievances'];
 
 function capabilityForPath(pathname: string): string | null {
+  if (pathname === '/admin/teacher-reviews') return 'TEACHER_REVIEW';
   if (pathname === '/admin/analytics') return 'ANALYTICS';
   if (pathname === '/admin/schools' || pathname.startsWith('/admin/schools/')) return 'SCHOOLS';
   if (pathname === '/admin/users' || pathname.startsWith('/admin/users/')) return 'USERS';
@@ -67,6 +68,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
     { href: '/admin/analytics', icon: <BarChart3 size={18} aria-hidden="true" />, label: 'Analytics', exact: true, capability: 'ANALYTICS', section: user?.role === 'SUPER_ADMIN' ? 'PLATFORM' : undefined },
     { href: '/admin/schools', icon: <School size={18} aria-hidden="true" />, label: 'Schools', capability: 'SCHOOLS' },
     { href: '/admin/users', icon: <Users size={18} aria-hidden="true" />, label: user?.role === 'SUPER_ADMIN' ? 'Users & Admin Access' : 'Users', capability: 'USERS', section: user?.role === 'SUPER_ADMIN' ? 'ADMINISTRATION' : undefined },
+    { href: '/admin/teacher-reviews', icon: <ShieldCheck size={18} aria-hidden="true" />, label: 'Teacher reviews', capability: 'TEACHER_REVIEW' },
     { href: '/admin/content', icon: <TrendingUp size={18} aria-hidden="true" />, label: 'Content analytics', capability: 'CONTENT_ANALYTICS' },
     { href: '/admin/learning/factory', icon: <Search size={18} aria-hidden="true" />, label: 'Content Factory', exact: true, section: 'LEARNING & CONTENT' },
     { href: '/admin/learning/pipeline', icon: <ShieldCheck size={18} aria-hidden="true" />, label: menuLabel('Create / upload', sourceReviewCount), exact: true },
